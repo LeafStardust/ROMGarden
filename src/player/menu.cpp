@@ -489,13 +489,21 @@ bool StartupHint::draw(SDL_Renderer* r, const Settings& settings, SDL_Gamepad* p
         else exit = ps ? "R2" : "RT";
     }
     // Draw at output resolution so tiny GB frames don't enlarge the hint text.
-    int label = 30 + 8 * int(std::max(open.size(), exit.empty() ? size_t(14) : exit.size()));
-    int width = label + (controller ? 102 : 78);
-    float scale = std::min({std::max(1.f, SDL_floorf(area.h / 300.f)), area.w / (width + 16), area.h / 64.f});
+    bool showSpeed = controller ? settings.speedPad != SDL_GAMEPAD_BUTTON_INVALID :
+        settings.speedKey != SDL_SCANCODE_UNKNOWN;
+    std::string speed;
+    if (!controller) speed = SDL_GetScancodeName(settings.speedKey);
+    else if (settings.speedPad == Settings::rightTrigger) speed = ps ? "R2" : "RT";
+    else if (settings.speedPad == Settings::leftTrigger) speed = ps ? "L2" : "LT";
+    int label = 30 + 8 * int(std::max({open.size(), exit.empty() ? size_t(14) : exit.size(),
+        speed.empty() && showSpeed ? size_t(14) : speed.size()}));
+    int width = label + (showSpeed ? 108 : controller ? 102 : 78);
+    int height = showSpeed ? 66 : 46;
+    float scale = std::min({std::max(1.f, SDL_floorf(area.h / 300.f)), area.w / (width + 16), area.h / (height + 16)});
     if (scale <= 0) return true;
     if (!panel || controller != cachedPad || type != cachedType) {
         SDL_DestroyTexture(panel);
-        panel = SDL_CreateTexture(r, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_TARGET, width, 46);
+        panel = SDL_CreateTexture(r, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_TARGET, width, height);
         if (!panel || !SDL_SetRenderTarget(r, panel)) return false;
         cachedPad = controller;
         cachedType = type;
@@ -507,10 +515,16 @@ bool StartupHint::draw(SDL_Renderer* r, const Settings& settings, SDL_Gamepad* p
         SDL_SetRenderDrawColor(r, 241, 245, 249, 255);
         SDL_RenderDebugText(r, float(label), 9, "Settings");
         SDL_RenderDebugText(r, float(label), 29, controller ? "Exit (hold)" : "Exit");
+        if (showSpeed) {
+            if (speed.empty()) glyph(r,type,static_cast<SDL_GamepadButton>(settings.speedPad),8,49);
+            else badge(r,8,49,speed);
+            SDL_SetRenderDrawColor(r,241,245,249,255);
+            SDL_RenderDebugText(r,float(label),49,"Fast-forward");
+        }
         if (!SDL_SetRenderTarget(r, nullptr)) return false;
     }
-    SDL_FRect dest{area.x + area.w - (width + 8) * scale, area.y + area.h - 54 * scale,
-        width * scale, 46 * scale};
+    SDL_FRect dest{area.x + area.w - (width + 8) * scale, area.y + area.h - (height + 8) * scale,
+        width * scale, height * scale};
     int w, h;
     SDL_RendererLogicalPresentation mode;
     if (!SDL_GetRenderLogicalPresentation(r, &w, &h, &mode)) return false;
