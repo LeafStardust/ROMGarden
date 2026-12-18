@@ -57,6 +57,20 @@ Settings Settings::load(const fs::path& file) {
         require(s.exitPad == Settings::leftTrigger || s.exitPad == Settings::rightTrigger ||
             (s.exitPad >= 0 && !reserved(static_cast<SDL_GamepadButton>(s.exitPad)) &&
              std::ranges::find(s.buttons, s.exitPad) == s.buttons.end()));
+        if (j.contains("speedSteps")) {
+            s.speedSteps = number(j, "speedSteps", 0, 16);
+            require(!s.speedSteps || s.speedSteps >= 3);
+            s.speedKey = static_cast<SDL_Scancode>(number(j, "speedKey", 0, SDL_SCANCODE_COUNT-1));
+            s.speedPad = number(j, "speedPad", rightTrigger, SDL_GAMEPAD_BUTTON_COUNT-1);
+            j.at("toggleSpeed").get_to(s.toggleSpeed);
+            j.at("speedAudio").get_to(s.speedAudio);
+            j.at("speedIndicator").get_to(s.speedIndicator);
+        }
+        // Never take over an existing gameplay or exit binding during an upgrade.
+        if (reserved(s.speedKey) || s.speedKey == s.exitKey ||
+            std::ranges::find(s.keys, s.speedKey) != s.keys.end()) s.speedKey = SDL_SCANCODE_UNKNOWN;
+        if (s.speedPad == s.exitPad || (s.speedPad >= 0 && reserved(static_cast<SDL_GamepadButton>(s.speedPad))) ||
+            std::ranges::find(s.buttons, s.speedPad) != s.buttons.end()) s.speedPad = SDL_GAMEPAD_BUTTON_INVALID;
         return s;
     } catch (const std::exception&) {
         throw std::runtime_error("Cannot read Config/player.json. Move it aside to restore defaults.");
@@ -75,6 +89,12 @@ void Settings::save(const fs::path& file) const {
     j["exitKey"] = int(exitKey);
     j["startupHints"] = startupHints;
     j["exitPad"] = exitPad;
+    j["speedSteps"] = speedSteps;
+    j["speedKey"] = int(speedKey);
+    j["speedPad"] = speedPad;
+    j["toggleSpeed"] = toggleSpeed;
+    j["speedAudio"] = speedAudio;
+    j["speedIndicator"] = speedIndicator;
     fs::create_directories(file.parent_path());
     auto temp = file;
     temp += L"." + std::to_wstring(GetCurrentProcessId()) + L".tmp";

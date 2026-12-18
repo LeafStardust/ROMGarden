@@ -80,10 +80,15 @@ void play(const fs::path& path, bool test, int profile) {
         }
         check(!player.failed);
         if (test && ++frames == 30) break;
-        next += interval;
+        auto period = player.speed.period(interval, player.settings.speedSteps);
         auto now = SDL_GetTicksNS();
+        if (!period) {
+            next = now;
+            continue;
+        }
+        next += period;
         if (next > now) SDL_DelayPrecise(next - now);
-        else if (now - next > interval * 3) next = now;
+        else if (now - next > period * 3) next = now;
     }
     session.save->flush(session.core->saveRam());
     if (test) {

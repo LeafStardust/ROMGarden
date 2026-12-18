@@ -24,6 +24,9 @@ struct Menu {
     std::vector<std::string> backups;
     std::array<std::string, 10> stateTimes{}, names{};
     bool renaming{}, lowercase{}, confirmSwitch{};
+    bool speedMenu{};
+    int speedRow{};
+    void handleSpeed(SDL_Scancode key, SDL_GamepadButton pad, bool select, bool back);
     int character{};
     std::string editName;
     void typeName(std::string_view input);

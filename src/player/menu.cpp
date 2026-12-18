@@ -9,7 +9,9 @@ constexpr const char* saveRows[] = {"Switch profile", "Save state", "Load state"
 constexpr const char* options[] = {
     "Volume", "Mute", "Display", "Integer scaling", "Pause unfocused",
     "Mute unfocused", "Pause minimized", "Pause on disconnect", "Left stick", "Stick deadzone",
-    "Show startup hints"};
+    "Show startup hints", "Fast-forward"};
+constexpr const char* speedRows[] = {"Speed", "Activation", "Audio", "Show indicator",
+    "Keyboard", "Gamepad", "Back"};
 constexpr const char* actions[] = {"B", "Select", "Start", "Up", "Down", "Left", "Right", "A", "L", "R"};
 constexpr Button order[] = {Up, Down, Left, Right, A, B, Select, Start, L, R};
 constexpr const char* modes[] = {"Windowed", "Borderless fullscreen"};
@@ -50,7 +52,8 @@ std::string option(const Settings& s, int row) {
     case 7: return flag(s.pauseDisconnect);
     case 8: return flag(s.stick);
     case 9: return std::to_string(s.deadzone) + "%";
-    default: return flag(s.startupHints);
+    case 10: return flag(s.startupHints);
+    default: return s.speedLabel() + "  >";
     }
 }
 }
@@ -65,6 +68,7 @@ void Menu::open(const Settings& settings, bool lostPad) {
     active = true;
     pending = action = SaveAction::None;
     renaming = false;
+    speedMenu = false;
     target = profile;
     confirmExit = false;
     confirmSwitch = false;
@@ -98,7 +102,7 @@ void Menu::moveStick(int x, int y, Uint64 now) {
     bool repeat = held == direction;
     bool vertical = direction == SDL_GAMEPAD_BUTTON_DPAD_UP || direction == SDL_GAMEPAD_BUTTON_DPAD_DOWN;
     // Holding sideways should never toggle an option back and forth.
-    bool adjustable = (!page && (row == 0 || row == 9)) || pending != SaveAction::None;
+    bool adjustable = (speedMenu ? speedRow == 0 : !page && (row == 0 || row == 9)) || pending != SaveAction::None;
     if (repeat && (now < repeatAt || (!vertical && !adjustable))) return;
     held = direction;
     repeatAt = now + (repeat ? 125 : 380);
@@ -109,11 +113,22 @@ void Menu::moveStick(int x, int y, Uint64 now) {
 }
 
 bool Menu::bindExit(int button) {
+    if (speedMenu && capturing && speedRow == 5) {
+        if (button == draft.exitPad || std::ranges::find(draft.buttons,button) != draft.buttons.end()) {
+            notice = "Already assigned. Choose another button.";
+            return false;
+        }
+        draft.speedPad = button;
+        notice.clear();
+        capturing = false;
+        return true;
+    }
     if (!capturing || page != 2 || row != Count) return false;
     if (std::ranges::find(draft.buttons, button) != draft.buttons.end()) {
         notice = "Already assigned. Choose an unused button.";
         return false;
     }
+    if (button == draft.speedPad) draft.speedPad = draft.exitPad;
     draft.exitPad = button;
     notice.clear();
     capturing = false;
@@ -230,6 +245,42 @@ void Menu::handlePicker(const SDL_Event& e, bool select, bool cancel) {
     }
 }
 
+void Menu::handleSpeed(SDL_Scancode key, SDL_GamepadButton pad, bool select, bool back) {
+    notice.clear();
+    if (capturing) {
+        if (back) capturing = false;
+        else if (speedRow == 4 && key != SDL_SCANCODE_UNKNOWN && *SDL_GetScancodeName(key)) {
+            if (key == draft.exitKey || std::ranges::find(draft.keys,key) != draft.keys.end())
+                notice = "Already assigned. Choose another key.";
+            else {
+                draft.speedKey = key;
+                capturing = false;
+            }
+        } else if (speedRow == 5 && pad != SDL_GAMEPAD_BUTTON_INVALID) bindExit(pad);
+        return;
+    }
+    if (back || pad == SDL_GAMEPAD_BUTTON_EAST || (speedRow == 6 && select)) {
+        speedMenu = false;
+        waitForCenter = true;
+        return;
+    }
+    if (key == SDL_SCANCODE_UP || pad == SDL_GAMEPAD_BUTTON_DPAD_UP) speedRow = (speedRow+6)%7;
+    if (key == SDL_SCANCODE_DOWN || pad == SDL_GAMEPAD_BUTTON_DPAD_DOWN) speedRow = (speedRow+1)%7;
+    bool left = key == SDL_SCANCODE_LEFT || pad == SDL_GAMEPAD_BUTTON_DPAD_LEFT;
+    bool right = key == SDL_SCANCODE_RIGHT || pad == SDL_GAMEPAD_BUTTON_DPAD_RIGHT;
+    if (!left && !right && !select) return;
+    switch (speedRow) {
+    case 0:
+        if (left) draft.speedSteps = !draft.speedSteps ? 16 : std::max(3, draft.speedSteps-1);
+        else if (draft.speedSteps) draft.speedSteps = draft.speedSteps == 16 ? 0 : draft.speedSteps+1;
+        break;
+    case 1: draft.toggleSpeed = !draft.toggleSpeed; break;
+    case 2: if (draft.speedSteps) draft.speedAudio = !draft.speedAudio; break;
+    case 3: draft.speedIndicator = !draft.speedIndicator; break;
+    case 4: case 5: capturing = select; break;
+    }
+}
+
 bool Menu::handle(const SDL_Event& e) {
     const int rows = page ? int(Count) : int(std::size(options));
     auto key = e.type == SDL_EVENT_KEY_DOWN ? e.key.scancode : SDL_SCANCODE_UNKNOWN;
@@ -239,6 +290,10 @@ bool Menu::handle(const SDL_Event& e) {
     gamepad = pad != SDL_GAMEPAD_BUTTON_INVALID;
     bool back = key == SDL_SCANCODE_ESCAPE || reserved(pad) || key == SDL_SCANCODE_F1;
     bool select = key == SDL_SCANCODE_RETURN || pad == SDL_GAMEPAD_BUTTON_SOUTH;
+    if (speedMenu) {
+        handleSpeed(key,pad,select,back);
+        return false;
+    }
     if (pending != SaveAction::None) {
         handlePicker(e, select, back || pad == SDL_GAMEPAD_BUTTON_EAST);
         return false;
@@ -255,6 +310,10 @@ bool Menu::handle(const SDL_Event& e) {
         notice.clear();
         if (back) capturing = false;
         else if (page == 1 && key != SDL_SCANCODE_UNKNOWN && *SDL_GetScancodeName(key)) {
+            if (key == draft.speedKey) {
+                notice = "Assigned to fast-forward. Choose another key.";
+                return false;
+            }
             if (row == rows && std::ranges::find(draft.keys, key) == draft.keys.end())
                 draft.exitKey = key;
             else if (row < rows && key != draft.exitKey) bind(draft.keys, order[row], key);
@@ -268,8 +327,8 @@ bool Menu::handle(const SDL_Event& e) {
                 bindExit(pad);
                 return false;
             }
-            if (pad == draft.exitPad) {
-                notice = "Assigned to Exit game. Choose another button.";
+            if (pad == draft.exitPad || pad == draft.speedPad) {
+                notice = "Assigned to a shortcut. Choose another button.";
                 return false;
             }
             bind(draft.buttons, order[row], pad);
@@ -301,21 +360,30 @@ bool Menu::handle(const SDL_Event& e) {
         if (page == 1) {
             draft.keys = defaults.keys;
             draft.exitKey = defaults.exitKey;
+            draft.speedKey = defaults.speedKey;
         } else if (page == 2) {
             draft.buttons = defaults.buttons;
             draft.exitPad = defaults.exitPad;
+            draft.speedPad = defaults.speedPad;
         }
         else {
             defaults.keys = draft.keys;
             defaults.buttons = draft.buttons;
             defaults.exitKey = draft.exitKey;
             defaults.exitPad = draft.exitPad;
+            defaults.speedKey = draft.speedKey;
+            defaults.speedPad = draft.speedPad;
             draft = defaults;
         }
     } else if (row < rows) {
         bool left = key == SDL_SCANCODE_LEFT || pad == SDL_GAMEPAD_BUTTON_DPAD_LEFT;
         bool right = key == SDL_SCANCODE_RIGHT || pad == SDL_GAMEPAD_BUTTON_DPAD_RIGHT;
-        if (!page && (left || right || select)) change(draft, row, left ? -1 : 1);
+        if (!page && row == 11 && select) {
+            speedMenu = true;
+            speedRow = 0;
+            waitForCenter = true;
+            notice.clear();
+        } else if (!page && (left || right || select)) change(draft, row, left ? -1 : 1);
         else if (page && select) capturing = true;
     }
     return false;
@@ -452,6 +520,45 @@ bool Menu::draw(SDL_Renderer* r, SDL_Gamepad* pad) const {
         else SDL_SetRenderDrawColor(r, 241, 245, 249, 255);
         SDL_RenderDebugText(r, float(x), float(y), line.c_str());
     };
+    if (speedMenu) {
+        text(24,20,"Playback   /   Fast-forward",true);
+        for (int i = 0; i < 7; ++i) {
+            int y = 62 + i * 28;
+            if (i == speedRow) {
+                SDL_FRect bar{18.f,float(y-5),444.f,18.f};
+                SDL_SetRenderDrawColor(r,35,52,65,255);
+                SDL_RenderFillRect(r,&bar);
+                text(24,y,">",true);
+            }
+            text(44,y,speedRows[i],i == speedRow);
+            std::string value;
+            if (capturing && i == speedRow) value = "Press a binding...";
+            else if (i == 0) value = draft.speedLabel();
+            else if (i == 1) value = draft.toggleSpeed ? "Toggle" : "Hold";
+            else if (i == 2) value = draft.speedAudio && draft.speedSteps ? "Accelerated" : "Muted";
+            else if (i == 3) value = draft.speedIndicator ? "On" : "Off";
+            else if (i == 4) value = draft.speedKey ? SDL_GetScancodeName(draft.speedKey) : "Unassigned";
+            else if (i == 5) {
+                if (draft.speedPad == Settings::rightTrigger) badge(r,280,y,"R2");
+                else if (draft.speedPad == Settings::leftTrigger) badge(r,280,y,"L2");
+                else if (draft.speedPad >= 0) glyph(r,type,static_cast<SDL_GamepadButton>(draft.speedPad),280,y);
+                else value = "Unassigned";
+            }
+            text(280,y,value.substr(0,22),i == speedRow);
+        }
+        text(24,270,!notice.empty() ? notice : "1.5x to 8x in 0.5x steps. Unlimited mutes audio.",true);
+        if (gamepad) {
+            glyph(r,type,SDL_GAMEPAD_BUTTON_SOUTH,24,313);
+            if (capturing) badge(r,342,313,"R3");
+            else glyph(r,type,SDL_GAMEPAD_BUTTON_EAST,342,313);
+        } else {
+            badge(r,24,313,"Enter");
+            badge(r,342,313,"Esc");
+        }
+        text(88,313,"Select");
+        text(392,313,"Back");
+        return SDL_RenderPresent(r);
+    }
     text(24, 16, "ROMGARDEN    /    PAUSED", true);
     text(392, 16, gamepad ? "Gamepad" : "Keyboard");
     if (gamepad) {
@@ -484,7 +591,7 @@ bool Menu::draw(SDL_Renderer* r, SDL_Gamepad* pad) const {
         }
     }
     for (int i = 0; page != 3 && i < rows + 3; ++i) {
-        int y = 64 + i * (page ? 16 : 15);
+        int y = 64 + i * (page ? 16 : 14);
         if (row == i) {
             SDL_FRect bar{18.f, float(y - 4), 444.f, 16.f};
             SDL_SetRenderDrawColor(r, 35, 52, 65, 255);

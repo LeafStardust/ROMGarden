@@ -21,6 +21,9 @@ struct Player : Host {
     unsigned width{}, height{};
     bool failed{}, heard{};
     Settings settings;
+    FastForward speed;
+    float audioRate = 1.f;
+    Uint64 lastVideo{};
     Menu menu;
     StartupHint hint;
     fs::path config;
@@ -84,6 +87,9 @@ struct Player : Host {
 
     void video(const void* pixels, unsigned w, unsigned h, size_t pitch) override {
         if (failed) return;
+        auto now = SDL_GetTicksNS();
+        if (speed.active && now - lastVideo < 12000000) return;
+        lastVideo = now;
         if (width != w || height != h) {
             width = w;
             height = h;
@@ -98,11 +104,22 @@ struct Player : Host {
         }
         failed = !SDL_UpdateTexture(texture, nullptr, pixels, static_cast<int>(pitch)) ||
             !SDL_RenderClear(renderer) || !SDL_RenderTexture(renderer, texture, nullptr, nullptr) ||
-            !hint.draw(renderer, settings, pad, SDL_GetTicks()) || !SDL_RenderPresent(renderer);
+            !hint.draw(renderer, settings, pad, SDL_GetTicks());
+        if (speed.active && settings.speedIndicator) {
+            std::string label = ">> " + settings.speedLabel();
+            SDL_FRect box{3,3,float(label.size()*8+8),14};
+            SDL_SetRenderDrawColor(renderer,16,21,31,255);
+            SDL_RenderFillRect(renderer,&box);
+            SDL_SetRenderDrawColor(renderer,133,224,178,255);
+            SDL_RenderDebugText(renderer,7,6,label.c_str());
+            SDL_SetRenderDrawColor(renderer,0,0,0,255);
+        }
+        if (!SDL_RenderPresent(renderer)) failed = true;
     }
 
     void audio(const int16_t* data, size_t frames) override {
         if (!stream || !frames) return;
+        if (speed.active && (!settings.speedAudio || !settings.speedSteps)) return;
         for (size_t i = 0; i < frames * 2; ++i) {
             recent[cursor++] = data[i];
             if (cursor == recent.size()) cursor = 0;
@@ -172,11 +189,13 @@ struct Player : Host {
                 e.gdevice.which == SDL_GetGamepadID(pad)) {
                 SDL_CloseGamepad(pad);
                 pad = nullptr;
+                speed.active = false;
                 menu.gamepad = false;
                 exitArmed = exitHeld = false;
                 if (!testing && settings.pauseDisconnect) menu.open(settings, true);
             }
             if (e.type == SDL_EVENT_WINDOW_FOCUS_LOST) {
+                speed.active = false;
                 suppress = true;
                 exitArmed = exitHeld = false;
             }
@@ -234,6 +253,13 @@ struct Player : Host {
         return true;
     }
 
+    bool padDown(int binding) const {
+        if (!pad || binding == SDL_GAMEPAD_BUTTON_INVALID) return false;
+        if (binding >= 0) return SDL_GetGamepadButton(pad, static_cast<SDL_GamepadButton>(binding));
+        return SDL_GetGamepadAxis(pad, binding == Settings::leftTrigger ?
+            SDL_GAMEPAD_AXIS_LEFT_TRIGGER : SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) > 16000;
+    }
+
     void updateInput(bool focused, bool minimized) {
         std::fill_n(pressed, Count, false);
         if (menu.active) hint.dismissed = true;
@@ -248,6 +274,18 @@ struct Player : Host {
         }
         auto state = playback(settings, focused, minimized, menu.active);
         paused = state.paused;
+        auto keys = SDL_GetKeyboardState(nullptr);
+        bool down = (settings.speedKey != SDL_SCANCODE_UNKNOWN && keys[settings.speedKey]) ||
+            padDown(settings.speedPad);
+        speed.update(focused && !minimized && !paused && !testing && !suppress, down, settings.toggleSpeed);
+        if (speed.active) hint.dismissed = true;
+        float rate = speed.active && settings.speedAudio && settings.speedSteps ? settings.speedSteps / 2.f : 1.f;
+        if (speed.active && rate == 1.f) state.gain = 0;
+        if (stream && rate != audioRate) {
+            check(SDL_ClearAudioStream(stream));
+            check(SDL_SetAudioStreamFrequencyRatio(stream, rate));
+            audioRate = rate;
+        }
         if (previewing) {
             if (menu.active && focused && !minimized) return;
             check(SDL_ClearAudioStream(stream));
@@ -259,7 +297,6 @@ struct Player : Host {
             gain = state.gain;
         }
         if (!focused || paused || testing) return;
-        auto keys = SDL_GetKeyboardState(nullptr);
         for (int i = 0; i < Count; ++i)
             pressed[i] = keys[settings.keys[i]] || (pad && SDL_GetGamepadButton(pad, settings.buttons[i]));
         if (pad && settings.stick) {

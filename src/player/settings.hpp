@@ -7,6 +7,14 @@ struct Settings {
     static constexpr int leftTrigger = -2, rightTrigger = -3;
     SDL_Scancode exitKey = SDL_SCANCODE_ESCAPE;
     int exitPad = leftTrigger;
+    SDL_Scancode speedKey = SDL_SCANCODE_SPACE;
+    int speedPad = rightTrigger;
+    int speedSteps = 4; // half-speed units, zero is uncapped
+    bool toggleSpeed{}, speedAudio{}, speedIndicator = true;
+    std::string speedLabel() const {
+        if (!speedSteps) return "Unlimited";
+        return std::to_string(speedSteps / 2) + (speedSteps % 2 ? ".5x" : "x");
+    }
     int volume = 70;
     bool startupHints = true;
     bool muted = false;
@@ -44,6 +52,21 @@ inline bool reserved(SDL_GamepadButton button) {
 struct Playback {
     bool paused;
     float gain;
+};
+
+struct FastForward {
+    bool active{}, held{};
+    void update(bool allowed, bool down, bool toggle) {
+        if (!allowed) active = false;
+        else if (toggle) {
+            if (down && !held) active = !active;
+        } else active = down && (!held || active);
+        held = down;
+    }
+    Uint64 period(Uint64 base, int steps) const {
+        if (!active) return base;
+        return steps ? base * 2 / steps : 0;
+    }
 };
 inline Playback playback(const Settings& s, bool focused, bool minimized, bool menu) {
     bool pause = menu || (minimized && s.pauseMinimized) || (!focused && s.pauseBackground);
