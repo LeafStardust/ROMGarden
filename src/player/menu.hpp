@@ -23,7 +23,7 @@ struct Menu {
     int profile = 1, target = 1, slot = 0, backupIndex = 0;
     std::vector<std::string> backups;
     std::array<std::string, 10> stateTimes{}, names{};
-    bool renaming{}, lowercase{};
+    bool renaming{}, lowercase{}, confirmSwitch{};
     int character{};
     std::string editName;
     void typeName(std::string_view input);

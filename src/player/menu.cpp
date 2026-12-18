@@ -58,7 +58,8 @@ std::string option(const Settings& s, int row) {
 void Menu::open(const Settings& settings, bool lostPad) {
     if (!active) {
         draft = settings;
-        page = row = 0;
+        page = 3; // Saves
+        row = 0;
         notice.clear();
     }
     active = true;
@@ -66,6 +67,7 @@ void Menu::open(const Settings& settings, bool lostPad) {
     renaming = false;
     target = profile;
     confirmExit = false;
+    confirmSwitch = false;
     exitFromGame = false;
     waitForCenter = true;
     capturing = false;
@@ -79,7 +81,7 @@ void Menu::requestExit(const Settings& settings, bool controller) {
 }
 
 void Menu::moveStick(int x, int y, Uint64 now) {
-    if (capturing || confirmExit) {
+    if (capturing || confirmExit || confirmSwitch) {
         waitForCenter = true;
         return;
     }
@@ -162,6 +164,17 @@ void Menu::handlePicker(const SDL_Event& e, bool select, bool cancel) {
     bool right = key == SDL_SCANCODE_RIGHT || pad == SDL_GAMEPAD_BUTTON_DPAD_RIGHT;
     int delta = (up || left) ? -1 : (down || right) ? 1 : 0;
     notice.clear();
+    if (confirmSwitch) {
+        if (select) {
+            action = SaveAction::Switch;
+            pending = SaveAction::None;
+        }
+        if (select || cancel) {
+            confirmSwitch = false;
+            waitForCenter = true;
+        }
+        return;
+    }
     if (cancel) {
         if (renaming) renaming = false;
         else pending = SaveAction::None;
@@ -195,10 +208,11 @@ void Menu::handlePicker(const SDL_Event& e, bool select, bool cancel) {
             waitForCenter = true;
             return;
         }
-        if (select && target == profile) {
-            notice = "This profile is already active.";
-            return;
+        if (select) {
+            if (target == profile) notice = "This profile is already active.";
+            else confirmSwitch = true;
         }
+        return;
     } else if (pending == SaveAction::Recover) {
         int count = int(backups.size());
         backupIndex = (backupIndex + delta + count) % count;
@@ -447,10 +461,13 @@ bool Menu::draw(SDL_Renderer* r, SDL_Gamepad* pad) const {
         badge(r, 20, 42, "Shift+Tab");
         badge(r, 424, 42, "Tab");
     }
-    for (int i = 0; i < 4; ++i) {
-        int x = 110 + i * 81;
-        text(x, 42, pages[i], page == i);
-        if (page == i) SDL_RenderLine(r, float(x), 53, float(x + SDL_strlen(pages[i])*8), 53);
+    int tabX = 119;
+    for (int position = 0; position < 4; ++position) {
+        int i = (position + 3) % 4; // Saves, Playback, Keyboard, Gamepad
+        int width = int(SDL_strlen(pages[i])) * 8;
+        text(tabX, 42, pages[i], page == i);
+        if (page == i) SDL_RenderLine(r, float(tabX), 53, float(tabX + width), 53);
+        tabX += width + 20;
     }
     if (page == 3) {
         text(24, 72, "Playing   " + std::to_string(profile) + " / " + names[profile], true);
@@ -514,6 +531,17 @@ bool Menu::draw(SDL_Renderer* r, SDL_Gamepad* pad) const {
             else badge(r,x,y,key);
             text(x + (gamepad ? 30 : 62),y,label);
         };
+        if (confirmSwitch) {
+            text(32, 86, "Switch profile?", true);
+            text(32, 124, "Current   " + std::to_string(profile) + " / " + names[profile]);
+            text(32, 148, "Switch to " + std::to_string(target) + " / " +
+                (names[target].empty() ? "New profile" : names[target]), true);
+            text(32, 190, "The game will restart.");
+            text(32, 208, "Unsaved progress will be lost.");
+            prompt(32,262,SDL_GAMEPAD_BUTTON_SOUTH,"Enter","Confirm");
+            prompt(300,262,SDL_GAMEPAD_BUTTON_EAST,"Esc","Cancel");
+            return SDL_RenderPresent(r);
+        }
         if (renaming) {
             text(24, 22, "Rename profile " + std::to_string(target), true);
             text(24, 54, editName + (editName.size() < 22 ? "_" : ""));
@@ -581,7 +609,7 @@ bool Menu::draw(SDL_Renderer* r, SDL_Gamepad* pad) const {
             "Confirm to overwrite the selected state.";
         else help = stateTimes[slot] == "Empty" ? "Choose a slot with a saved state." : "Loading replaces the current session.";
         text(24,267,notice.empty() ? help : notice.substr(0,53),true);
-        prompt(24,313,SDL_GAMEPAD_BUTTON_SOUTH,"Enter","Confirm");
+        prompt(24,313,SDL_GAMEPAD_BUTTON_SOUTH,"Enter",profiles ? "Select" : "Confirm");
         prompt(315,313,SDL_GAMEPAD_BUTTON_EAST,"Esc","Cancel");
         return SDL_RenderPresent(r);
     }

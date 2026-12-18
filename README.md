@@ -35,9 +35,9 @@ Settings apply on resume and persist in `Config/player.json` beside the Player. 
 
 ## Profiles, states and recovery
 
-Save through the game before switching profiles or restoring progress. Open **F1 → Saves** with Shift+Tab, or press the touchpad and L1. The top line identifies the playing profile. Open an action with Enter or ×. Choose an item with arrows, D-pad or left stick. Confirm with Enter or × and cancel with Esc or ○.
+Save through the game before switching profiles or restoring progress. Press F1, touchpad or R3 to open **Saves**, the first tab. The top line identifies the playing profile. Open an action with Enter or ×. Choose an item with arrows, D-pad or left stick. Confirm with Enter or × and cancel with Esc or ○.
 
-- **Switch profile** opens a list of nine profiles. Confirm a different profile to restart the game with it. The Player remembers the last profile. An explicit launch such as `ROMGarden.Player.exe "game.gba" --profile 2` lets you open another profile alongside the first. One profile can only have one writer.
+- **Switch profile** opens a list of nine profiles. Select a different profile, review the current and destination names, then confirm to restart. Cancel returns to the list without switching. The Player remembers the last profile. An explicit launch such as `ROMGarden.Player.exe "game.gba" --profile 2` lets you open another profile alongside the first. One profile can only have one writer.
 - **Rename** the highlighted profile with F2 or Square. Type up to 22 printable ASCII characters and press Enter. On a controller, choose characters with ×, use Triangle to delete, R1 to change case and Options to save the name. Renaming keeps the same profile ID and does not switch games.
 - **Save state** and **Load state** each open a slot list with Quick and 1–9. Confirm to capture the current session or resume a saved moment. Load checks game, profile, core name/version and checksum. The game boots normally on the next launch. Native in-game saves remain separate.
 - **Back up in-game save** creates a timestamped, verified copy of the playing profile's native save. Open **Restore backup**, select a timestamp and confirm to restart. The Player protects existing native progress before a restore or state load. Backups stay on disk until manually removed.

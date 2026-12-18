@@ -76,6 +76,7 @@ void exercise(const fs::path& file) {
     EXPECT(prompt.quit);
     Menu close;
     close.open(p.settings);
+    close.handle(key(SDL_SCANCODE_TAB));
     close.row = Count + 1;
     close.handle(key(SDL_SCANCODE_RETURN));
     EXPECT(close.confirmExit && !close.quit);
@@ -88,8 +89,11 @@ void exercise(const fs::path& file) {
     saves.open(p.settings);
     saves.names[1] = "First";
     saves.stateTimes.fill("Empty");
-    saves.handle(button(SDL_GAMEPAD_BUTTON_LEFT_SHOULDER));
     EXPECT(saves.page == 3 && saves.target == 1);
+    saves.handle(button(SDL_GAMEPAD_BUTTON_LEFT_SHOULDER));
+    EXPECT(saves.page == 2);
+    saves.handle(button(SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER));
+    EXPECT(saves.page == 3);
     saves.handle(key(SDL_SCANCODE_RETURN));
     saves.handle(key(SDL_SCANCODE_DOWN));
     EXPECT(saves.pending == SaveAction::Switch && saves.target == 2 && saves.profile == 1);
@@ -105,6 +109,13 @@ void exercise(const fs::path& file) {
     saves.handle(key(SDL_SCANCODE_RETURN));
     EXPECT(saves.action == SaveAction::Rename && saves.editName == "Test profile");
     saves.action = SaveAction::None;
+    saves.handle(button(SDL_GAMEPAD_BUTTON_SOUTH));
+    EXPECT(saves.confirmSwitch && saves.action == SaveAction::None);
+    saves.handle(key(SDL_SCANCODE_DOWN));
+    EXPECT(saves.target == 2);
+    saves.handle(key(SDL_SCANCODE_ESCAPE));
+    EXPECT(!saves.confirmSwitch && saves.pending == SaveAction::Switch && saves.profile == 1);
+    saves.handle(key(SDL_SCANCODE_RETURN));
     saves.handle(button(SDL_GAMEPAD_BUTTON_SOUTH));
     EXPECT(saves.pending == SaveAction::None && saves.action == SaveAction::Switch);
     saves.action = SaveAction::None;
@@ -134,6 +145,8 @@ void exercise(const fs::path& file) {
     saves.handle(key(SDL_SCANCODE_RETURN));
     EXPECT(saves.action == SaveAction::Recover);
     menu.open(p.settings);
+    menu.handle(key(SDL_SCANCODE_TAB));
+    EXPECT(menu.page == 0);
     check(menu.draw(p.renderer, nullptr));
     menu.handle(key(SDL_SCANCODE_LEFT));
     EXPECT(menu.draft.volume == 65);
@@ -242,6 +255,7 @@ void exercise(const fs::path& file) {
     p.updateInput(true, false);
     EXPECT(!p.pressed[Right]);
     menu.open(p.settings);
+    menu.handle(button(SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER));
     p.updateInput(true, false);
     EXPECT(menu.draft.volume == 65);
     check(SDL_SetJoystickVirtualAxis(joystick, SDL_GAMEPAD_AXIS_LEFTX, 0));
@@ -307,7 +321,7 @@ void switchProfiles(const fs::path& root) {
         session.core->run();
         session.save->flush(session.core->saveRam());
         menu.open(p.settings);
-        menu.handle(button(SDL_GAMEPAD_BUTTON_LEFT_SHOULDER));
+        EXPECT(menu.page == 3);
         session.refresh = true;
         session.processMenu();
     };
@@ -326,6 +340,11 @@ void switchProfiles(const fs::path& root) {
     press(SDL_GAMEPAD_BUTTON_START);
     EXPECT(menu.names[2] == "Second" && menu.profile == 1);
     confirm();
+    EXPECT(menu.confirmSwitch && Save::selected(game) == 1);
+    press(SDL_GAMEPAD_BUTTON_EAST);
+    EXPECT(menu.target == 2 && !menu.confirmSwitch && Save::selected(game) == 1);
+    confirm();
+    confirm();
     EXPECT(!menu.active && menu.profile == 2 && Save::selected(game) == 2);
     session.core->run();
     EXPECT(session.core->saveRam()[17] != 31);
@@ -343,6 +362,8 @@ void switchProfiles(const fs::path& root) {
     open();
     confirm();
     press(SDL_GAMEPAD_BUTTON_DPAD_UP);
+    confirm();
+    EXPECT(menu.confirmSwitch && Save::selected(game) == 2);
     confirm();
     EXPECT(!menu.active && menu.profile == 1 && session.core->saveRam()[17] == 31);
 }
@@ -385,6 +406,10 @@ int main(int argc, char** argv) {
             preview.pending = SaveAction::Switch;
             check(preview.draw(renderer, nullptr));
             check(SDL_SaveBMP(surface, "profiles.bmp"));
+            preview.confirmSwitch = true;
+            check(preview.draw(renderer, nullptr));
+            check(SDL_SaveBMP(surface, "switch.bmp"));
+            preview.confirmSwitch = false;
             preview.renaming = true;
             check(preview.draw(renderer, nullptr));
             check(SDL_SaveBMP(surface, "rename.bmp"));

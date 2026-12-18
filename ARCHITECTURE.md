@@ -12,7 +12,7 @@ v0.3.0 uses one Quick slot and nine manual slots per profile. Each state or nati
 
 ## Scope
 
-In v0.3.0 the Saves tab opens separate dialogs for switching profiles, saving or loading a state and restoring a native backup. Profile names are optional display metadata in profile.json. Renaming uses the selected profile's lock and leaves the numeric ID, active selection and storage paths intact.
+In v0.3.0 settings opens on the leftmost Saves tab. A profile switch requires a separate restart confirmation after selecting a destination. Cancel returns to the profile list. Saving or loading a state and restoring a native backup have separate dialogs. Profile names are optional display metadata in profile.json. Renaming uses the selected profile's lock and leaves the numeric ID, active selection and storage paths intact.
 
 - Start with GB, GBC and GBA through mGBA. Accept compatible homebrew, translations, randomized games and other supported ROMs without special categories. Evaluate NDS and 3DS after 1.0.
 - No network access at runtime, accounts, telemetry, downloads, cloud sync, trading or multiplayer. Disable networking in supported cores. Applications, cores, artwork and game updates come from local files. GitHub handles development and distribution outside the app.
