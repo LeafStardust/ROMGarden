@@ -58,13 +58,14 @@ void Menu::open(const Settings& settings, bool lostPad) {
         notice.clear();
     }
     active = true;
+    confirmExit = false;
     waitForCenter = true;
     capturing = false;
     disconnected = lostPad;
 }
 
 void Menu::moveStick(int x, int y, Uint64 now) {
-    if (capturing) {
+    if (capturing || confirmExit) {
         waitForCenter = true;
         return;
     }
@@ -90,6 +91,18 @@ void Menu::moveStick(int x, int y, Uint64 now) {
     handle(e);
 }
 
+bool Menu::bindExit(int button) {
+    if (!capturing || page != 2 || row != rows) return false;
+    if (std::ranges::find(draft.buttons, button) != draft.buttons.end()) {
+        notice = "Already assigned. Choose an unused button.";
+        return false;
+    }
+    draft.exitPad = button;
+    notice.clear();
+    capturing = false;
+    return true;
+}
+
 bool Menu::handle(const SDL_Event& e) {
     auto key = e.type == SDL_EVENT_KEY_DOWN ? e.key.scancode : SDL_SCANCODE_UNKNOWN;
     auto pad = e.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN ?
@@ -97,19 +110,39 @@ bool Menu::handle(const SDL_Event& e) {
     if (e.type == SDL_EVENT_KEY_DOWN && e.key.repeat) return false;
     gamepad = pad != SDL_GAMEPAD_BUTTON_INVALID;
     bool back = key == SDL_SCANCODE_ESCAPE || reserved(pad) || key == SDL_SCANCODE_F1;
+    bool select = key == SDL_SCANCODE_RETURN || pad == SDL_GAMEPAD_BUTTON_SOUTH;
+    if (confirmExit) {
+        if (select) quit = true;
+        if (back || pad == SDL_GAMEPAD_BUTTON_EAST) confirmExit = false;
+        return false;
+    }
     if (capturing) {
+        notice.clear();
         if (back) capturing = false;
         else if (page == 1 && key != SDL_SCANCODE_UNKNOWN && *SDL_GetScancodeName(key)) {
-            bind(draft.keys, order[row], key);
+            if (row == rows && std::ranges::find(draft.keys, key) == draft.keys.end())
+                draft.exitKey = key;
+            else if (row < rows && key != draft.exitKey) bind(draft.keys, order[row], key);
+            else {
+                notice = "Already assigned. Choose an unused key.";
+                return false;
+            }
             capturing = false;
         } else if (page == 2 && pad != SDL_GAMEPAD_BUTTON_INVALID) {
+            if (row == rows) {
+                bindExit(pad);
+                return false;
+            }
+            if (pad == draft.exitPad) {
+                notice = "Assigned to Exit game. Choose another button.";
+                return false;
+            }
             bind(draft.buttons, order[row], pad);
             capturing = false;
         }
         return false;
     }
-    bool select = key == SDL_SCANCODE_RETURN || pad == SDL_GAMEPAD_BUTTON_SOUTH;
-    if (back || pad == SDL_GAMEPAD_BUTTON_EAST || (select && row == rows + 1)) return true;
+    if (back || pad == SDL_GAMEPAD_BUTTON_EAST || (select && row == rows + 2)) return true;
     if (key == SDL_SCANCODE_TAB || pad == SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER ||
         pad == SDL_GAMEPAD_BUTTON_LEFT_SHOULDER) {
         bool previous = pad == SDL_GAMEPAD_BUTTON_LEFT_SHOULDER ||
@@ -117,16 +150,26 @@ bool Menu::handle(const SDL_Event& e) {
         page = (page + (previous ? 2 : 1)) % 3;
         row = 0;
     } else if (key == SDL_SCANCODE_UP || pad == SDL_GAMEPAD_BUTTON_DPAD_UP) {
-        row = (row + rows + 1) % (rows + 2);
+        row = (row + rows + 2) % (rows + 3);
     } else if (key == SDL_SCANCODE_DOWN || pad == SDL_GAMEPAD_BUTTON_DPAD_DOWN) {
-        row = (row + 1) % (rows + 2);
+        row = (row + 1) % (rows + 3);
     } else if (select && row == rows) {
+        if (page) capturing = true;
+        else confirmExit = true;
+    } else if (select && row == rows + 1) {
         Settings defaults;
-        if (page == 1) draft.keys = defaults.keys;
-        else if (page == 2) draft.buttons = defaults.buttons;
+        if (page == 1) {
+            draft.keys = defaults.keys;
+            draft.exitKey = defaults.exitKey;
+        } else if (page == 2) {
+            draft.buttons = defaults.buttons;
+            draft.exitPad = defaults.exitPad;
+        }
         else {
             defaults.keys = draft.keys;
             defaults.buttons = draft.buttons;
+            defaults.exitKey = draft.exitKey;
+            defaults.exitPad = draft.exitPad;
             draft = defaults;
         }
     } else if (row < rows) {
@@ -140,7 +183,7 @@ bool Menu::handle(const SDL_Event& e) {
 
 namespace {
 void badge(SDL_Renderer* r, int x, int y, std::string label) {
-    SDL_FRect box{float(x), float(y - 4), float(label.size() * 8 + 12), 16};
+    SDL_FRect box{float(x), float(y - 3), float(label.size() * 8 + 12), 14};
     SDL_SetRenderDrawColor(r, 133, 224, 178, 255);
     SDL_RenderRect(r, &box);
     SDL_RenderDebugText(r, float(x + 6), float(y), label.c_str());
@@ -228,16 +271,23 @@ bool Menu::draw(SDL_Renderer* r, SDL_Gamepad* pad) const {
         text(x, 42, pages[i], page == i);
         if (page == i) SDL_RenderLine(r, float(x), 53, float(x + SDL_strlen(pages[i])*8), 53);
     }
-    for (int i = 0; i < rows + 2; ++i) {
-        int y = 68 + i * 17;
+    for (int i = 0; i < rows + 3; ++i) {
+        int y = 64 + i * 16;
         if (row == i) {
             SDL_FRect bar{18.f, float(y - 4), 444.f, 16.f};
             SDL_SetRenderDrawColor(r, 35, 52, 65, 255);
             SDL_RenderFillRect(r, &bar);
             text(24, y, ">", true);
         }
-        text(42, y, i == rows ? "Reset this page" : i == rows + 1 ?
+        text(42, y, i == rows ? "Exit game" : i == rows + 1 ? "Reset this page" : i == rows + 2 ?
             "Save and exit" : page ? actions[order[i]] : options[i], row == i);
+        if (i == rows && page) {
+            if (row == i && capturing) text(280,y,"Press a binding...",true);
+            else if (page == 1) text(280,y,SDL_GetScancodeName(draft.exitKey),row == i);
+            else if (draft.exitPad < 0)
+                badge(r,280,y,draft.exitPad == Settings::leftTrigger ? "L2" : "R2");
+            else glyph(r,type,static_cast<SDL_GamepadButton>(draft.exitPad),280,y);
+        }
         if (i >= rows) continue;
         std::string value;
         if (capturing && row == i) value = "Press a binding...";
@@ -261,9 +311,27 @@ bool Menu::draw(SDL_Renderer* r, SDL_Gamepad* pad) const {
             text(448 - int(value.size()) * 8, y, value, row == i);
         } else text(280, y, value.substr(0, 22), row == i);
     }
+    if (confirmExit) {
+        SDL_SetRenderDrawColor(r, 16, 21, 31, 255);
+        SDL_RenderClear(r);
+        text(48,122,"Exit game?",true);
+        text(48,148,"Unsaved progress and settings will be lost.");
+        if (gamepad) {
+            glyph(r,type,SDL_GAMEPAD_BUTTON_SOUTH,48,186);
+            glyph(r,type,SDL_GAMEPAD_BUTTON_EAST,280,186);
+        } else {
+            badge(r,48,186,"Enter");
+            badge(r,280,186,"Esc");
+        }
+        text(114,186,"Exit game");
+        text(332,186,"Cancel");
+        return SDL_RenderPresent(r);
+    }
     if (!notice.empty()) text(24, 282, notice, true);
     else if (disconnected) text(24, 282, pad ? "Reconnected. Resume when ready." :
         "Controller lost. Resume with keyboard or reconnect.", true);
+    else if (page && row == rows) text(24,282,page == 2 ? "Hold for 1 second during gameplay to close." :
+        "Press during gameplay to close.",true);
     else if (page) text(24, 282, "Assigning a used button swaps the two bindings.", true);
     if (capturing) {
         badge(r, 24, 317, gamepad ? "R3" : "Esc");

@@ -7,6 +7,8 @@ struct Menu {
     int page{}, row{};
     Settings draft;
     std::string notice;
+    bool confirmExit{}, quit{};
+    bool bindExit(int button);
     bool waitForCenter = true;
     SDL_GamepadButton held = SDL_GAMEPAD_BUTTON_INVALID;
     Uint64 repeatAt{};

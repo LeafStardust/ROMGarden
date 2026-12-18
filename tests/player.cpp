@@ -45,6 +45,23 @@ void exercise(const fs::path& file) {
     EXPECT(!p.paused && p.gain == 0.7f);
 
     auto& menu = p.menu;
+    EXPECT(p.settings.exitPad == Settings::leftTrigger);
+    EXPECT(!p.exitShortcut(true, 0));
+    EXPECT(!p.exitShortcut(false, 1));
+    EXPECT(!p.exitShortcut(true, 100));
+    EXPECT(!p.exitShortcut(true, 1099));
+    EXPECT(p.exitShortcut(true, 1100));
+    EXPECT(!p.exitShortcut(false, 1101));
+    Menu close;
+    close.open(p.settings);
+    close.row = Count;
+    close.handle(key(SDL_SCANCODE_RETURN));
+    EXPECT(close.confirmExit && !close.quit);
+    close.handle(key(SDL_SCANCODE_ESCAPE));
+    EXPECT(!close.confirmExit && !close.quit);
+    close.handle(button(SDL_GAMEPAD_BUTTON_SOUTH));
+    close.handle(button(SDL_GAMEPAD_BUTTON_SOUTH));
+    EXPECT(close.quit);
     menu.open(p.settings);
     check(menu.draw(p.renderer, nullptr));
     menu.handle(key(SDL_SCANCODE_LEFT));
@@ -92,6 +109,14 @@ void exercise(const fs::path& file) {
     EXPECT(menu.draft.buttons[A] == SDL_GAMEPAD_BUTTON_EAST);
     EXPECT(menu.gamepad);
     check(menu.draw(p.renderer, nullptr));
+    menu.row = Count;
+    menu.handle(button(SDL_GAMEPAD_BUTTON_SOUTH));
+    EXPECT(!menu.bindExit(SDL_GAMEPAD_BUTTON_SOUTH));
+    EXPECT(menu.bindExit(Settings::rightTrigger));
+    menu.page = 1;
+    menu.handle(key(SDL_SCANCODE_RETURN));
+    menu.handle(key(SDL_SCANCODE_F10));
+    EXPECT(menu.draft.exitKey == SDL_SCANCODE_F10 && menu.draft.exitPad == Settings::rightTrigger);
     EXPECT(menu.handle(key(SDL_SCANCODE_ESCAPE)));
     p.width = 240;
     p.height = 160;

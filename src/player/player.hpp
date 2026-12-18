@@ -29,6 +29,19 @@ struct Player : Host {
     std::vector<int16_t> recent;
     size_t cursor{};
     bool previewing{};
+    bool exitArmed{}, exitHeld{};
+    Uint64 exitStart{};
+
+    bool exitShortcut(bool down, Uint64 now) {
+        if (!down) {
+            exitArmed = true;
+            exitHeld = false;
+        } else if (exitArmed && !exitHeld) {
+            exitHeld = true;
+            exitStart = now;
+        }
+        return exitArmed && exitHeld && now - exitStart >= 1000;
+    }
 
     bool presentation() {
         return SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255) &&
@@ -138,6 +151,7 @@ struct Player : Host {
             settings = menu.draft;
         }
         menu.active = false;
+        exitArmed = exitHeld = false;
         suppress = true;
         if (modeChanged) display();
         else check(presentation());
@@ -155,10 +169,20 @@ struct Player : Host {
                 SDL_CloseGamepad(pad);
                 pad = nullptr;
                 menu.gamepad = false;
+                exitArmed = exitHeld = false;
                 if (!testing && settings.pauseDisconnect) menu.open(settings, true);
             }
-            if (e.type == SDL_EVENT_WINDOW_FOCUS_LOST) suppress = true;
+            if (e.type == SDL_EVENT_WINDOW_FOCUS_LOST) {
+                suppress = true;
+                exitArmed = exitHeld = false;
+            }
             if (SDL_GetKeyboardFocus() != window) continue;
+            if (e.type == SDL_EVENT_GAMEPAD_AXIS_MOTION && menu.active && pad &&
+                e.gaxis.which == SDL_GetGamepadID(pad) && e.gaxis.value > 24000 &&
+                (e.gaxis.axis == SDL_GAMEPAD_AXIS_LEFT_TRIGGER || e.gaxis.axis == SDL_GAMEPAD_AXIS_RIGHT_TRIGGER)) {
+                if (menu.bindExit(e.gaxis.axis == SDL_GAMEPAD_AXIS_LEFT_TRIGGER ?
+                    Settings::leftTrigger : Settings::rightTrigger)) menu.gamepad = true;
+            }
             bool key = e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat;
             bool button = e.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN && pad &&
                 e.gbutton.which == SDL_GetGamepadID(pad);
@@ -173,15 +197,23 @@ struct Player : Host {
                 bool muted = menu.draft.muted;
                 if (menu.handle(e)) resume();
                 else if (volume != menu.draft.volume || muted != menu.draft.muted) previewVolume();
+                if (menu.quit) return false;
             } else if ((key && e.key.scancode == SDL_SCANCODE_F1) ||
                        (button && reserved(static_cast<SDL_GamepadButton>(e.gbutton.button)))) {
                 menu.open(settings);
-            } else if (key && e.key.scancode == SDL_SCANCODE_ESCAPE) return false;
+            } else if (key && e.key.scancode == settings.exitKey) return false;
         }
 
         bool minimized = !testing && (SDL_GetWindowFlags(window) & SDL_WINDOW_MINIMIZED);
         bool focused = !minimized && (testing || SDL_GetKeyboardFocus() == window);
         updateInput(focused, minimized);
+        if (pad && focused && !paused && !testing) {
+            bool down = settings.exitPad < 0 ?
+                SDL_GetGamepadAxis(pad, settings.exitPad == Settings::leftTrigger ?
+                    SDL_GAMEPAD_AXIS_LEFT_TRIGGER : SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) > 24000 :
+                SDL_GetGamepadButton(pad, static_cast<SDL_GamepadButton>(settings.exitPad));
+            if (exitShortcut(down, SDL_GetTicks())) return false;
+        } else exitArmed = exitHeld = false;
         return true;
     }
 

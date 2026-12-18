@@ -4,6 +4,9 @@
 #include <array>
 
 struct Settings {
+    static constexpr int leftTrigger = -2, rightTrigger = -3;
+    SDL_Scancode exitKey = SDL_SCANCODE_ESCAPE;
+    int exitPad = leftTrigger;
     int volume = 70;
     bool muted = false;
     int display = 0; // windowed or desktop borderless fullscreen

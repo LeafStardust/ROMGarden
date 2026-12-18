@@ -15,11 +15,13 @@ An offline, single-player Windows x64 ROM player. The v0.2.0 draft runs GB, GBC 
 | L / R | A / S | L1 / R1 |
 | Start / Select | Enter / Backspace | Options / Create |
 | Pause and configure | F1 | Touchpad click or right-stick click |
-| Exit during gameplay | Esc | Close window with mouse or keyboard |
+| Exit during gameplay | Esc | Hold L2 for one second |
 
 ## Adjust settings
 
-Press **F1** during gameplay. The game pauses. Prompts follow the last key or controller button pressed. Switch pages with Shift+Tab and Tab or L1 and R1. Use arrows or the D-pad to move and adjust. Enter or × selects a row. **Save and exit** (Esc or ○) closes settings and resumes gameplay. Closing the window discards unapplied settings.
+Press **F1** during gameplay. The game pauses. Prompts follow the last input. Switch pages with Shift+Tab and Tab or L1 and R1. Use arrows, the D-pad or the left stick to move and adjust. Enter or × selects a row. **Save and exit** (Esc or ○) closes settings and resumes gameplay. Closing the window discards unapplied settings.
+
+**Exit game** on Playback asks for confirmation before closing the Player. On Keyboard and Gamepad, the same row remaps the gameplay shortcut to an unused key, button or trigger. Controller shortcuts require a one-second hold. Keyboard shortcuts act immediately. Reset the page to restore Esc or L2. Save in-game first, as closing only writes existing save RAM.
 
 - **Playback** starts at 70% volume. Adjust in 5% steps or mute. Choose a resizable window or borderless fullscreen at desktop resolution. Earlier borderless and fullscreen preferences both open in borderless fullscreen. Integer scaling uses whole pixels. Background play and sound continue by default. Minimizing pauses playback. You can change these behaviors independently.
 - **Keyboard** and **Gamepad** each map one input per action. Select an action, then press its new key or button. Reusing a binding swaps the two actions. Esc or a settings shortcut cancels capture. Menu controls stay fixed. Adjust left-stick movement and deadzone on Playback.
