@@ -4,7 +4,7 @@
 
 namespace {
 constexpr const char* pages[] = {"Playback", "Keyboard", "Gamepad", "Saves"};
-constexpr const char* saveRows[] = {"Profile", "Switch / start profile", "State slot", "Save state",
+constexpr const char* saveRows[] = {"Choose profile", "Switch / start profile", "State slot", "Save state",
     "Load state", "Back up in-game save", "Backup", "Restore backup", "Save and exit"};
 constexpr const char* options[] = {
     "Volume", "Mute", "Display", "Integer scaling", "Pause unfocused",
@@ -453,10 +453,12 @@ bool Menu::draw(SDL_Renderer* r, SDL_Gamepad* pad) const {
             title = "Start profile " + std::to_string(target) + "?";
             detail = "Restarts the game. Save in-game first.";
         } else if (pending == SaveAction::Recover) {
-            title = "Restore this in-game backup and restart?";
+            title = "Restore " + backups.at(backupIndex).substr(0,19) + " and restart?";
             detail = "Current save will be backed up first.";
         } else if (pending == SaveAction::Load || pending == SaveAction::Store) {
-            title = pending == SaveAction::Load ? "Load state?" : "Save state?";
+            title = std::string(pending == SaveAction::Load ? "Load " : "Save ") +
+                (slot ? "state in slot " + std::to_string(slot) : "quick state") +
+                " for profile " + std::to_string(profile) + "?";
             detail = pending == SaveAction::Load ? "Replaces the current session." : "Replaces any state in this slot.";
         }
         text(48,122,title,true);
