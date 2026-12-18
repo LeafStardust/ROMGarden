@@ -1,0 +1,26 @@
+{
+  "id": "dark-rising",
+  "title": "Dark Rising Collection",
+  "chapters": [
+    {
+      "title": "Dark Rising",
+      "rom": "dark-rising.gba",
+      "variant": {
+        "title": "Dark Rising Kaizo",
+        "rom": "dark-rising-kaizo.gba"
+      }
+    },
+    {
+      "title": "Dark Rising 2",
+      "rom": "dark-rising-2.gba"
+    },
+    {
+      "title": "Order Destroyed",
+      "rom": "order-destroyed.gba"
+    },
+    {
+      "title": "Origins: Worlds Collide",
+      "rom": "worlds-collide.gba"
+    }
+  ]
+}

@@ -66,3 +66,23 @@ vcpkg_installed/
 # test output & cache
 Testing/
 .cache/
+
+# Personal game files and runtime data
+[Rr][Oo][Mm][Ss]/
+[Ss]aves/
+*.gb
+*.gbc
+*.gba
+*.GBA
+*.nds
+*.3ds
+*.cia
+*.sav
+*.srm
+*.ss[0-9]*
+*.zip
+*.7z
+*.rar
+Settings.json
+.vs/
+dist/

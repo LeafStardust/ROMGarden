@@ -1,0 +1,22 @@
+cmake_minimum_required(VERSION 3.24)
+project(ROMGarden LANGUAGES CXX)
+include(FetchContent)
+FetchContent_Declare(json
+  GIT_REPOSITORY https://github.com/nlohmann/json.git
+  GIT_TAG 9cca280a4d0ccf0c08f47a99aa71d1b0e52f8d03 # v3.11.3
+)
+FetchContent_MakeAvailable(json)
+add_executable(ROMGarden src/main.cpp)
+target_compile_features(ROMGarden PRIVATE cxx_std_20)
+target_link_libraries(ROMGarden PRIVATE nlohmann_json::nlohmann_json)
+if(MSVC)
+  set_property(TARGET ROMGarden PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+endif()
+set(manifest collections/dark-rising/collection.json)
+install(TARGETS ROMGarden RUNTIME DESTINATION .)
+install(FILES ${manifest} DESTINATION collections/dark-rising)
+enable_testing()
+add_test(NAME collection COMMAND ROMGarden --check "${CMAKE_CURRENT_SOURCE_DIR}/${manifest}")
+set_tests_properties(collection PROPERTIES PASS_REGULAR_EXPRESSION "4 chapters, 5 games")
+add_test(NAME invalid COMMAND ROMGarden --check "${CMAKE_CURRENT_SOURCE_DIR}/tests/invalid.json")
+set_tests_properties(invalid PROPERTIES WILL_FAIL TRUE)

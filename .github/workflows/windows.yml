@@ -1,0 +1,22 @@
+name: Windows x64
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - run: cmake -S . -B build -A x64
+      - run: cmake --build build --config Release
+      - run: ctest --test-dir build -C Release --output-on-failure
+      - run: cmake --install build --config Release --prefix dist
+      - name: Check extracted layout without game files
+        run: |
+          $output = "" | .\dist\ROMGarden.exe
+          if ($LASTEXITCODE -ne 0 -or ($output -match '\[missing\]').Count -ne 5) { throw "Unexpected inventory $output" }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ROMGarden-Windows-x64
+          path: dist/
+          if-no-files-found: error
