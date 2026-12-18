@@ -1,0 +1,48 @@
+#pragma once
+#include "core.hpp"
+#include <SDL3/SDL.h>
+#include <array>
+
+struct Settings {
+    int volume = 70;
+    bool muted = false;
+    int display = 0; // windowed, borderless, fullscreen
+    bool integerScale = false;
+    bool pauseBackground = false;
+    bool muteBackground = false;
+    bool pauseMinimized = true;
+    bool pauseDisconnect = true;
+    bool stick = true;
+    int deadzone = 45;
+
+    std::array<SDL_Scancode, Count> keys{
+        SDL_SCANCODE_X, SDL_SCANCODE_BACKSPACE, SDL_SCANCODE_RETURN,
+        SDL_SCANCODE_UP, SDL_SCANCODE_DOWN, SDL_SCANCODE_LEFT, SDL_SCANCODE_RIGHT,
+        SDL_SCANCODE_Z, SDL_SCANCODE_A, SDL_SCANCODE_S};
+    std::array<SDL_GamepadButton, Count> buttons{
+        SDL_GAMEPAD_BUTTON_EAST, SDL_GAMEPAD_BUTTON_BACK, SDL_GAMEPAD_BUTTON_START,
+        SDL_GAMEPAD_BUTTON_DPAD_UP, SDL_GAMEPAD_BUTTON_DPAD_DOWN,
+        SDL_GAMEPAD_BUTTON_DPAD_LEFT, SDL_GAMEPAD_BUTTON_DPAD_RIGHT,
+        SDL_GAMEPAD_BUTTON_SOUTH, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER};
+
+    static Settings load(const std::filesystem::path& file);
+    void save(const std::filesystem::path& file) const;
+    bool operator==(const Settings&) const = default;
+};
+
+inline bool reserved(SDL_Scancode key) {
+    return key == SDL_SCANCODE_ESCAPE || key == SDL_SCANCODE_F1;
+}
+inline bool reserved(SDL_GamepadButton button) {
+    return button == SDL_GAMEPAD_BUTTON_TOUCHPAD || button == SDL_GAMEPAD_BUTTON_RIGHT_STICK;
+}
+
+struct Playback {
+    bool paused;
+    float gain;
+};
+inline Playback playback(const Settings& s, bool focused, bool minimized, bool menu) {
+    bool pause = menu || (minimized && s.pauseMinimized) || (!focused && s.pauseBackground);
+    bool silent = pause || s.muted || (!focused && s.muteBackground);
+    return {pause, silent ? 0.f : s.volume / 100.f};
+}
