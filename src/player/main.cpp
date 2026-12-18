@@ -1,4 +1,4 @@
-#include "player.hpp"
+#include "session.hpp"
 #include "save.hpp"
 #define SDL_MAIN_HANDLED
 #include <SDL3/SDL_main.h>
@@ -58,88 +58,24 @@ void play(const fs::path& path, bool test, int profile) {
     auto next = SDL_GetTicksNS();
     int frames = 0;
     auto checkpoint = next;
-    bool refresh = true;
+    Session session{player, dll, game, rom, capacity, std::move(core), std::move(save)};
     while (player.poll()) {
         if (player.paused) {
             if (checkpoint != 0) {
-                save->flush(core->saveRam());
+                session.save->flush(session.core->saveRam());
                 checkpoint = 0;
-                refresh = true;
+                session.refresh = true;
             }
-            auto action = std::exchange(menu.action, SaveAction::None);
-            bool restart = false;
-            try {
-                if (action == SaveAction::Rename) {
-                    save->renameProfile(menu.target, menu.editName);
-                    menu.notice = "Profile name saved.";
-                } else if (action == SaveAction::Switch) {
-                    // Lock and validate the destination while the original session is still intact.
-                    auto target = std::make_unique<Save>(game, menu.target, core->version());
-                    std::vector<char> scratch(capacity);
-                    target->restore(scratch);
-                    target->remember();
-                    save = std::move(target);
-                    restart = true;
-                } else if (action == SaveAction::Recover) {
-                    save->recover(menu.backups.at(menu.backupIndex), capacity);
-                    restart = true;
-                } else if (action == SaveAction::Backup) {
-                    save->backup();
-                    menu.notice = "In-game save backed up and verified.";
-                } else if (action == SaveAction::Store) {
-                    save->writeState(menu.slot, core->snapshot());
-                    menu.notice = "State saved.";
-                } else if (action == SaveAction::Load) {
-                    auto state = save->readState(menu.slot);
-                    auto before = core->snapshot();
-                    save->protect();
-                    if (!core->loadState(state)) {
-                        if (!core->loadState(before)) {
-                            core.reset();
-                            throw std::runtime_error("Cannot restore session. Restart the Player.");
-                        }
-                        throw std::runtime_error("Core rejected this state.");
-                    }
-                    player.resume();
-                    next = SDL_GetTicksNS();
-                }
-                if (!restart && menu.active && menu.page == 3 &&
-                    (refresh || action != SaveAction::None)) {
-                    refresh = false;
-                    for (int i = 0; i < 10; ++i) {
-                        menu.stateTimes[i] = save->stateTime(i);
-                        if (i) menu.names[i] = save->profileName(i);
-                    }
-                    menu.backups = save->backups();
-                    menu.backupIndex = 0;
-                }
-            } catch (const std::exception& e) {
-                if (!core) throw;
-                menu.notice = e.what();
-            }
-            if (restart) {
-                // Unload all mGBA globals before opening another profile.
-                core.reset();
-                core = std::make_unique<Core>(dll, player);
-                core->load(rom);
-                save->restore(core->saveRam());
-                menu.profile = menu.target = save->profile;
-                menu.backups.clear();
-                menu.backupIndex = 0;
-                refresh = true;
-                std::ranges::fill(player.recent, 0);
-                player.resume();
-                next = SDL_GetTicksNS();
-            }
+            session.processMenu();
             if (player.menu.active) check(player.menu.draw(player.renderer, player.pad));
             SDL_Delay(30);
             next = SDL_GetTicksNS();
             continue;
         }
         if (!checkpoint) checkpoint = SDL_GetTicksNS();
-        core->run();
+        session.core->run();
         if (SDL_GetTicksNS() - checkpoint >= 5000000000ULL) {
-            save->flush(core->saveRam());
+            session.save->flush(session.core->saveRam());
             checkpoint = SDL_GetTicksNS();
         }
         check(!player.failed);
@@ -149,7 +85,7 @@ void play(const fs::path& path, bool test, int profile) {
         if (next > now) SDL_DelayPrecise(next - now);
         else if (now - next > interval * 3) next = now;
     }
-    save->flush(core->saveRam());
+    session.save->flush(session.core->saveRam());
     if (test) {
         if (!player.texture || !player.heard || frames != 30)
             throw std::runtime_error("Incomplete video or audio smoke test");

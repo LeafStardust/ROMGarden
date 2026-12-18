@@ -1,4 +1,4 @@
-#include "player.hpp"
+#include "session.hpp"
 #define SDL_MAIN_HANDLED
 #include <SDL3/SDL_main.h>
 #include <fstream>
@@ -284,6 +284,69 @@ void exercise(const fs::path& file) {
     EXPECT(rejected && fs::file_size(file) == 7);
 }
 
+void switchProfiles(const fs::path& root) {
+    // A tiny GBA program writes the first byte of SRAM once and loops.
+    std::vector<char> rom(32768);
+    const unsigned char branch[] = {0x2e,0,0,0xea};
+    const unsigned char arm[] = {0x0e,4,0xa0,0xe3,0,0x10,0xc0,0xe5,0xfe,0xff,0xff,0xea};
+    std::ranges::copy(branch,rom.begin());
+    std::ranges::copy(arm,rom.begin()+192);
+    rom[0xb2] = char(0x96);
+    Player p;
+    p.config = root / "session.json";
+    auto dll = fs::u8path(SDL_GetBasePath()) / "Cores/mgba_libretro.dll";
+    auto game = Save::gameFolder(root, rom);
+    auto core = std::make_unique<Core>(dll, p);
+    p.open("Switch test", core->load(rom), true);
+    auto save = std::make_unique<Save>(game, 1, core->version());
+    save->restore(core->saveRam());
+    save->remember();
+    Session session{p,dll,game,rom,core->saveRam().size(),std::move(core),std::move(save)};
+    auto& menu = p.menu;
+    auto open = [&] {
+        session.core->run();
+        session.save->flush(session.core->saveRam());
+        menu.open(p.settings);
+        menu.handle(button(SDL_GAMEPAD_BUTTON_LEFT_SHOULDER));
+        session.refresh = true;
+        session.processMenu();
+    };
+    auto press = [&](SDL_GamepadButton b) {
+        menu.handle(button(b));
+        session.processMenu();
+    };
+    auto confirm = [&] { press(SDL_GAMEPAD_BUTTON_SOUTH); };
+    session.core->run();
+    session.core->saveRam()[17] = 31;
+    open();
+    confirm();
+    press(SDL_GAMEPAD_BUTTON_DPAD_DOWN);
+    press(SDL_GAMEPAD_BUTTON_WEST);
+    menu.typeName("Second");
+    press(SDL_GAMEPAD_BUTTON_START);
+    EXPECT(menu.names[2] == "Second" && menu.profile == 1);
+    confirm();
+    EXPECT(!menu.active && menu.profile == 2 && Save::selected(game) == 2);
+    session.core->run();
+    EXPECT(session.core->saveRam()[17] != 31);
+    session.core->saveRam()[17] = 42;
+    open();
+    menu.row = 3;
+    confirm();
+    EXPECT(menu.backups.size() == 1);
+    session.core->saveRam()[17] = 54;
+    session.save->flush(session.core->saveRam());
+    menu.row = 4;
+    confirm();
+    confirm();
+    EXPECT(!menu.active && session.core->saveRam()[17] == 42);
+    open();
+    confirm();
+    press(SDL_GAMEPAD_BUTTON_DPAD_UP);
+    confirm();
+    EXPECT(!menu.active && menu.profile == 1 && session.core->saveRam()[17] == 31);
+}
+
 int main(int argc, char** argv) {
     SDL_SetMainReady();
     auto dir = fs::temp_directory_path() / ("ROMGarden-test-" + std::to_string(_getpid()));
@@ -348,12 +411,13 @@ int main(int argc, char** argv) {
             SDL_DestroySurface(surface);
         }
         exercise(dir / "player.json");
+        switchProfiles(dir);
     } catch (const std::exception& e) {
         std::cerr << e.what() << '\n';
         status = 1;
     }
     SDL_Quit();
     fs::remove(dir / "player.json");
-    fs::remove(dir);
+    fs::remove_all(dir);
     return status;
 }
