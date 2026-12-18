@@ -19,11 +19,15 @@ ExternalProject_Add(core
   BINARY_DIR "${CMAKE_BINARY_DIR}/core"
   CMAKE_ARGS -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DLIBMGBA_ONLY=ON
     -DBUILD_LIBRETRO=ON -DCMAKE_C_FLAGS=/MP
+    -DCMAKE_POLICY_DEFAULT_CMP0091=NEW -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded
   BUILD_COMMAND ${CMAKE_COMMAND} --build <BINARY_DIR> --config $<CONFIG> --target mgba_libretro
   INSTALL_COMMAND "")
 
 add_executable(ROMGarden.Player src/player/main.cpp src/player/core.cpp src/player/save.cpp)
 target_compile_features(ROMGarden.Player PRIVATE cxx_std_20)
+# Keep Unicode arguments and redirected smoke-test output without opening a console.
+target_link_options(ROMGarden.Player PRIVATE /SUBSYSTEM:WINDOWS /ENTRY:wmainCRTStartup)
+set_property(TARGET ROMGarden.Player PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 target_include_directories(ROMGarden.Player PRIVATE "${sdl_SOURCE_DIR}/include"
   "${mgba_SOURCE_DIR}/src/platform/libretro")
 set(sdl_bin "${sdl_SOURCE_DIR}/lib/x64")
@@ -40,3 +44,8 @@ install(FILES "${core_file}" DESTINATION Cores)
 install(FILES "${sdl_SOURCE_DIR}/LICENSE.txt" DESTINATION Licenses RENAME SDL3.txt)
 install(FILES "${mgba_SOURCE_DIR}/LICENSE" DESTINATION Licenses RENAME mGBA.txt)
 install(FILES "${mgba_SOURCE_DIR}/src/platform/libretro/libretro.h" THIRD_PARTY.md DESTINATION Licenses)
+
+enable_testing()
+add_test(NAME player COMMAND powershell -NoProfile -ExecutionPolicy Bypass
+  -File "${CMAKE_CURRENT_SOURCE_DIR}/tests/smoke.ps1" "$<TARGET_FILE_DIR:ROMGarden.Player>")
+set_tests_properties(player PROPERTIES TIMEOUT 60)

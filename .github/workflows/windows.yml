@@ -11,10 +11,9 @@ jobs:
       - run: cmake --build build --config Release
       - run: ctest --test-dir build -C Release --output-on-failure
       - run: cmake --install build --config Release --prefix dist
-      - name: Check extracted layout without game files
-        run: |
-          $output = "" | .\dist\ROMGarden.exe
-          if ($LASTEXITCODE -ne 0 -or ($output -match '\[missing\]').Count -ne 5) { throw "Unexpected inventory $output" }
+      - name: Exercise packaged Player with generated fixtures
+        shell: powershell
+        run: .\tests\smoke.ps1 dist
       - uses: actions/upload-artifact@v4
         with:
           name: ROMGarden-Windows-x64
