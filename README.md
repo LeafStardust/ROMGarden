@@ -35,17 +35,18 @@ Settings apply on resume and persist in `Config/player.json` beside the Player. 
 
 ## Profiles, states and recovery
 
-Save through the game before switching profiles or restoring progress. Open **F1 → Saves** with Shift+Tab, or press the touchpad and L1. The top line identifies the playing profile. Use Left/Right to choose a value and Enter or the south button to select an action.
+Save through the game before switching profiles or restoring progress. Open **F1 → Saves** with Shift+Tab, or press the touchpad and L1. The top line identifies the playing profile. Open an action with Enter or ×. Choose an item with arrows, D-pad or left stick. Confirm with Enter or × and cancel with Esc or ○.
 
-- **Choose profile** selects a destination from 1 to 9. Confirm **Switch / start profile** to restart the game with that profile. The Player remembers the last profile. An explicit launch such as `ROMGarden.Player.exe "game.gba" --profile 2` lets you open another profile alongside the first. One profile can only have one writer.
-- **State slot** selects Quick or 1–9. Save state captures the current session. Load state checks game, profile, core name/version and checksum. The game boots normally on the next launch. Native in-game saves remain separate.
-- **Back up in-game save** creates a timestamped, verified copy of the playing profile's native save. Choose a backup with Left/Right and confirm **Restore backup** to restart. The Player protects existing native progress before a restore or state load. Backups stay on disk until manually removed.
+- **Switch profile** opens a list of nine profiles. Confirm a different profile to restart the game with it. The Player remembers the last profile. An explicit launch such as `ROMGarden.Player.exe "game.gba" --profile 2` lets you open another profile alongside the first. One profile can only have one writer.
+- **Rename** the highlighted profile with F2 or Square. Type up to 22 printable ASCII characters and press Enter. On a controller, choose characters with ×, use Triangle to delete, R1 to change case and Options to save the name. Renaming keeps the same profile ID and does not switch games.
+- **Save state** and **Load state** each open a slot list with Quick and 1–9. Confirm to capture the current session or resume a saved moment. Load checks game, profile, core name/version and checksum. The game boots normally on the next launch. Native in-game saves remain separate.
+- **Back up in-game save** creates a timestamped, verified copy of the playing profile's native save. Open **Restore backup**, select a timestamp and confirm to restart. The Player protects existing native progress before a restore or state load. Backups stay on disk until manually removed.
 
 Existing saves retain their path under `Data/<ROM SHA-256>/Profiles/default/Saves/game.sav`. Profile 1 uses this folder and makes a verified backup on first adoption. Other profiles use numbered folders. Keep Data and Config when upgrading. The Player checks save RAM every five seconds, on pause and on normal exit. Forced termination can lose recent changes.
 
 If the Player cannot read a native save and a compatible backup exists, it offers startup recovery. Cancel leaves the original untouched. Restore requires preserving the current file first. Files with invalid sizes are kept as .damaged copies. Damage within an otherwise valid raw save may require manual selection of an older backup from the Saves tab.
 
-Byte-identical files share profiles. Renames preserve progress and changed ROM content gets separate storage. The Player accepts files up to 32 MiB. Custom profile names, state thumbnails, import/export, independent RTC files and automatic migration between ROM versions are deferred. Test new builds with a spare profile.
+Byte-identical files share profiles. Renames preserve progress and changed ROM content gets separate storage. The Player accepts files up to 32 MiB. State thumbnails, import/export, independent RTC files and automatic migration between ROM versions are deferred. Test new builds with a spare profile.
 
 ## Build and test
 

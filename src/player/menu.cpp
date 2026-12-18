@@ -525,7 +525,8 @@ bool Menu::draw(SDL_Renderer* r, SDL_Gamepad* pad) const {
                     SDL_SetRenderDrawColor(r, 39, 71, 78, 255);
                     SDL_RenderFillRect(r,&box);
                 }
-                text(x,y,i == 36 ? "_" : std::string(1,characterAt(i,lowercase)),i == character);
+                if (i == 36) text(x - 8,y,"SPC",i == character);
+                else text(x,y,std::string(1,characterAt(i,lowercase)),i == character);
             }
             if (gamepad) {
                 prompt(24,244,SDL_GAMEPAD_BUTTON_SOUTH,"","Add");
@@ -596,7 +597,7 @@ bool Menu::draw(SDL_Renderer* r, SDL_Gamepad* pad) const {
             badge(r,48,186,"Enter");
             badge(r,280,186,"Esc");
         }
-        text(114,186,confirmExit ? "Exit game" : "Confirm");
+        text(114,186,"Exit game");
         text(332,186,"Cancel");
         return SDL_RenderPresent(r);
     }
