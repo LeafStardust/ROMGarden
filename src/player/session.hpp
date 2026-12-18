@@ -1,6 +1,7 @@
 #pragma once
 #include "player.hpp"
 #include "save.hpp"
+#include "shortcut.hpp"
 #include <memory>
 #include <utility>
 #include <chrono>
@@ -13,6 +14,7 @@ struct Session {
     size_t capacity;
     std::unique_ptr<Core> core;
     std::unique_ptr<Save> save;
+    fs::path romPath;
     bool refresh = true;
 
     void processMenu() {
@@ -20,7 +22,10 @@ struct Session {
         auto action = std::exchange(menu.action, SaveAction::None);
         bool restart = false;
         try {
-            if (action == SaveAction::Restart) {
+            if (action == SaveAction::Shortcut) {
+                shortcuts::create(shortcuts::desktop(), romPath, game, save->profile);
+                menu.notice = "Desktop shortcut created for this profile.";
+            } else if (action == SaveAction::Restart) {
                 restart = true;
             } else if (action == SaveAction::Screenshot) {
                 if (player.frame.empty()) throw std::runtime_error("Wait for the first game frame.");

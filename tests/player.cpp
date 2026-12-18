@@ -342,7 +342,9 @@ void exercise(const fs::path& file) {
     EXPECT(rejected && fs::file_size(file) == 7);
 }
 
-void switchProfiles(const fs::path& root) {
+void verifyLink(const fs::path&, const fs::path&, const fs::path&, const fs::path&);
+
+void switchProfiles(const fs::path& root, bool benchmark) {
     // A tiny GBA program writes the first byte of SRAM once and loops.
     std::vector<char> rom(32768);
     const unsigned char branch[] = {0x2e,0,0,0xea};
@@ -354,8 +356,18 @@ void switchProfiles(const fs::path& root) {
     p.config = root / "session.json";
     auto dll = fs::u8path(SDL_GetBasePath()) / "Cores/mgba_libretro.dll";
     auto game = Save::gameFolder(root, rom);
+    auto fixture = root / L"Local test game.gba";
+    std::ofstream(fixture, std::ios::binary).write(rom.data(), rom.size());
+    auto link = shortcuts::create(root, fixture, game, 2);
+    EXPECT(fs::is_regular_file(link) && fs::file_size(game / "game.ico") == 4286);
+    verifyLink(link,fixture,game / "game.ico",fs::u8path(SDL_GetBasePath()) / "ROMGarden.Player.exe");
+    bool duplicate = false;
+    try { shortcuts::create(root, fixture, game, 2); }
+    catch (const std::runtime_error&) { duplicate = true; }
+    EXPECT(duplicate);
     auto core = std::make_unique<Core>(dll, p);
     p.open("Switch test", core->load(rom), true);
+    shortcuts::setIcon(p.window, game);
     auto save = std::make_unique<Save>(game, 1, core->version());
     save->restore(core->saveRam());
     save->remember();
@@ -426,6 +438,20 @@ void switchProfiles(const fs::path& root) {
     EXPECT(menu.confirmSwitch && Save::selected(game) == 2);
     confirm();
     EXPECT(!menu.active && menu.profile == 1 && session.core->saveRam()[17] == 31);
+    if (benchmark) {
+        for (int multiplier : {1, 2, 4}) {
+            p.speed.active = multiplier != 1;
+            p.settings.speedSteps = multiplier * 2;
+            auto start = SDL_GetTicksNS();
+            auto next = start;
+            for (int i = 0; i < 120; ++i) {
+                session.core->run();
+                check(!p.failed);
+                p.pace(next, 16742706);
+            }
+            std::cout << multiplier << "x, 120 frames: " << (SDL_GetTicksNS()-start)/1000000 << " ms\n";
+        }
+    }
 }
 
 int main(int argc, char** argv) {
@@ -500,7 +526,7 @@ int main(int argc, char** argv) {
             SDL_DestroySurface(surface);
         }
         exercise(dir / "player.json");
-        switchProfiles(dir);
+        switchProfiles(dir, argc == 2 && std::string_view(argv[1]) == "--benchmark");
     } catch (const std::exception& e) {
         std::cerr << e.what() << '\n';
         status = 1;

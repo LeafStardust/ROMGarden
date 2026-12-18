@@ -1,0 +1,10 @@
+#pragma once
+#include <SDL3/SDL.h>
+#include <filesystem>
+
+namespace shortcuts {
+using Path = std::filesystem::path;
+void setIcon(SDL_Window* window, const Path& game);
+Path desktop();
+Path create(const Path& destination, const Path& rom, const Path& game, int profile);
+}

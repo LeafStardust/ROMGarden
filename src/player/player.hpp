@@ -26,6 +26,17 @@ struct Player : Host {
     FastForward speed;
     float audioRate = 1.f;
     Uint64 lastVideo{};
+    void pace(Uint64& next, Uint64 interval) const {
+        auto period = speed.period(interval, settings.speedSteps);
+        auto now = SDL_GetTicksNS();
+        if (!period) {
+            next = now;
+            return;
+        }
+        next += period;
+        if (next > now) SDL_DelayPrecise(next - now);
+        else if (now - next > period * 3) next = now;
+    }
     Menu menu;
     StartupHint hint;
     fs::path config;

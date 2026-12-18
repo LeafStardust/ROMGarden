@@ -29,7 +29,7 @@ ExternalProject_Add(core
   INSTALL_COMMAND "")
 
 add_executable(ROMGarden.Player src/player/main.cpp src/player/core.cpp src/player/save.cpp
-  src/player/settings.cpp src/player/menu.cpp)
+  src/player/settings.cpp src/player/menu.cpp src/player/shortcut.cpp)
 target_compile_features(ROMGarden.Player PRIVATE cxx_std_20)
 # Keep Unicode arguments and redirected smoke-test output without opening a console.
 target_link_options(ROMGarden.Player PRIVATE /SUBSYSTEM:WINDOWS /ENTRY:wmainCRTStartup)
@@ -38,7 +38,7 @@ target_include_directories(ROMGarden.Player PRIVATE "${sdl_SOURCE_DIR}/include"
   "${json_SOURCE_DIR}/single_include"
   "${mgba_SOURCE_DIR}/src/platform/libretro")
 set(sdl_bin "${sdl_SOURCE_DIR}/lib/x64")
-target_link_libraries(ROMGarden.Player PRIVATE "${sdl_bin}/SDL3.lib" bcrypt)
+target_link_libraries(ROMGarden.Player PRIVATE "${sdl_bin}/SDL3.lib" bcrypt ole32 shell32 uuid)
 set(core_file "${CMAKE_BINARY_DIR}/core/$<CONFIG>/mgba_libretro.dll")
 add_dependencies(ROMGarden.Player core)
 add_custom_command(TARGET ROMGarden.Player POST_BUILD
@@ -62,13 +62,13 @@ target_link_libraries(storage_tests PRIVATE bcrypt)
 add_dependencies(storage_tests ROMGarden.Player)
 add_test(NAME storage COMMAND storage_tests "$<TARGET_FILE_DIR:ROMGarden.Player>/Cores/mgba_libretro.dll")
 set_tests_properties(storage PROPERTIES TIMEOUT 30)
-add_executable(player_tests tests/player.cpp src/player/menu.cpp src/player/settings.cpp
-  src/player/core.cpp src/player/save.cpp)
+add_executable(player_tests tests/player.cpp tests/shortcut.cpp src/player/menu.cpp src/player/settings.cpp
+  src/player/core.cpp src/player/save.cpp src/player/shortcut.cpp)
 target_compile_features(player_tests PRIVATE cxx_std_20)
 target_include_directories(player_tests PRIVATE src/player "${sdl_SOURCE_DIR}/include"
   "${mgba_SOURCE_DIR}/src/platform/libretro"
   "${json_SOURCE_DIR}/single_include")
-target_link_libraries(player_tests PRIVATE "${sdl_bin}/SDL3.lib" bcrypt)
+target_link_libraries(player_tests PRIVATE "${sdl_bin}/SDL3.lib" bcrypt ole32 shell32 uuid)
 add_dependencies(player_tests ROMGarden.Player)
 add_test(NAME preferences COMMAND player_tests)
 set_tests_properties(preferences PROPERTIES TIMEOUT 30
