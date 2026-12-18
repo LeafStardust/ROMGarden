@@ -2,7 +2,9 @@
 
 ROMGarden is a strictly offline Windows library for single-player ROMs. Its first audience is a player who wants Pokémon ROM hacks to feel like standalone PC fangames. The test is simple. Double-click a game, see its own title screen, choose Continue and play with a controller without touching an emulator menu.
 
-This is a design record. The v0.1.0 branch runs a standalone SDL3 Player with a dynamically loaded mGBA Libretro core. See the README for tested functionality. The remaining launcher, library and profile designs describe future work.
+This is a design record. The v0.2.0 branch adds a paused settings screen to the standalone SDL3 Player. See the README for current functionality. The remaining launcher, library and profile designs describe future work.
+
+For v0.2.0, F1, touchpad click and right-stick click open settings. Esc still exits during gameplay until the full overlay is implemented. Start at 70% volume following v0.1.0 playtesting. Store global playback and control preferences in Config/player.json. Each session loads preferences at startup and writes changed settings atomically on resume. Simultaneous edits use the last saved configuration. Per-game overrides and device assignment remain future work.
 
 For direct file launches in v0.1.0, use a SHA-256 content key under Data and a single locked default profile. Identical files share progress. Changed content gets a separate save. This temporary lookup is for unmanaged files only. Managed imports will use stable game IDs so independent copies and ROM replacements can preserve their intended profiles.
 

@@ -1,10 +1,10 @@
 # ROMGarden
 
-An offline, single-player Windows x64 ROM player. The v0.1.0 draft runs GB, GBC and GBA games directly with SDL3 and mGBA. The library launcher is planned. See the [architecture and roadmap](ARCHITECTURE.md).
+An offline, single-player Windows x64 ROM player. The v0.2.0 draft runs GB, GBC and GBA games directly with SDL3 and mGBA. The library launcher is planned. See the [architecture and roadmap](ARCHITECTURE.md).
 
 ## Play a local game
 
-1. Download **ROMGarden-Windows-x64** from a successful [Windows workflow](https://github.com/LeafStardust/ROMGarden/actions/workflows/windows.yml) on version/v0.1.0. Extract the entire ZIP to a writable folder.
+1. Download **ROMGarden-Windows-x64** from a successful [Windows workflow](https://github.com/LeafStardust/ROMGarden/actions/workflows/windows.yml) on version/v0.2.0. Extract the entire ZIP to a writable folder.
 2. Drop a local, uncompressed .gb, .gbc or .gba file onto **ROMGarden.Player.exe**, or pass the file path as its only argument. No games or external firmware are included.
 3. Save through the game, then press Esc or close the game window normally. Reopen the same game and choose Continue.
 
@@ -14,9 +14,18 @@ An offline, single-player Windows x64 ROM player. The v0.1.0 draft runs GB, GBC 
 | A / B | Z / X | Cross / Circle (south / east) |
 | L / R | A / S | L1 / R1 |
 | Start / Select | Enter / Backspace | Options / Create |
-| Exit | Esc | Close window with mouse or keyboard |
+| Pause and configure | F1 | Touchpad click or right-stick click |
+| Exit during gameplay | Esc | Close window with mouse or keyboard |
 
-The window title comes from the filename. Gameplay continues without input while unfocused. Disconnecting a gamepad leaves the keyboard available. Reconnect to resume controller input. Configurable controls, pause on disconnect, game icons, overlays and save states are future work.
+## Adjust settings
+
+Press **F1** during gameplay. The game pauses. Switch pages with Tab or L1/R1. Use arrows or the D-pad to move and adjust. Enter or Cross selects a row. Press Esc or Circle to save changes and resume. Closing the window discards unapplied settings.
+
+- **Playback** starts at 70% volume. Adjust in 5% steps or mute. Choose a resizable window, borderless window or fullscreen. Integer scaling uses whole pixels. Background play and sound continue by default. Minimizing pauses playback. You can change these behaviors independently.
+- **Keyboard** and **Gamepad** each map one input per action. Select an action, then press its new key or button. Reusing a binding swaps the two actions. Esc or a settings shortcut cancels capture. Menu controls stay fixed. Adjust left-stick movement and deadzone on Playback.
+- **Disconnect** pauses by default. Reconnect and press Circle or resume with Esc on the keyboard. Background input is ignored. Release held controls when returning to the game.
+
+Settings apply on resume and persist in `Config/player.json` beside the Player. All games use the same settings. If opening a game reports invalid settings, move the file aside and restart. Preserve Config and Data when upgrading.
 
 ## Saves and limitations
 
@@ -26,7 +35,7 @@ Renames keep the same save. Byte-identical files share one locked default profil
 
 ## Build and test
 
-Use Windows x64, Visual Studio 2022 or 2026 C++ tools with the Windows SDK and a compatible CMake (3.24 minimum). Run from a Developer PowerShell with CMake on PATH. Configuration downloads checksum-pinned SDL 3.2.28 and mGBA 0.10.5 archives into the build tree. Gameplay needs no network connection.
+Use Windows x64, Visual Studio 2022 or 2026 C++ tools with the Windows SDK and a compatible CMake (3.24 minimum). Run from a Developer PowerShell with CMake on PATH. Configuration downloads checksum-pinned SDL 3.2.28, mGBA 0.10.5 and nlohmann/json 3.11.3 archives into the build tree. Gameplay needs no network connection.
 
 ```powershell
 cmake -S . -B build -A x64
