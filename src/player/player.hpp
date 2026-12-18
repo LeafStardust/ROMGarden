@@ -201,19 +201,22 @@ struct Player : Host {
             } else if ((key && e.key.scancode == SDL_SCANCODE_F1) ||
                        (button && reserved(static_cast<SDL_GamepadButton>(e.gbutton.button)))) {
                 menu.open(settings);
-            } else if (key && e.key.scancode == settings.exitKey) return false;
+            } else if (key && e.key.scancode == settings.exitKey) {
+                menu.requestExit(settings, false);
+                break;
+            }
         }
 
         bool minimized = !testing && (SDL_GetWindowFlags(window) & SDL_WINDOW_MINIMIZED);
         bool focused = !minimized && (testing || SDL_GetKeyboardFocus() == window);
-        updateInput(focused, minimized);
-        if (pad && focused && !paused && !testing) {
+        if (pad && focused && !menu.active && !testing) {
             bool down = settings.exitPad < 0 ?
                 SDL_GetGamepadAxis(pad, settings.exitPad == Settings::leftTrigger ?
                     SDL_GAMEPAD_AXIS_LEFT_TRIGGER : SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) > 24000 :
                 SDL_GetGamepadButton(pad, static_cast<SDL_GamepadButton>(settings.exitPad));
-            if (exitShortcut(down, SDL_GetTicks())) return false;
+            if (exitShortcut(down, SDL_GetTicks())) menu.requestExit(settings, true);
         } else exitArmed = exitHeld = false;
+        updateInput(focused, minimized);
         return true;
     }
 

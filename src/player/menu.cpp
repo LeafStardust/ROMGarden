@@ -59,9 +59,16 @@ void Menu::open(const Settings& settings, bool lostPad) {
     }
     active = true;
     confirmExit = false;
+    exitFromGame = false;
     waitForCenter = true;
     capturing = false;
     disconnected = lostPad;
+}
+
+void Menu::requestExit(const Settings& settings, bool controller) {
+    open(settings);
+    gamepad = controller;
+    confirmExit = exitFromGame = true;
 }
 
 void Menu::moveStick(int x, int y, Uint64 now) {
@@ -113,7 +120,10 @@ bool Menu::handle(const SDL_Event& e) {
     bool select = key == SDL_SCANCODE_RETURN || pad == SDL_GAMEPAD_BUTTON_SOUTH;
     if (confirmExit) {
         if (select) quit = true;
-        if (back || pad == SDL_GAMEPAD_BUTTON_EAST) confirmExit = false;
+        if (back || pad == SDL_GAMEPAD_BUTTON_EAST) {
+            confirmExit = false;
+            return exitFromGame;
+        }
         return false;
     }
     if (capturing) {
@@ -279,7 +289,7 @@ bool Menu::draw(SDL_Renderer* r, SDL_Gamepad* pad) const {
             SDL_RenderFillRect(r, &bar);
             text(24, y, ">", true);
         }
-        text(42, y, i == rows ? "Exit game" : i == rows + 1 ? "Reset this page" : i == rows + 2 ?
+        text(42, y, i == rows ? (page == 2 ? "Exit game (hold)" : "Exit game") : i == rows + 1 ? "Reset this page" : i == rows + 2 ?
             "Save and exit" : page ? actions[order[i]] : options[i], row == i);
         if (i == rows && page) {
             if (row == i && capturing) text(280,y,"Press a binding...",true);
@@ -330,8 +340,8 @@ bool Menu::draw(SDL_Renderer* r, SDL_Gamepad* pad) const {
     if (!notice.empty()) text(24, 282, notice, true);
     else if (disconnected) text(24, 282, pad ? "Reconnected. Resume when ready." :
         "Controller lost. Resume with keyboard or reconnect.", true);
-    else if (page && row == rows) text(24,282,page == 2 ? "Hold for 1 second during gameplay to close." :
-        "Press during gameplay to close.",true);
+    else if (page && row == rows) text(24,282,page == 2 ? "Hold for 1 second to open the exit prompt." :
+        "Press during gameplay to open the exit prompt.",true);
     else if (page) text(24, 282, "Assigning a used button swaps the two bindings.", true);
     if (capturing) {
         badge(r, 24, 317, gamepad ? "R3" : "Esc");
