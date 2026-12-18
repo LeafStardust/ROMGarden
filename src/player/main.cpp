@@ -30,7 +30,25 @@ void play(const fs::path& path, bool test, int profile) {
     const size_t capacity = core->saveRam().size();
     auto game = Save::gameFolder(root, rom);
     auto save = std::make_unique<Save>(game, profile ? profile : Save::selected(game), core->version());
-    save->restore(core->saveRam());
+    try {
+        save->restore(core->saveRam());
+    } catch (const std::exception&) {
+        if (test) throw;
+        auto name = save->latestUsable(capacity);
+        if (name.empty()) throw;
+        auto message = "Cannot read the in-game save for profile " + std::to_string(save->profile) +
+            ".\nRestore the verified backup from " + name.substr(0,19) +
+            "?\nThe current file must be preserved before restoring.";
+        const SDL_MessageBoxButtonData buttons[] = {
+            {SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT | SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT, 0, "Cancel"},
+            {0, 1, "Restore backup"}};
+        SDL_MessageBoxData dialog{SDL_MESSAGEBOX_WARNING, nullptr, "Recover in-game save",
+            message.c_str(), 2, buttons, nullptr};
+        int choice = 0;
+        if (!SDL_ShowMessageBox(&dialog, &choice) || choice != 1) return;
+        save->recover(name, capacity);
+        save->restore(core->saveRam());
+    }
     save->remember();
     auto& menu = player.menu;
     menu.profile = menu.target = save->profile;

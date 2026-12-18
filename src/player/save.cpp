@@ -92,8 +92,15 @@ Save::Save(const fs::path& game, int id, std::string coreVersion)
 
 void Save::remember() const {
     auto metadata = folder / "profile.json";
-    if (!fs::exists(metadata))
+    if (!fs::exists(metadata)) {
+        // Preserve the original native save before the first profile-aware launch.
+        if (fs::exists(file)) {
+            auto data = readBytes(file, 131072);
+            validateSize(data.size(), previous.size());
+            backup();
+        }
         atomicWrite(metadata, Json{{"id",profile},{"rom",game.filename().string()}}.dump(2), false);
+    }
     atomicWrite(game / "active.json", Json{{"profile",profile}}.dump(2));
 }
 
@@ -178,7 +185,7 @@ void Save::protect() {
     if (fs::exists(file)) backup();
 }
 
-void Save::backup() {
+void Save::backup() const {
     if (!fs::exists(file)) throw std::runtime_error("Save in-game first");
     auto bytes = readBytes(file, 131072);
     auto name = stamp();
@@ -189,11 +196,35 @@ void Save::backup() {
     if (unpack(path, false) != bytes) throw std::runtime_error("Backup verification failed");
 }
 
+std::string Save::latestUsable(size_t capacity) const {
+    for (const auto& name : backups()) {
+        try {
+            auto bytes = unpack(folder / "Backups" / (name + ".backup"), false);
+            validateSize(bytes.size(), capacity);
+            return name;
+        } catch (const std::exception&) {
+            // Skip incomplete or incompatible backups, preserving them on disk.
+        }
+    }
+    return {};
+}
+
 void Save::recover(const std::string& name, size_t capacity) {
     auto list = backups();
     if (std::ranges::find(list, name) == list.end()) throw std::runtime_error("Backup missing");
     auto bytes = unpack(folder / "Backups" / (name + ".backup"), false);
     validateSize(bytes.size(), capacity);
-    if (fs::exists(file)) backup();
+    if (fs::exists(file)) {
+        auto current = fs::file_size(file);
+        bool damaged = false;
+        try { validateSize(current, capacity); }
+        catch (const std::runtime_error&) { damaged = true; }
+        if (damaged) {
+            auto copy = folder / "Backups" / (stamp() + ".damaged");
+            if (!fs::copy_file(file, copy) || fs::file_size(copy) != current ||
+                (current && readBytes(file, 16 * 1024 * 1024) != readBytes(copy, 16 * 1024 * 1024)))
+                throw std::runtime_error("Original could not be preserved");
+        } else backup();
+    }
     atomicWrite(file, bytes);
 }

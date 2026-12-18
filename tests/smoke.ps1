@@ -35,10 +35,14 @@ try {
     $save = (Get-ChildItem "$dir/Data" -Recurse -Filter game.sav).FullName
     $first = [IO.File]::ReadAllBytes($save)
     if ($first.Length -ne 8192) { throw 'Unexpected SRAM size' }
+    # Simulate the original profile layout inside this generated test directory.
+    $profileDir = Split-Path (Split-Path $save)
+    Remove-Item -LiteralPath (Join-Path $profileDir 'profile.json')
     $lock = [IO.File]::Open((Join-Path (Split-Path $save) 'profile.lock'),'OpenOrCreate','Write','None')
     try { Invoke-PlayerTest $gb 'already open' $false } finally { $lock.Dispose() }
     Invoke-PlayerTest $gb '160x144 audio OK'
     if ([IO.File]::ReadAllBytes($save)[0] -ne (($first[0]+1) % 256)) { throw 'SRAM was not restored' }
+    if (@(Get-ChildItem "$profileDir/Backups" -Filter '*.backup').Count -ne 1) { throw 'Legacy backup missing' }
     Invoke-PlayerTest $gb '160x144 audio OK' $true 2
     $second = (Get-ChildItem "$dir/Data" -Recurse -Filter game.sav | Where-Object FullName -ne $save).FullName
     if ([IO.File]::ReadAllBytes($second)[0] -ne $first[0]) { throw 'Profiles shared RAM' }

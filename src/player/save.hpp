@@ -19,9 +19,10 @@ public:
     std::vector<char> readState(int slot) const;
     std::string stateTime(int slot) const;
     std::vector<std::string> backups() const;
-    void backup();
+    void backup() const;
     void protect();
     void recover(const std::string& name, size_t capacity);
+    std::string latestUsable(size_t capacity) const;
 private:
     std::filesystem::path game, folder;
     std::string version;

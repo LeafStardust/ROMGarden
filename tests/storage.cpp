@@ -86,10 +86,22 @@ void exercise(const fs::path& dll, const fs::path& root, std::vector<char> rom) 
         core.run();
         std::ofstream(quick, std::ios::app | std::ios::binary).put('X');
         rejects([&]{ reopened.readState(0); });
+        auto capacity = core.saveRam().size();
+        auto valid = reopened.latestUsable(capacity);
+        EXPECT(!valid.empty());
+        std::ofstream(native, std::ios::binary).put('!');
+        rejects([&]{ reopened.restore(core.saveRam()); });
+        reopened.recover(valid, capacity);
+        EXPECT(std::ifstream(native, std::ios::binary).get() == 23);
+        bool preserved = false;
+        for (const auto& entry : fs::directory_iterator(first / "Backups"))
+            if (entry.path().extension() == ".damaged")
+                preserved = std::ifstream(entry.path(), std::ios::binary).get() == '!';
+        EXPECT(preserved);
         fs::rename(first / "Backups", first / "old");
         std::ofstream(first / "Backups").put('x');
         rejects([&]{ reopened.protect(); });
-        EXPECT(std::ifstream(native, std::ios::binary).get() == 10);
+        EXPECT(std::ifstream(native, std::ios::binary).get() == 23);
     }
 }
 
