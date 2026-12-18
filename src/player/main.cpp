@@ -38,7 +38,7 @@ void play(const fs::path& path, bool test) {
                 save.flush(core.saveRam());
                 checkpoint = 0;
             }
-            if (player.menu.active) check(player.menu.draw(player.renderer, player.pad != nullptr));
+            if (player.menu.active) check(player.menu.draw(player.renderer, player.pad));
             SDL_Delay(30);
             next = SDL_GetTicksNS();
             continue;

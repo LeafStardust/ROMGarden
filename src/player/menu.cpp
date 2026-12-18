@@ -1,5 +1,6 @@
 #include "menu.hpp"
 #include <algorithm>
+#include <cctype>
 
 namespace {
 constexpr const char* pages[] = {"Playback", "Keyboard", "Gamepad"};
@@ -7,7 +8,8 @@ constexpr const char* options[] = {
     "Volume", "Mute", "Display", "Integer scaling", "Pause unfocused",
     "Mute unfocused", "Pause minimized", "Pause on disconnect", "Left stick", "Stick deadzone"};
 constexpr const char* actions[] = {"B", "Select", "Start", "Up", "Down", "Left", "Right", "A", "L", "R"};
-constexpr const char* modes[] = {"Windowed", "Borderless", "Fullscreen"};
+constexpr Button order[] = {Up, Down, Left, Right, A, B, Select, Start, L, R};
+constexpr const char* modes[] = {"Windowed", "Borderless fullscreen"};
 constexpr int rows = Count;
 static_assert(std::size(options) == rows);
 
@@ -21,7 +23,7 @@ void change(Settings& s, int row, int direction) {
     switch (row) {
     case 0: s.volume = std::clamp(s.volume + direction * 5, 0, 100); break;
     case 1: s.muted = !s.muted; break;
-    case 2: s.display = (s.display + direction + 3) % 3; break;
+    case 2: s.display = !s.display; break;
     case 3: s.integerScale = !s.integerScale; break;
     case 4: s.pauseBackground = !s.pauseBackground; break;
     case 5: s.muteBackground = !s.muteBackground; break;
@@ -65,14 +67,15 @@ bool Menu::handle(const SDL_Event& e) {
     auto pad = e.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN ?
         static_cast<SDL_GamepadButton>(e.gbutton.button) : SDL_GAMEPAD_BUTTON_INVALID;
     if (e.type == SDL_EVENT_KEY_DOWN && e.key.repeat) return false;
+    gamepad = pad != SDL_GAMEPAD_BUTTON_INVALID;
     bool back = key == SDL_SCANCODE_ESCAPE || reserved(pad) || key == SDL_SCANCODE_F1;
     if (capturing) {
         if (back) capturing = false;
         else if (page == 1 && key != SDL_SCANCODE_UNKNOWN && *SDL_GetScancodeName(key)) {
-            bind(draft.keys, row, key);
+            bind(draft.keys, order[row], key);
             capturing = false;
         } else if (page == 2 && pad != SDL_GAMEPAD_BUTTON_INVALID) {
-            bind(draft.buttons, row, pad);
+            bind(draft.buttons, order[row], pad);
             capturing = false;
         }
         return false;
@@ -81,7 +84,9 @@ bool Menu::handle(const SDL_Event& e) {
     if (back || pad == SDL_GAMEPAD_BUTTON_EAST || (select && row == rows + 1)) return true;
     if (key == SDL_SCANCODE_TAB || pad == SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER ||
         pad == SDL_GAMEPAD_BUTTON_LEFT_SHOULDER) {
-        page = (page + (pad == SDL_GAMEPAD_BUTTON_LEFT_SHOULDER ? 2 : 1)) % 3;
+        bool previous = pad == SDL_GAMEPAD_BUTTON_LEFT_SHOULDER ||
+            (key == SDL_SCANCODE_TAB && (e.key.mod & SDL_KMOD_SHIFT));
+        page = (page + (previous ? 2 : 1)) % 3;
         row = 0;
     } else if (key == SDL_SCANCODE_UP || pad == SDL_GAMEPAD_BUTTON_DPAD_UP) {
         row = (row + rows + 1) % (rows + 2);
@@ -105,7 +110,62 @@ bool Menu::handle(const SDL_Event& e) {
     return false;
 }
 
-bool Menu::draw(SDL_Renderer* r, bool connected) const {
+namespace {
+void badge(SDL_Renderer* r, int x, int y, std::string label) {
+    SDL_FRect box{float(x), float(y - 4), float(label.size() * 8 + 12), 16};
+    SDL_SetRenderDrawColor(r, 133, 224, 178, 255);
+    SDL_RenderRect(r, &box);
+    SDL_RenderDebugText(r, float(x + 6), float(y), label.c_str());
+}
+
+void glyph(SDL_Renderer* r, SDL_GamepadType type, SDL_GamepadButton button, int x, int y) {
+    auto label = SDL_GetGamepadButtonLabelForType(type, button);
+    SDL_SetRenderDrawColor(r, 241, 245, 249, 255);
+    auto line = [&](int a, int b, int c, int d) {
+        SDL_RenderLine(r, float(x + a), float(y + b), float(x + c), float(y + d));
+    };
+    switch (label) {
+    case SDL_GAMEPAD_BUTTON_LABEL_CROSS:
+        line(2,-1,12,9); line(12,-1,2,9); return;
+    case SDL_GAMEPAD_BUTTON_LABEL_CIRCLE:
+        for (int i = -6; i <= 6; ++i) {
+            int j = SDL_lroundf(SDL_sqrtf(float(36 - i*i)));
+            line(7+i,4+j,7+i,4+j); line(7+i,4-j,7+i,4-j);
+            line(7+j,4+i,7+j,4+i); line(7-j,4+i,7-j,4+i);
+        }
+        return;
+    case SDL_GAMEPAD_BUTTON_LABEL_TRIANGLE:
+        line(7,-2,0,9); line(0,9,14,9); line(14,9,7,-2); return;
+    case SDL_GAMEPAD_BUTTON_LABEL_SQUARE:
+        line(2,-1,12,-1); line(2,9,12,9); line(2,-1,2,9); line(12,-1,12,9); return;
+    case SDL_GAMEPAD_BUTTON_LABEL_A: badge(r,x,y,"A"); return;
+    case SDL_GAMEPAD_BUTTON_LABEL_B: badge(r,x,y,"B"); return;
+    case SDL_GAMEPAD_BUTTON_LABEL_X: badge(r,x,y,"X"); return;
+    case SDL_GAMEPAD_BUTTON_LABEL_Y: badge(r,x,y,"Y"); return;
+    default: break;
+    }
+    if (button >= SDL_GAMEPAD_BUTTON_DPAD_UP && button <= SDL_GAMEPAD_BUTTON_DPAD_RIGHT) {
+        int dx = (button == SDL_GAMEPAD_BUTTON_DPAD_RIGHT) - (button == SDL_GAMEPAD_BUTTON_DPAD_LEFT);
+        int dy = (button == SDL_GAMEPAD_BUTTON_DPAD_DOWN) - (button == SDL_GAMEPAD_BUTTON_DPAD_UP);
+        line(7-6*dx,4-6*dy,7+6*dx,4+6*dy);
+        for (int side : {-1,1}) line(7+6*dx,4+6*dy,7+dx+side*5*dy,4+dy+side*5*dx);
+        return;
+    }
+    bool ps = SDL_GetGamepadButtonLabelForType(type, SDL_GAMEPAD_BUTTON_SOUTH) == SDL_GAMEPAD_BUTTON_LABEL_CROSS;
+    if (button == SDL_GAMEPAD_BUTTON_LEFT_SHOULDER) return badge(r,x,y,ps ? "L1" : "LB");
+    if (button == SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER) return badge(r,x,y,ps ? "R1" : "RB");
+    if (ps && button == SDL_GAMEPAD_BUTTON_START) return badge(r,x,y,"OPTIONS");
+    if (ps && button == SDL_GAMEPAD_BUTTON_BACK) return badge(r,x,y,"CREATE");
+    if (ps && button == SDL_GAMEPAD_BUTTON_LEFT_STICK) return badge(r,x,y,"L3");
+    auto name = SDL_GetGamepadStringForButton(button);
+    std::string upper = name ? name : "UNKNOWN";
+    for (char& c : upper) c = char(std::toupper(static_cast<unsigned char>(c)));
+    badge(r,x,y,upper);
+}
+}
+
+bool Menu::draw(SDL_Renderer* r, SDL_Gamepad* pad) const {
+    auto type = pad ? SDL_GetGamepadType(pad) : SDL_GAMEPAD_TYPE_PS5;
     if (!SDL_SetRenderLogicalPresentation(r, 480, 344, SDL_LOGICAL_PRESENTATION_LETTERBOX) ||
         !SDL_SetRenderDrawColor(r, 16, 21, 31, 255) || !SDL_RenderClear(r)) return false;
     auto text = [r](int x, int y, std::string line, bool mint = false) {
@@ -114,9 +174,19 @@ bool Menu::draw(SDL_Renderer* r, bool connected) const {
         SDL_RenderDebugText(r, float(x), float(y), line.c_str());
     };
     text(24, 16, "ROMGARDEN    /    PAUSED", true);
-    text(312, 16, connected ? "Gamepad connected" : "Keyboard");
-    for (int i = 0; i < 3; ++i)
-        text(24 + i * 150, 42, std::string(page == i ? "> " : "  ") + pages[i], page == i);
+    text(392, 16, gamepad ? "Gamepad" : "Keyboard");
+    if (gamepad) {
+        glyph(r, type, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, 24, 42);
+        glyph(r, type, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, 428, 42);
+    } else {
+        badge(r, 20, 42, "Shift+Tab");
+        badge(r, 424, 42, "Tab");
+    }
+    for (int i = 0; i < 3; ++i) {
+        int x = 114 + i * 96;
+        text(x, 42, pages[i], page == i);
+        if (page == i) SDL_RenderLine(r, float(x), 53, float(x + SDL_strlen(pages[i])*8), 53);
+    }
     for (int i = 0; i < rows + 2; ++i) {
         int y = 68 + i * 17;
         if (row == i) {
@@ -126,25 +196,34 @@ bool Menu::draw(SDL_Renderer* r, bool connected) const {
             text(24, y, ">", true);
         }
         text(42, y, i == rows ? "Reset this page" : i == rows + 1 ?
-            "Save and resume" : page ? actions[i] : options[i], row == i);
+            "Save and exit" : page ? actions[order[i]] : options[i], row == i);
         if (i >= rows) continue;
         std::string value;
         if (capturing && row == i) value = "Press a binding...";
-        else if (page == 1) value = SDL_GetScancodeName(draft.keys[i]);
+        else if (page == 1) value = SDL_GetScancodeName(draft.keys[order[i]]);
         else if (page == 2) {
-            auto name = SDL_GetGamepadStringForButton(draft.buttons[i]);
-            value = name ? name : "Unknown";
-            if (draft.buttons[i] == SDL_GAMEPAD_BUTTON_SOUTH) value += " / Cross";
-            if (draft.buttons[i] == SDL_GAMEPAD_BUTTON_EAST) value += " / Circle";
+            glyph(r, type, draft.buttons[order[i]], 280, y);
+            continue;
         } else value = option(draft, i);
         text(280, y, value.substr(0, 22), row == i);
     }
     if (!notice.empty()) text(24, 282, notice, true);
-    else if (disconnected) text(24, 282, connected ? "Reconnected. Resume when ready." :
+    else if (disconnected) text(24, 282, pad ? "Reconnected. Resume when ready." :
         "Controller lost. Resume with keyboard or reconnect.", true);
     else if (page) text(24, 282, "Assigning a used button swaps the two bindings.", true);
-    text(24, 304, "Tab / L1 R1   Pages     Arrows / D-pad   Adjust");
-    text(24, 322, capturing ? "Esc / touchpad   Cancel binding" :
-        "Enter / Cross   Select     Esc / Circle   Save & play");
+    if (capturing) {
+        badge(r, 24, 317, gamepad ? "R3" : "Esc");
+        text(72, 317, "Cancel binding");
+    } else if (gamepad) {
+        glyph(r, type, SDL_GAMEPAD_BUTTON_SOUTH, 24, 317);
+        text(54, 317, "Select");
+        glyph(r, type, SDL_GAMEPAD_BUTTON_EAST, 320, 317);
+        text(350, 317, "Save and exit");
+    } else {
+        badge(r, 24, 317, "Enter");
+        text(88, 317, "Select");
+        badge(r, 306, 317, "Esc");
+        text(350, 317, "Save and exit");
+    }
     return SDL_RenderPresent(r);
 }

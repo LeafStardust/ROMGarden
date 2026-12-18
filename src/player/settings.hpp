@@ -6,7 +6,7 @@
 struct Settings {
     int volume = 70;
     bool muted = false;
-    int display = 0; // windowed, borderless, fullscreen
+    int display = 0; // windowed or desktop borderless fullscreen
     bool integerScale = false;
     bool pauseBackground = false;
     bool muteBackground = false;

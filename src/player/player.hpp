@@ -34,11 +34,9 @@ struct Player : Host {
 
     void display() {
         if (!testing) {
-            check(SDL_SetWindowFullscreen(window, settings.display == 2));
-            if (settings.display != 2) {
-                check(SDL_SyncWindow(window));
-                check(SDL_SetWindowBordered(window, settings.display == 0));
-            }
+            check(SDL_SetWindowFullscreenMode(window, nullptr));
+            check(SDL_SetWindowFullscreen(window, settings.display != 0));
+            check(SDL_SyncWindow(window));
         }
         check(presentation());
     }
@@ -96,7 +94,7 @@ struct Player : Host {
             try {
                 menu.draft.save(config);
             } catch (const std::exception&) {
-                menu.notice = "Save failed. Esc or Circle discards changes.";
+                menu.notice = "Save failed. Back discards changes.";
                 return;
             }
             settings = menu.draft;
@@ -118,6 +116,7 @@ struct Player : Host {
                 e.gdevice.which == SDL_GetGamepadID(pad)) {
                 SDL_CloseGamepad(pad);
                 pad = nullptr;
+                menu.gamepad = false;
                 if (!testing && settings.pauseDisconnect) menu.open(settings, true);
             }
             if (e.type == SDL_EVENT_WINDOW_FOCUS_LOST) suppress = true;
@@ -126,6 +125,7 @@ struct Player : Host {
             bool button = e.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN && pad &&
                 e.gbutton.which == SDL_GetGamepadID(pad);
             if (!key && !button) continue;
+            menu.gamepad = button;
             if (menu.active) {
                 if (!menu.notice.empty() && !menu.capturing &&
                     ((key && e.key.scancode == SDL_SCANCODE_ESCAPE) ||

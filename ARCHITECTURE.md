@@ -48,7 +48,7 @@ Use C++20, CMake and GitHub Actions on Windows x64. Qt/QML is provisional. Keep 
 
 - Load compatible core DLLs dynamically through a narrow ROMGarden interface. Implement Libretro first. RetroArch is not required. Handle video, audio, input, timing, persistence and unsupported capabilities explicitly.
 - Share controls across cores. Add platform-specific inputs only when needed. For missing features prefer frontend work, then core extensions, then a dedicated native adapter if justified. Evaluate melonDS DS and Azahar separately, including touch, screen layouts and hardware rendering.
-- Windowed, borderless windowed and borderless fullscreen. Preserve aspect ratio, offer integer scaling and remember size, position and monitor with a fallback if disconnected.
+- Windowed and borderless fullscreen at desktop resolution. Preserve aspect ratio, offer integer scaling and remember size, position and monitor with a fallback if disconnected.
 - Esc pauses and opens a controller-friendly overlay. Esc again resumes. Include resume, states, screenshots, controls, settings, restart and exit. Keep core details in advanced settings. Hide emulator chrome and persistent counters.
 - Configurable fast-forward with hold and toggle bindings, multiplier, increments, optional unlimited mode and indicator. Offer accelerated, muted or pitch-preserving audio. Prefer pitch preservation only if testing confirms acceptable quality.
 

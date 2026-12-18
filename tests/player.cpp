@@ -46,27 +46,31 @@ void exercise(const fs::path& file) {
 
     auto& menu = p.menu;
     menu.open(p.settings);
-    check(menu.draw(p.renderer, false));
+    check(menu.draw(p.renderer, nullptr));
     menu.handle(key(SDL_SCANCODE_LEFT));
     EXPECT(menu.draft.volume == 65);
     menu.row = 2;
     menu.handle(key(SDL_SCANCODE_LEFT));
-    EXPECT(menu.draft.display == 2);
+    EXPECT(menu.draft.display == 1);
     menu.handle(key(SDL_SCANCODE_RIGHT));
     menu.handle(key(SDL_SCANCODE_DOWN));
     menu.handle(key(SDL_SCANCODE_RETURN));
     EXPECT(menu.draft.integerScale);
     menu.handle(key(SDL_SCANCODE_TAB));
+    for (int i = 0; i < 5; ++i) menu.handle(key(SDL_SCANCODE_DOWN));
     menu.handle(key(SDL_SCANCODE_RETURN));
     menu.handle(key(SDL_SCANCODE_Z));
     EXPECT(menu.draft.keys[B] == SDL_SCANCODE_Z && menu.draft.keys[A] == SDL_SCANCODE_X);
-    check(menu.draw(p.renderer, false));
+    EXPECT(!menu.gamepad);
+    check(menu.draw(p.renderer, nullptr));
     menu.handle(button(SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER));
+    for (int i = 0; i < 5; ++i) menu.handle(button(SDL_GAMEPAD_BUTTON_DPAD_DOWN));
     menu.handle(button(SDL_GAMEPAD_BUTTON_SOUTH));
     menu.handle(button(SDL_GAMEPAD_BUTTON_SOUTH));
     EXPECT(menu.draft.buttons[B] == SDL_GAMEPAD_BUTTON_SOUTH);
     EXPECT(menu.draft.buttons[A] == SDL_GAMEPAD_BUTTON_EAST);
-    check(menu.draw(p.renderer, true));
+    EXPECT(menu.gamepad);
+    check(menu.draw(p.renderer, nullptr));
     EXPECT(menu.handle(key(SDL_SCANCODE_ESCAPE)));
     p.width = 240;
     p.height = 160;
@@ -82,6 +86,9 @@ void exercise(const fs::path& file) {
     p.updateInput(false, false);
     EXPECT(p.paused);
 
+    // Ignore startup notifications for real controllers on the developer's PC.
+    SDL_PumpEvents();
+    SDL_FlushEvent(SDL_EVENT_GAMEPAD_ADDED);
     auto id = attach();
     check(p.poll());
     EXPECT(p.pad && SDL_GetGamepadID(p.pad) == id);
@@ -122,7 +129,7 @@ void exercise(const fs::path& file) {
     EXPECT(rejected && fs::file_size(file) == 7);
 }
 
-int main() {
+int main(int argc, char** argv) {
     SDL_SetMainReady();
     auto dir = fs::temp_directory_path() / ("ROMGarden-test-" + std::to_string(_getpid()));
     if (!fs::create_directory(dir)) return 1;
@@ -131,6 +138,23 @@ int main() {
         // The dummy window cannot receive OS focus. Exercise the Player's own focus gate.
         check(SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1"));
         check(SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMEPAD));
+        if (argc == 2 && std::string_view(argv[1]) == "--preview") {
+            auto surface = SDL_CreateSurface(960, 688, SDL_PIXELFORMAT_RGBA32);
+            auto renderer = SDL_CreateSoftwareRenderer(surface);
+            Menu preview;
+            preview.open(Settings{});
+            preview.page = 2;
+            preview.gamepad = true;
+            check(preview.draw(renderer, nullptr));
+            check(SDL_SaveBMP(surface, "gamepad.bmp"));
+            preview.page = 0;
+            preview.gamepad = false;
+            preview.draft.display = 1;
+            check(preview.draw(renderer, nullptr));
+            check(SDL_SaveBMP(surface, "keyboard.bmp"));
+            SDL_DestroyRenderer(renderer);
+            SDL_DestroySurface(surface);
+        }
         exercise(dir / "player.json");
     } catch (const std::exception& e) {
         std::cerr << e.what() << '\n';
