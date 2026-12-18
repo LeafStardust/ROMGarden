@@ -1,6 +1,9 @@
 #pragma once
 #include "settings.hpp"
 #include <string>
+#include <vector>
+
+enum class SaveAction { None, Switch, Store, Load, Backup, Recover };
 
 struct StartupHint {
     bool dismissed{}, gamepad{};
@@ -17,6 +20,11 @@ struct StartupHint {
 };
 
 struct Menu {
+    int profile = 1, target = 1, slot = 0, backupIndex = 0;
+    std::vector<std::string> backups;
+    std::string stateTime = "Empty";
+    SaveAction pending{}, action{};
+    bool handleSaves(bool select, bool left, bool right, bool up, bool down);
     bool active{}, disconnected{}, capturing{}, gamepad{};
     int page{}, row{};
     Settings draft;

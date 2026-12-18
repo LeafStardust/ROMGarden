@@ -194,7 +194,7 @@ struct Player : Host {
             hint.gamepad = button;
             menu.gamepad = button;
             if (menu.active) {
-                if (!menu.notice.empty() && !menu.capturing &&
+                if (menu.notice.starts_with("Save failed.") && !menu.capturing &&
                     ((key && e.key.scancode == SDL_SCANCODE_ESCAPE) ||
                      (button && e.gbutton.button == SDL_GAMEPAD_BUTTON_EAST)))
                     menu.draft = settings;
@@ -203,6 +203,7 @@ struct Player : Host {
                 if (menu.handle(e)) resume();
                 else if (volume != menu.draft.volume || muted != menu.draft.muted) previewVolume();
                 if (menu.quit) return false;
+                if (menu.action != SaveAction::None) break;
             } else if ((key && e.key.scancode == SDL_SCANCODE_F1) ||
                        (button && reserved(static_cast<SDL_GamepadButton>(e.gbutton.button)))) {
                 menu.open(settings);

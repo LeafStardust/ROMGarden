@@ -174,6 +174,10 @@ std::vector<std::string> Save::backups() const {
     return list;
 }
 
+void Save::protect() {
+    if (fs::exists(file)) backup();
+}
+
 void Save::backup() {
     if (!fs::exists(file)) throw std::runtime_error("Save in-game first");
     auto bytes = readBytes(file, 131072);

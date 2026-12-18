@@ -20,6 +20,7 @@ public:
     std::string stateTime(int slot) const;
     std::vector<std::string> backups() const;
     void backup();
+    void protect();
     void recover(const std::string& name, size_t capacity);
 private:
     std::filesystem::path game, folder;
