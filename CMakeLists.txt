@@ -1,22 +1,51 @@
 cmake_minimum_required(VERSION 3.24)
-project(ROMGarden LANGUAGES CXX)
+project(ROMGarden VERSION 0.1.0 LANGUAGES CXX)
 include(FetchContent)
-FetchContent_Declare(json
-  GIT_REPOSITORY https://github.com/nlohmann/json.git
-  GIT_TAG 9cca280a4d0ccf0c08f47a99aa71d1b0e52f8d03 # v3.11.3
-)
-FetchContent_MakeAvailable(json)
-add_executable(ROMGarden src/main.cpp)
-target_compile_features(ROMGarden PRIVATE cxx_std_20)
-target_link_libraries(ROMGarden PRIVATE nlohmann_json::nlohmann_json)
-if(MSVC)
-  set_property(TARGET ROMGarden PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
-endif()
-set(manifest collections/dark-rising/collection.json)
-install(TARGETS ROMGarden RUNTIME DESTINATION .)
-install(FILES ${manifest} DESTINATION collections/dark-rising)
+include(ExternalProject)
+
+# Populate only. Build mGBA separately to isolate its compiler and install settings.
+FetchContent_Declare(sdl
+  URL https://github.com/libsdl-org/SDL/releases/download/release-3.2.28/SDL3-devel-3.2.28-VC.zip
+  URL_HASH SHA256=dc8328a923643a19a53e54ca418e8e2ac49f3cf6c95e90bbebf758cd3a00c2fb
+  SOURCE_SUBDIR unused)
+# mGBA 0.10.5
+FetchContent_Declare(mgba
+  URL https://codeload.github.com/mgba-emu/mgba/zip/26b7884bc25a5933960f3cdcd98bac1ae14d42e2
+  URL_HASH SHA256=b8232587e6ed4c493b054f02cc4f27448364597975e89dbde2f44b036ef34763
+  SOURCE_SUBDIR unused)
+FetchContent_MakeAvailable(sdl mgba)
+ExternalProject_Add(core
+  SOURCE_DIR "${mgba_SOURCE_DIR}"
+  BINARY_DIR "${CMAKE_BINARY_DIR}/core"
+  CMAKE_ARGS -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DLIBMGBA_ONLY=ON
+    -DBUILD_LIBRETRO=ON -DCMAKE_C_FLAGS=/MP
+    -DCMAKE_POLICY_DEFAULT_CMP0091=NEW -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded
+  BUILD_COMMAND ${CMAKE_COMMAND} --build <BINARY_DIR> --config $<CONFIG> --target mgba_libretro
+  INSTALL_COMMAND "")
+
+add_executable(ROMGarden.Player src/player/main.cpp src/player/core.cpp src/player/save.cpp)
+target_compile_features(ROMGarden.Player PRIVATE cxx_std_20)
+# Keep Unicode arguments and redirected smoke-test output without opening a console.
+target_link_options(ROMGarden.Player PRIVATE /SUBSYSTEM:WINDOWS /ENTRY:wmainCRTStartup)
+set_property(TARGET ROMGarden.Player PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+target_include_directories(ROMGarden.Player PRIVATE "${sdl_SOURCE_DIR}/include"
+  "${mgba_SOURCE_DIR}/src/platform/libretro")
+set(sdl_bin "${sdl_SOURCE_DIR}/lib/x64")
+target_link_libraries(ROMGarden.Player PRIVATE "${sdl_bin}/SDL3.lib" bcrypt)
+set(core_file "${CMAKE_BINARY_DIR}/core/$<CONFIG>/mgba_libretro.dll")
+add_dependencies(ROMGarden.Player core)
+add_custom_command(TARGET ROMGarden.Player POST_BUILD
+  COMMAND ${CMAKE_COMMAND} -E copy_if_different "${sdl_bin}/SDL3.dll" "$<TARGET_FILE_DIR:ROMGarden.Player>"
+  COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:ROMGarden.Player>/Cores"
+  COMMAND ${CMAKE_COMMAND} -E copy_if_different "${core_file}" "$<TARGET_FILE_DIR:ROMGarden.Player>/Cores")
+install(TARGETS ROMGarden.Player RUNTIME DESTINATION .)
+install(FILES "${sdl_bin}/SDL3.dll" DESTINATION .)
+install(FILES "${core_file}" DESTINATION Cores)
+install(FILES "${sdl_SOURCE_DIR}/LICENSE.txt" DESTINATION Licenses RENAME SDL3.txt)
+install(FILES "${mgba_SOURCE_DIR}/LICENSE" DESTINATION Licenses RENAME mGBA.txt)
+install(FILES "${mgba_SOURCE_DIR}/src/platform/libretro/libretro.h" THIRD_PARTY.md DESTINATION Licenses)
+
 enable_testing()
-add_test(NAME collection COMMAND ROMGarden --check "${CMAKE_CURRENT_SOURCE_DIR}/${manifest}")
-set_tests_properties(collection PROPERTIES PASS_REGULAR_EXPRESSION "4 chapters, 5 games")
-add_test(NAME invalid COMMAND ROMGarden --check "${CMAKE_CURRENT_SOURCE_DIR}/tests/invalid.json")
-set_tests_properties(invalid PROPERTIES WILL_FAIL TRUE)
+add_test(NAME player COMMAND powershell -NoProfile -ExecutionPolicy Bypass
+  -File "${CMAKE_CURRENT_SOURCE_DIR}/tests/smoke.ps1" "$<TARGET_FILE_DIR:ROMGarden.Player>")
+set_tests_properties(player PROPERTIES TIMEOUT 60)

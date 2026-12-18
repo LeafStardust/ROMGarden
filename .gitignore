@@ -86,3 +86,7 @@ Testing/
 Settings.json
 .vs/
 dist/
+/Data/
+/Logs/
+/Library/
+/Config/

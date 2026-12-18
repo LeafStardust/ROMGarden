@@ -1,0 +1,67 @@
+param([Parameter(Mandatory)][string]$Package, [switch]$Desktop)
+$ErrorActionPreference = 'Stop'
+$dir = Join-Path ([IO.Path]::GetTempPath()) ("ROMGarden " + [guid]::NewGuid())
+New-Item -ItemType Directory -Path $dir | Out-Null
+if (!$Desktop) {
+    $env:SDL_VIDEODRIVER = 'dummy'
+    $env:SDL_AUDIODRIVER = 'dummy'
+    $env:SDL_RENDER_DRIVER = 'software'
+}
+$exe = Join-Path $dir 'ROMGarden.Player.exe'
+function Invoke-PlayerTest($rom, $pattern, $success = $true) {
+    $ErrorActionPreference = 'Continue'
+    $output = & $exe $rom --smoke 2>&1 | Out-String
+    if (($LASTEXITCODE -eq 0) -ne $success -or $output -notmatch $pattern) {
+        throw "Unexpected Player result ($LASTEXITCODE) $output"
+    }
+    if ($success) { Write-Host $output } else { Write-Host "Expected failure matched $pattern" }
+}
+try {
+    Copy-Item "$Package/ROMGarden.Player.exe","$Package/SDL3.dll" -Destination $dir
+    $gb = Join-Path $dir 'counter.gb'
+    $bytes = New-Object byte[] 32768
+    # Jump to $0150. Four detection bytes and an MBC1 cartridge with 8 KiB battery RAM.
+    ([byte[]](0xc3,0x50,1,0,0xce,0xed,0x66,0x66)).CopyTo($bytes,256)
+    $bytes[0x147] = 3
+    $bytes[0x149] = 2
+    # Enable RAM, increment [$A000] once, then loop.
+    ([byte[]](0x3e,10,0xea,0,0,0x21,0,0xa0,0x34,0x18,0xfe)).CopyTo($bytes,336)
+    [IO.File]::WriteAllBytes($gb,$bytes)
+    Invoke-PlayerTest $gb 'Cannot load Cores' $false
+    Copy-Item "$Package/Cores" -Destination $dir -Recurse
+    Invoke-PlayerTest $gb '160x144 audio OK'
+    $save = (Get-ChildItem "$dir/Data" -Recurse -Filter game.sav).FullName
+    $first = [IO.File]::ReadAllBytes($save)
+    if ($first.Length -ne 8192) { throw 'Unexpected SRAM size' }
+    $lock = [IO.File]::Open((Join-Path (Split-Path $save) 'profile.lock'),'OpenOrCreate','Write','None')
+    try { Invoke-PlayerTest $gb 'already open' $false } finally { $lock.Dispose() }
+    Invoke-PlayerTest $gb '160x144 audio OK'
+    if ([IO.File]::ReadAllBytes($save)[0] -ne (($first[0]+1) % 256)) { throw 'SRAM was not restored' }
+    [IO.File]::WriteAllBytes($save,[byte[]](42))
+    Invoke-PlayerTest $gb 'Incompatible save' $false
+    if ([IO.File]::ReadAllBytes($save).Length -ne 1) { throw 'Corrupt save overwritten' }
+
+    $bytes[0x143] = 0xc0
+    [IO.File]::WriteAllBytes("$gb.gbc",$bytes)
+    Invoke-PlayerTest "$gb.gbc" '160x144 audio OK'
+    $arm = New-Object byte[] 32768
+    [IO.File]::WriteAllBytes("$gb.gba",$arm)
+    Invoke-PlayerTest "$gb.gba" 'could not load' $false
+    # ARM branch to $C0. Increment the first SRAM byte at $0E000000 and loop.
+    ([byte[]](0x2e,0,0,0xea)).CopyTo($arm,0)
+    ([byte[]](0x0e,0x04,0xa0,0xe3, 0,0x10,0xd0,0xe5, 1,0x10,0x81,0xe2,
+              0,0x10,0xc0,0xe5, 0xfe,0xff,0xff,0xea)).CopyTo($arm,192)
+    $arm[0xb2] = 0x96
+    [IO.File]::WriteAllBytes("$gb.gba",$arm)
+    Invoke-PlayerTest "$gb.gba" '240x160 audio OK'
+    $gbaSave = @(Get-ChildItem "$dir/Data" -Recurse -Filter game.sav | Where-Object Length -eq 32768)
+    if ($gbaSave.Count -ne 1) { throw 'Expected one 32 KiB GBA save' }
+    $before = [IO.File]::ReadAllBytes($gbaSave[0].FullName)[0]
+    Invoke-PlayerTest "$gb.gba" '240x160 audio OK'
+    if ([IO.File]::ReadAllBytes($gbaSave[0].FullName)[0] -ne (($before+1) % 256)) { throw 'GBA restore failed' }
+} finally {
+    if ((Split-Path $dir -Parent) -eq [IO.Path]::GetTempPath().TrimEnd('\') -and
+        (Split-Path $dir -Leaf) -match '^ROMGarden [0-9a-f-]{36}$') {
+        Remove-Item -LiteralPath $dir -Force -Recurse
+    }
+}
