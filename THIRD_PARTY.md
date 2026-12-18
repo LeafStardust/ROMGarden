@@ -1,4 +1,5 @@
 SDL 3.2.28 uses the zlib license (SDL3.txt). The Libretro API header contains its permission notice.
+nlohmann/json 3.11.3 uses the MIT license (json.txt).
 
 The unmodified mGBA 0.10.5 core is distributed under Mozilla Public License 2.0 (mGBA.txt).
 Obtain the corresponding source, including third-party notices, at

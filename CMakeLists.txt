@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(ROMGarden VERSION 0.1.0 LANGUAGES CXX)
+project(ROMGarden VERSION 0.2.0 LANGUAGES CXX)
 include(FetchContent)
 include(ExternalProject)
 
@@ -13,7 +13,12 @@ FetchContent_Declare(mgba
   URL https://codeload.github.com/mgba-emu/mgba/zip/26b7884bc25a5933960f3cdcd98bac1ae14d42e2
   URL_HASH SHA256=b8232587e6ed4c493b054f02cc4f27448364597975e89dbde2f44b036ef34763
   SOURCE_SUBDIR unused)
-FetchContent_MakeAvailable(sdl mgba)
+# nlohmann/json 3.11.3
+FetchContent_Declare(json
+  URL https://codeload.github.com/nlohmann/json/zip/9cca280a4d0ccf0c08f47a99aa71d1b0e52f8d03
+  URL_HASH SHA256=42013e884a8a38d2a974619844a294de614dab4bc14e0ad23711ef4dacbb24c1
+  SOURCE_SUBDIR unused)
+FetchContent_MakeAvailable(sdl mgba json)
 ExternalProject_Add(core
   SOURCE_DIR "${mgba_SOURCE_DIR}"
   BINARY_DIR "${CMAKE_BINARY_DIR}/core"
@@ -23,12 +28,14 @@ ExternalProject_Add(core
   BUILD_COMMAND ${CMAKE_COMMAND} --build <BINARY_DIR> --config $<CONFIG> --target mgba_libretro
   INSTALL_COMMAND "")
 
-add_executable(ROMGarden.Player src/player/main.cpp src/player/core.cpp src/player/save.cpp)
+add_executable(ROMGarden.Player src/player/main.cpp src/player/core.cpp src/player/save.cpp
+  src/player/settings.cpp src/player/menu.cpp)
 target_compile_features(ROMGarden.Player PRIVATE cxx_std_20)
 # Keep Unicode arguments and redirected smoke-test output without opening a console.
 target_link_options(ROMGarden.Player PRIVATE /SUBSYSTEM:WINDOWS /ENTRY:wmainCRTStartup)
 set_property(TARGET ROMGarden.Player PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 target_include_directories(ROMGarden.Player PRIVATE "${sdl_SOURCE_DIR}/include"
+  "${json_SOURCE_DIR}/single_include"
   "${mgba_SOURCE_DIR}/src/platform/libretro")
 set(sdl_bin "${sdl_SOURCE_DIR}/lib/x64")
 target_link_libraries(ROMGarden.Player PRIVATE "${sdl_bin}/SDL3.lib" bcrypt)
@@ -42,10 +49,20 @@ install(TARGETS ROMGarden.Player RUNTIME DESTINATION .)
 install(FILES "${sdl_bin}/SDL3.dll" DESTINATION .)
 install(FILES "${core_file}" DESTINATION Cores)
 install(FILES "${sdl_SOURCE_DIR}/LICENSE.txt" DESTINATION Licenses RENAME SDL3.txt)
+install(FILES "${json_SOURCE_DIR}/LICENSE.MIT" DESTINATION Licenses RENAME json.txt)
 install(FILES "${mgba_SOURCE_DIR}/LICENSE" DESTINATION Licenses RENAME mGBA.txt)
 install(FILES "${mgba_SOURCE_DIR}/src/platform/libretro/libretro.h" THIRD_PARTY.md DESTINATION Licenses)
 
 enable_testing()
+add_executable(player_tests tests/player.cpp src/player/menu.cpp src/player/settings.cpp)
+target_compile_features(player_tests PRIVATE cxx_std_20)
+target_include_directories(player_tests PRIVATE src/player "${sdl_SOURCE_DIR}/include"
+  "${json_SOURCE_DIR}/single_include")
+target_link_libraries(player_tests PRIVATE "${sdl_bin}/SDL3.lib")
+add_dependencies(player_tests ROMGarden.Player)
+add_test(NAME preferences COMMAND player_tests)
+set_tests_properties(preferences PROPERTIES TIMEOUT 30
+  ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy;SDL_RENDER_DRIVER=software")
 add_test(NAME player COMMAND powershell -NoProfile -ExecutionPolicy Bypass
   -File "${CMAKE_CURRENT_SOURCE_DIR}/tests/smoke.ps1" "$<TARGET_FILE_DIR:ROMGarden.Player>")
 set_tests_properties(player PROPERTIES TIMEOUT 60)

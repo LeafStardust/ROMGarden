@@ -1,0 +1,86 @@
+#include "settings.hpp"
+#define NOMINMAX
+#include <windows.h>
+#include <nlohmann/json.hpp>
+#include <fstream>
+#include <set>
+#include <algorithm>
+
+namespace fs = std::filesystem;
+using Json = nlohmann::json;
+
+namespace {
+constexpr const char* actions[Count] = {"B","Select","Start","Up","Down","Left","Right","A","L","R"};
+
+void require(bool condition) {
+    if (!condition) throw std::runtime_error("Invalid setting");
+}
+
+int number(const Json& j, const char* name, int min, int max) {
+    auto& value = j.at(name);
+    require(value.is_number_integer() && value >= min && value <= max);
+    return value.get<int>();
+}
+}
+
+Settings Settings::load(const fs::path& file) {
+    Settings s;
+    if (!fs::exists(file)) return s;
+    try {
+        std::ifstream input(file);
+        auto j = Json::parse(input);
+        number(j, "version", 1, 1);
+        s.volume = number(j, "volume", 0, 100);
+        if (j.contains("startupHints")) j.at("startupHints").get_to(s.startupHints);
+        // Both previous non-windowed choices now mean desktop fullscreen.
+        s.display = number(j, "display", 0, 2) != 0;
+        s.deadzone = number(j, "deadzone", 5, 95);
+        j.at("muted").get_to(s.muted);
+        j.at("integerScale").get_to(s.integerScale);
+        j.at("pauseBackground").get_to(s.pauseBackground);
+        j.at("muteBackground").get_to(s.muteBackground);
+        j.at("pauseMinimized").get_to(s.pauseMinimized);
+        j.at("pauseDisconnect").get_to(s.pauseDisconnect);
+        j.at("stick").get_to(s.stick);
+        for (int i = 0; i < Count; ++i) {
+            s.keys[i] = static_cast<SDL_Scancode>(number(j.at("keyboard"), actions[i], 1, SDL_SCANCODE_COUNT-1));
+            s.buttons[i] = static_cast<SDL_GamepadButton>(number(j.at("gamepad"), actions[i], 0, SDL_GAMEPAD_BUTTON_COUNT-1));
+            require(!reserved(s.keys[i]) && !reserved(s.buttons[i]) && *SDL_GetScancodeName(s.keys[i]));
+        }
+        require(std::set(s.keys.begin(), s.keys.end()).size() == Count);
+        require(std::set(s.buttons.begin(), s.buttons.end()).size() == Count);
+        if (j.contains("exitKey")) s.exitKey = static_cast<SDL_Scancode>(
+            number(j, "exitKey", 1, SDL_SCANCODE_COUNT-1));
+        if (j.contains("exitPad")) s.exitPad = number(j, "exitPad", Settings::rightTrigger, SDL_GAMEPAD_BUTTON_COUNT-1);
+        require(s.exitKey != SDL_SCANCODE_F1 && *SDL_GetScancodeName(s.exitKey) &&
+            std::ranges::find(s.keys, s.exitKey) == s.keys.end());
+        require(s.exitPad == Settings::leftTrigger || s.exitPad == Settings::rightTrigger ||
+            (s.exitPad >= 0 && !reserved(static_cast<SDL_GamepadButton>(s.exitPad)) &&
+             std::ranges::find(s.buttons, s.exitPad) == s.buttons.end()));
+        return s;
+    } catch (const std::exception&) {
+        throw std::runtime_error("Cannot read Config/player.json. Move it aside to restore defaults.");
+    }
+}
+
+void Settings::save(const fs::path& file) const {
+    Json j = {{"version",1}, {"volume",volume}, {"display",display}, {"deadzone",deadzone},
+        {"muted",muted}, {"integerScale",integerScale}, {"pauseBackground",pauseBackground},
+        {"muteBackground",muteBackground}, {"pauseMinimized",pauseMinimized},
+        {"pauseDisconnect",pauseDisconnect}, {"stick",stick}};
+    for (int i = 0; i < Count; ++i) {
+        j["keyboard"][actions[i]] = int(keys[i]);
+        j["gamepad"][actions[i]] = int(buttons[i]);
+    }
+    j["exitKey"] = int(exitKey);
+    j["startupHints"] = startupHints;
+    j["exitPad"] = exitPad;
+    fs::create_directories(file.parent_path());
+    auto temp = file;
+    temp += L"." + std::to_wstring(GetCurrentProcessId()) + L".tmp";
+    std::ofstream out(temp, std::ios::binary | std::ios::trunc);
+    out << j.dump(2) << '\n';
+    out.close();
+    if (!out || !MoveFileExW(temp.c_str(), file.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
+        throw std::runtime_error("Could not save Config/player.json. Check folder permissions.");
+}

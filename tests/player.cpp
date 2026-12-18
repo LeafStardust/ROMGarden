@@ -1,0 +1,288 @@
+#include "player.hpp"
+#define SDL_MAIN_HANDLED
+#include <SDL3/SDL_main.h>
+#include <fstream>
+#include <iostream>
+#include <process.h>
+
+#define EXPECT(cond) do { if (!(cond)) throw std::runtime_error(#cond); } while (false)
+
+SDL_Event key(SDL_Scancode code) {
+    SDL_Event e{};
+    e.type = SDL_EVENT_KEY_DOWN;
+    e.key.scancode = code;
+    return e;
+}
+
+SDL_Event button(SDL_GamepadButton code) {
+    SDL_Event e{};
+    e.type = SDL_EVENT_GAMEPAD_BUTTON_DOWN;
+    e.gbutton.button = static_cast<Uint8>(code);
+    return e;
+}
+
+SDL_JoystickID attach() {
+    SDL_VirtualJoystickDesc desc;
+    SDL_INIT_INTERFACE(&desc);
+    desc.type = SDL_JOYSTICK_TYPE_GAMEPAD;
+    desc.nbuttons = SDL_GAMEPAD_BUTTON_COUNT;
+    desc.naxes = SDL_GAMEPAD_AXIS_COUNT;
+    auto id = SDL_AttachVirtualJoystick(&desc);
+    check(id != 0);
+    return id;
+}
+
+void exercise(const fs::path& file) {
+    Player p;
+    p.config = file;
+    p.open("ROMGarden test", {60, 48000}, true);
+    EXPECT(p.settings.startupHints);
+    p.hint.started = 100;
+    EXPECT(p.hint.opacity(3500) == 1.f);
+    EXPECT(p.hint.opacity(3800) == 0.5f);
+    EXPECT(p.hint.opacity(4100) == 0.f);
+    p.hint.started = 0;
+    p.testing = false;
+    p.updateInput(true, false);
+    EXPECT(!p.paused && p.stream && SDL_GetAudioStreamGain(p.stream) == 0.7f);
+    p.updateInput(false, true);
+    EXPECT(p.paused && SDL_GetAudioStreamGain(p.stream) == 0);
+    p.updateInput(false, false);
+    EXPECT(!p.paused && p.gain == 0.7f);
+
+    auto& menu = p.menu;
+    EXPECT(p.settings.exitPad == Settings::leftTrigger);
+    EXPECT(!p.exitShortcut(true, 0));
+    EXPECT(!p.exitShortcut(false, 1));
+    EXPECT(!p.exitShortcut(true, 100));
+    EXPECT(!p.exitShortcut(true, 1099));
+    EXPECT(p.exitShortcut(true, 1100));
+    p.menu.requestExit(p.settings, true);
+    p.updateInput(true, false);
+    EXPECT(p.paused && p.menu.confirmExit && p.menu.gamepad && !p.menu.quit);
+    EXPECT(p.menu.handle(button(SDL_GAMEPAD_BUTTON_EAST)));
+    p.resume();
+    EXPECT(!p.exitShortcut(true, 2500));
+    EXPECT(!p.exitShortcut(false, 1101));
+    Menu prompt;
+    prompt.requestExit(p.settings, false);
+    auto heldKey = key(SDL_SCANCODE_RETURN);
+    heldKey.key.repeat = true;
+    prompt.handle(heldKey);
+    EXPECT(prompt.confirmExit && !prompt.quit && !prompt.gamepad);
+    EXPECT(prompt.handle(key(SDL_SCANCODE_ESCAPE)));
+    prompt.requestExit(p.settings, true);
+    prompt.handle(button(SDL_GAMEPAD_BUTTON_SOUTH));
+    EXPECT(prompt.quit);
+    Menu close;
+    close.open(p.settings);
+    close.row = Count + 1;
+    close.handle(key(SDL_SCANCODE_RETURN));
+    EXPECT(close.confirmExit && !close.quit);
+    close.handle(key(SDL_SCANCODE_ESCAPE));
+    EXPECT(!close.confirmExit && !close.quit);
+    close.handle(button(SDL_GAMEPAD_BUTTON_SOUTH));
+    close.handle(button(SDL_GAMEPAD_BUTTON_SOUTH));
+    EXPECT(close.quit);
+    menu.open(p.settings);
+    check(menu.draw(p.renderer, nullptr));
+    menu.handle(key(SDL_SCANCODE_LEFT));
+    EXPECT(menu.draft.volume == 65);
+    menu.row = Count;
+    menu.handle(key(SDL_SCANCODE_RETURN));
+    EXPECT(!menu.draft.startupHints);
+    check(SDL_PauseAudioStreamDevice(p.stream));
+    p.previewVolume();
+    p.updateInput(true, false);
+    EXPECT(p.paused && p.previewing && SDL_GetAudioStreamGain(p.stream) == 0.65f);
+    EXPECT(SDL_GetAudioStreamQueued(p.stream) > 0);
+    menu.draft.muted = true;
+    p.previewVolume();
+    EXPECT(!p.previewing && p.gain == 0 && SDL_GetAudioStreamQueued(p.stream) == 0);
+    menu.draft.muted = false;
+    std::vector<int16_t> samples(48000, 900);
+    p.audio(samples.data(), samples.size() / 2);
+    p.previewVolume();
+    EXPECT(SDL_GetAudioStreamQueued(p.stream) == int(samples.size() * sizeof(int16_t)));
+    p.updateInput(false, false);
+    EXPECT(!p.previewing && p.gain == 0 && SDL_GetAudioStreamQueued(p.stream) == 0);
+    menu.draft.volume = 0;
+    p.previewVolume();
+    EXPECT(!p.previewing && SDL_GetAudioStreamQueued(p.stream) == 0);
+    menu.draft.volume = 65;
+    p.previewVolume();
+    check(SDL_ResumeAudioStreamDevice(p.stream));
+    menu.row = 2;
+    menu.handle(key(SDL_SCANCODE_LEFT));
+    EXPECT(menu.draft.display == 1);
+    menu.handle(key(SDL_SCANCODE_RIGHT));
+    menu.handle(key(SDL_SCANCODE_DOWN));
+    menu.handle(key(SDL_SCANCODE_RETURN));
+    EXPECT(menu.draft.integerScale);
+    menu.handle(key(SDL_SCANCODE_TAB));
+    for (int i = 0; i < 5; ++i) menu.handle(key(SDL_SCANCODE_DOWN));
+    menu.handle(key(SDL_SCANCODE_RETURN));
+    menu.handle(key(SDL_SCANCODE_Z));
+    EXPECT(menu.draft.keys[B] == SDL_SCANCODE_Z && menu.draft.keys[A] == SDL_SCANCODE_X);
+    EXPECT(!menu.gamepad);
+    check(menu.draw(p.renderer, nullptr));
+    menu.handle(button(SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER));
+    for (int i = 0; i < 5; ++i) menu.handle(button(SDL_GAMEPAD_BUTTON_DPAD_DOWN));
+    menu.handle(button(SDL_GAMEPAD_BUTTON_SOUTH));
+    menu.handle(button(SDL_GAMEPAD_BUTTON_SOUTH));
+    EXPECT(menu.draft.buttons[B] == SDL_GAMEPAD_BUTTON_SOUTH);
+    EXPECT(menu.draft.buttons[A] == SDL_GAMEPAD_BUTTON_EAST);
+    EXPECT(menu.gamepad);
+    check(menu.draw(p.renderer, nullptr));
+    menu.row = Count;
+    menu.handle(button(SDL_GAMEPAD_BUTTON_SOUTH));
+    EXPECT(!menu.bindExit(SDL_GAMEPAD_BUTTON_SOUTH));
+    EXPECT(menu.bindExit(Settings::rightTrigger));
+    menu.page = 1;
+    menu.handle(key(SDL_SCANCODE_RETURN));
+    menu.handle(key(SDL_SCANCODE_F10));
+    EXPECT(menu.draft.exitKey == SDL_SCANCODE_F10 && menu.draft.exitPad == Settings::rightTrigger);
+    EXPECT(menu.handle(key(SDL_SCANCODE_ESCAPE)));
+    p.width = 240;
+    p.height = 160;
+    p.resume();
+    p.updateInput(true, false);
+    EXPECT(!p.previewing && !p.paused && p.gain == 0.65f);
+    SDL_RendererLogicalPresentation mode;
+    check(SDL_GetRenderLogicalPresentation(p.renderer, nullptr, nullptr, &mode));
+    EXPECT(mode == SDL_LOGICAL_PRESENTATION_INTEGER_SCALE);
+    EXPECT(!menu.active && Settings::load(file) == p.settings);
+    p.settings.muteBackground = true;
+    p.updateInput(false, false);
+    EXPECT(!p.paused && p.gain == 0);
+    p.settings.pauseBackground = true;
+    p.updateInput(false, false);
+    EXPECT(p.paused);
+
+    // Ignore startup notifications for real controllers on the developer's PC.
+    SDL_PumpEvents();
+    SDL_FlushEvent(SDL_EVENT_GAMEPAD_ADDED);
+    auto id = attach();
+    check(p.poll());
+    EXPECT(p.pad && SDL_GetGamepadID(p.pad) == id);
+    p.updateInput(true, false);
+    auto joystick = SDL_GetGamepadJoystick(p.pad);
+    p.hint.dismissed = false;
+    p.hint.gamepad = true;
+    p.settings.startupHints = true;
+    check(p.hint.draw(p.renderer, p.settings, p.pad, 100));
+    EXPECT(p.hint.cachedPad && p.hint.panel);
+    p.hint.gamepad = false;
+    check(p.hint.draw(p.renderer, p.settings, p.pad, 200));
+    EXPECT(!p.hint.cachedPad);
+    check(p.hint.draw(p.renderer, p.settings, p.pad, 4100));
+    EXPECT(p.hint.dismissed);
+    p.hint.dismissed = false;
+    check(SDL_SetJoystickVirtualButton(joystick, SDL_GAMEPAD_BUTTON_SOUTH, true));
+    check(SDL_SetJoystickVirtualAxis(joystick, SDL_GAMEPAD_AXIS_LEFTX, 24000));
+    SDL_UpdateJoysticks();
+    p.updateInput(true, false);
+    EXPECT(p.pressed[B] && p.pressed[Right] && p.hint.dismissed);
+    p.settings.deadzone = 90;
+    p.updateInput(true, false);
+    EXPECT(!p.pressed[Right]);
+    p.settings.deadzone = 45;
+    p.updateInput(false, false);
+    EXPECT(!p.pressed[B] && !p.pressed[Right]);
+    p.settings.stick = false;
+    p.updateInput(true, false);
+    EXPECT(!p.pressed[Right]);
+    menu.open(p.settings);
+    p.updateInput(true, false);
+    EXPECT(menu.draft.volume == 65);
+    check(SDL_SetJoystickVirtualAxis(joystick, SDL_GAMEPAD_AXIS_LEFTX, 0));
+    SDL_UpdateJoysticks();
+    p.updateInput(true, false);
+    check(SDL_SetJoystickVirtualAxis(joystick, SDL_GAMEPAD_AXIS_LEFTX, 25000));
+    SDL_UpdateJoysticks();
+    p.updateInput(true, false);
+    EXPECT(menu.gamepad && menu.draft.volume == 70 && p.previewing);
+    auto due = menu.repeatAt;
+    menu.moveStick(25000, 0, due - 1);
+    EXPECT(menu.draft.volume == 70);
+    menu.moveStick(25000, 0, due);
+    EXPECT(menu.draft.volume == 75);
+    menu.moveStick(0, 23000, due + 1);
+    EXPECT(menu.row == 1);
+    menu.moveStick(-25000, 0, due + 2);
+    menu.moveStick(-25000, 0, due + 1000);
+    EXPECT(menu.draft.muted);
+    menu.draft = p.settings;
+    p.resume();
+    check(SDL_DetachVirtualJoystick(id));
+    check(p.poll());
+    EXPECT(!p.pad && menu.active && menu.disconnected && p.paused);
+    id = attach();
+    check(p.poll());
+    EXPECT(p.pad && menu.active && p.paused);
+    EXPECT(menu.handle(button(SDL_GAMEPAD_BUTTON_EAST)));
+    p.resume();
+    p.updateInput(true, false);
+    EXPECT(!menu.active && !p.paused);
+    p.settings.pauseDisconnect = false;
+    check(SDL_DetachVirtualJoystick(id));
+    check(p.poll());
+    EXPECT(!p.pad && !menu.active);
+
+    std::ofstream(file) << "{broken";
+    bool rejected = false;
+    try { Settings::load(file); } catch (const std::runtime_error&) { rejected = true; }
+    EXPECT(rejected && fs::file_size(file) == 7);
+}
+
+int main(int argc, char** argv) {
+    SDL_SetMainReady();
+    auto dir = fs::temp_directory_path() / ("ROMGarden-test-" + std::to_string(_getpid()));
+    if (!fs::create_directory(dir)) return 1;
+    int status = 0;
+    try {
+        // The dummy window cannot receive OS focus. Exercise the Player's own focus gate.
+        check(SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1"));
+        check(SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMEPAD));
+        if (argc == 2 && std::string_view(argv[1]) == "--preview") {
+            auto surface = SDL_CreateSurface(960, 688, SDL_PIXELFORMAT_RGBA32);
+            auto renderer = SDL_CreateSoftwareRenderer(surface);
+            Menu preview;
+            preview.open(Settings{});
+            preview.page = 2;
+            preview.gamepad = true;
+            check(preview.draw(renderer, nullptr));
+            check(SDL_SaveBMP(surface, "gamepad.bmp"));
+            preview.page = 0;
+            preview.gamepad = false;
+            preview.draft.display = 1;
+            check(preview.draw(renderer, nullptr));
+            check(SDL_SaveBMP(surface, "keyboard.bmp"));
+            for (int w : {160, 240}) {
+                StartupHint hint;
+                check(SDL_SetRenderLogicalPresentation(renderer, w, w == 160 ? 144 : 160,
+                    SDL_LOGICAL_PRESENTATION_LETTERBOX));
+                SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
+                SDL_RenderClear(renderer);
+                SDL_SetRenderDrawColor(renderer, 122, 144, 158, 255);
+                SDL_RenderFillRect(renderer, nullptr);
+                Settings settings;
+                if (w == 160) settings.exitKey = SDL_SCANCODE_F10;
+                check(hint.draw(renderer, settings, nullptr, 100));
+                check(SDL_RenderPresent(renderer));
+                check(SDL_SaveBMP(surface, w == 160 ? "gb.bmp" : "gba.bmp"));
+                SDL_DestroyTexture(hint.panel);
+            }
+            SDL_DestroyRenderer(renderer);
+            SDL_DestroySurface(surface);
+        }
+        exercise(dir / "player.json");
+    } catch (const std::exception& e) {
+        std::cerr << e.what() << '\n';
+        status = 1;
+    }
+    SDL_Quit();
+    fs::remove(dir / "player.json");
+    fs::remove(dir);
+    return status;
+}
