@@ -187,6 +187,15 @@ struct Player : Host {
 
     void updateInput(bool focused, bool minimized) {
         std::fill_n(pressed, Count, false);
+        if (menu.active) {
+            if (pad && focused && !minimized) {
+                int volume = menu.draft.volume;
+                bool muted = menu.draft.muted;
+                menu.moveStick(SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_LEFTX),
+                    SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_LEFTY), SDL_GetTicks());
+                if (volume != menu.draft.volume || muted != menu.draft.muted) previewVolume();
+            } else menu.waitForCenter = true;
+        }
         auto state = playback(settings, focused, minimized, menu.active);
         paused = state.paused;
         if (previewing) {

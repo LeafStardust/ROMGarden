@@ -7,6 +7,10 @@ struct Menu {
     int page{}, row{};
     Settings draft;
     std::string notice;
+    bool waitForCenter = true;
+    SDL_GamepadButton held = SDL_GAMEPAD_BUTTON_INVALID;
+    Uint64 repeatAt{};
+    void moveStick(int x, int y, Uint64 now);
 
     void open(const Settings& settings, bool lostPad = false);
     // Returns true when the user chooses Save and resume.

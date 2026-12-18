@@ -58,8 +58,36 @@ void Menu::open(const Settings& settings, bool lostPad) {
         notice.clear();
     }
     active = true;
+    waitForCenter = true;
     capturing = false;
     disconnected = lostPad;
+}
+
+void Menu::moveStick(int x, int y, Uint64 now) {
+    if (capturing) {
+        waitForCenter = true;
+        return;
+    }
+    int strength = std::max(std::abs(x), std::abs(y));
+    if (strength < 10000) {
+        held = SDL_GAMEPAD_BUTTON_INVALID;
+        waitForCenter = false;
+        return;
+    }
+    if (waitForCenter || strength < 17000) return;
+    auto direction = std::abs(x) > std::abs(y)
+        ? (x < 0 ? SDL_GAMEPAD_BUTTON_DPAD_LEFT : SDL_GAMEPAD_BUTTON_DPAD_RIGHT)
+        : (y < 0 ? SDL_GAMEPAD_BUTTON_DPAD_UP : SDL_GAMEPAD_BUTTON_DPAD_DOWN);
+    bool repeat = held == direction;
+    bool vertical = direction == SDL_GAMEPAD_BUTTON_DPAD_UP || direction == SDL_GAMEPAD_BUTTON_DPAD_DOWN;
+    // Holding sideways should never toggle an option back and forth.
+    if (repeat && (now < repeatAt || (!vertical && (page || (row != 0 && row != 9))))) return;
+    held = direction;
+    repeatAt = now + (repeat ? 125 : 380);
+    SDL_Event e{};
+    e.type = SDL_EVENT_GAMEPAD_BUTTON_DOWN;
+    e.gbutton.button = static_cast<Uint8>(direction);
+    handle(e);
 }
 
 bool Menu::handle(const SDL_Event& e) {
@@ -145,10 +173,23 @@ void glyph(SDL_Renderer* r, SDL_GamepadType type, SDL_GamepadButton button, int 
     default: break;
     }
     if (button >= SDL_GAMEPAD_BUTTON_DPAD_UP && button <= SDL_GAMEPAD_BUTTON_DPAD_RIGHT) {
-        int dx = (button == SDL_GAMEPAD_BUTTON_DPAD_RIGHT) - (button == SDL_GAMEPAD_BUTTON_DPAD_LEFT);
-        int dy = (button == SDL_GAMEPAD_BUTTON_DPAD_DOWN) - (button == SDL_GAMEPAD_BUTTON_DPAD_UP);
-        line(7-6*dx,4-6*dy,7+6*dx,4+6*dy);
-        for (int side : {-1,1}) line(7+6*dx,4+6*dy,7+dx+side*5*dy,4+dy+side*5*dx);
+        auto arm = [&](SDL_GamepadButton direction, int dx, int dy) {
+            SDL_FRect rect{float(x + 5 + dx * 4), float(y + 2 + dy * 4), 5, 5};
+            if (button == direction) {
+                SDL_SetRenderDrawColor(r, 133, 224, 178, 255);
+                SDL_RenderFillRect(r, &rect);
+            } else {
+                SDL_SetRenderDrawColor(r, 100, 118, 141, 255);
+                SDL_RenderFillRect(r, &rect);
+            }
+        };
+        arm(SDL_GAMEPAD_BUTTON_DPAD_UP, 0, -1);
+        arm(SDL_GAMEPAD_BUTTON_DPAD_DOWN, 0, 1);
+        arm(SDL_GAMEPAD_BUTTON_DPAD_LEFT, -1, 0);
+        arm(SDL_GAMEPAD_BUTTON_DPAD_RIGHT, 1, 0);
+        SDL_FRect center{float(x + 5), float(y + 2), 5, 5};
+        SDL_SetRenderDrawColor(r, 70, 84, 105, 255);
+        SDL_RenderFillRect(r, &center);
         return;
     }
     bool ps = SDL_GetGamepadButtonLabelForType(type, SDL_GAMEPAD_BUTTON_SOUTH) == SDL_GAMEPAD_BUTTON_LABEL_CROSS;
