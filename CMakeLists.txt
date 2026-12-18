@@ -22,7 +22,7 @@ ExternalProject_Add(core
   BUILD_COMMAND ${CMAKE_COMMAND} --build <BINARY_DIR> --config $<CONFIG> --target mgba_libretro
   INSTALL_COMMAND "")
 
-add_executable(ROMGarden.Player src/player/main.cpp)
+add_executable(ROMGarden.Player src/player/main.cpp src/player/core.cpp)
 target_compile_features(ROMGarden.Player PRIVATE cxx_std_20)
 target_include_directories(ROMGarden.Player PRIVATE "${sdl_SOURCE_DIR}/include"
   "${mgba_SOURCE_DIR}/src/platform/libretro")
