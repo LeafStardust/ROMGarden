@@ -12,13 +12,15 @@ This is a design record. The current executable only checks a Dark Rising manife
 - Dark Rising Combined is an independent project. Keep its chapter menus, branding and game logic out of ROMGarden. The old checker is disposable. No standalone packaging tool, executable conversion, creator studio or arbitrary EXE launcher in scope.
 - Distribute only authorized code and assets. Keep ROMs, proprietary firmware, saves and user files out of Git, issues and builds. Verify dependency and core licenses before redistribution. Project license remains open.
 
-## Visual direction for discussion
+## Visual direction
 
-**Proposal • Cosmic Garden after dark.** Let cover art provide most of the colour. Use midnight navy (#10151F), slate (#1B2533), off-white (#F1F5F9) and mint (#85E0B2) for primary actions and focus. Try a small sprout and star as the brand mark. Use quiet typography, simple icons and minimal motion. Reserve pixel art for identity details. Avoid busy scenery, persistent overlays and decorative animation during gameplay.
+**Confirmed • Modern minimalism with subtle retro and Cosmic Garden details.** Keep the interface restrained and let individual games stand out.
+
+**Proposed styling** Let cover art provide most of the colour. Use midnight navy (#10151F), slate (#1B2533), off-white (#F1F5F9) and mint (#85E0B2) for primary actions and focus. Try a small sprout and star as the brand mark. Use quiet typography, simple icons and minimal motion. Reserve pixel art for identity details. Avoid busy scenery, persistent overlays and decorative animation during gameplay.
 
 Make the active choice obvious from across a room with a distinct outline and a shape or text cue. Support controller, mouse and keyboard throughout. Show input prompts appropriate to the device. Test the design with missing artwork, long titles and a small library. Keep normal text contrast at least 4.5 to 1. Preserve the game's own visual identity during play.
 
-Palette, logo, typography, navigation placement, card layout and detailed screen designs remain open. Confirm the direction before designing layouts.
+Palette, logo, typography, navigation placement, card layout and detailed screen designs remain open.
 
 ## Processes and ownership
 
