@@ -22,6 +22,7 @@ struct Player : Host {
     bool failed{}, heard{};
     Settings settings;
     Menu menu;
+    StartupHint hint;
     fs::path config;
     bool paused{}, suppress{}, testing{};
     float gain = -1;
@@ -63,6 +64,7 @@ struct Player : Host {
         if (pad) SDL_CloseGamepad(pad);
         if (stream) SDL_DestroyAudioStream(stream);
         SDL_DestroyTexture(texture);
+        SDL_DestroyTexture(hint.panel);
         SDL_DestroyRenderer(renderer);
         SDL_DestroyWindow(window);
     }
@@ -96,7 +98,7 @@ struct Player : Host {
         }
         failed = !SDL_UpdateTexture(texture, nullptr, pixels, static_cast<int>(pitch)) ||
             !SDL_RenderClear(renderer) || !SDL_RenderTexture(renderer, texture, nullptr, nullptr) ||
-            !SDL_RenderPresent(renderer);
+            !hint.draw(renderer, settings, pad, SDL_GetTicks()) || !SDL_RenderPresent(renderer);
     }
 
     void audio(const int16_t* data, size_t frames) override {
@@ -162,8 +164,10 @@ struct Player : Host {
         while (SDL_PollEvent(&e)) {
             if (e.type == SDL_EVENT_QUIT || e.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED)
                 return false;
-            if (e.type == SDL_EVENT_GAMEPAD_ADDED && !pad)
+            if (e.type == SDL_EVENT_GAMEPAD_ADDED && !pad) {
                 pad = SDL_OpenGamepad(e.gdevice.which);
+                hint.gamepad = pad != nullptr;
+            }
             if (e.type == SDL_EVENT_GAMEPAD_REMOVED && pad &&
                 e.gdevice.which == SDL_GetGamepadID(pad)) {
                 SDL_CloseGamepad(pad);
@@ -187,6 +191,7 @@ struct Player : Host {
             bool button = e.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN && pad &&
                 e.gbutton.which == SDL_GetGamepadID(pad);
             if (!key && !button) continue;
+            hint.gamepad = button;
             menu.gamepad = button;
             if (menu.active) {
                 if (!menu.notice.empty() && !menu.capturing &&
@@ -222,6 +227,7 @@ struct Player : Host {
 
     void updateInput(bool focused, bool minimized) {
         std::fill_n(pressed, Count, false);
+        if (menu.active) hint.dismissed = true;
         if (menu.active) {
             if (pad && focused && !minimized) {
                 int volume = menu.draft.volume;
@@ -261,5 +267,6 @@ struct Player : Host {
             suppress = std::ranges::any_of(pressed, [](bool down) { return down; });
             std::fill_n(pressed, Count, false);
         }
+        if (std::ranges::any_of(pressed, [](bool down) { return down; })) hint.dismissed = true;
     }
 };

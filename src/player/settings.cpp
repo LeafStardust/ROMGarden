@@ -31,6 +31,7 @@ Settings Settings::load(const fs::path& file) {
         auto j = Json::parse(input);
         number(j, "version", 1, 1);
         s.volume = number(j, "volume", 0, 100);
+        if (j.contains("startupHints")) j.at("startupHints").get_to(s.startupHints);
         // Both previous non-windowed choices now mean desktop fullscreen.
         s.display = number(j, "display", 0, 2) != 0;
         s.deadzone = number(j, "deadzone", 5, 95);
@@ -72,6 +73,7 @@ void Settings::save(const fs::path& file) const {
         j["gamepad"][actions[i]] = int(buttons[i]);
     }
     j["exitKey"] = int(exitKey);
+    j["startupHints"] = startupHints;
     j["exitPad"] = exitPad;
     fs::create_directories(file.parent_path());
     auto temp = file;

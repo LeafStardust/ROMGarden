@@ -36,6 +36,12 @@ void exercise(const fs::path& file) {
     Player p;
     p.config = file;
     p.open("ROMGarden test", {60, 48000}, true);
+    EXPECT(p.settings.startupHints);
+    p.hint.started = 100;
+    EXPECT(p.hint.opacity(3500) == 1.f);
+    EXPECT(p.hint.opacity(3800) == 0.5f);
+    EXPECT(p.hint.opacity(4100) == 0.f);
+    p.hint.started = 0;
     p.testing = false;
     p.updateInput(true, false);
     EXPECT(!p.paused && p.stream && SDL_GetAudioStreamGain(p.stream) == 0.7f);
@@ -70,7 +76,7 @@ void exercise(const fs::path& file) {
     EXPECT(prompt.quit);
     Menu close;
     close.open(p.settings);
-    close.row = Count;
+    close.row = Count + 1;
     close.handle(key(SDL_SCANCODE_RETURN));
     EXPECT(close.confirmExit && !close.quit);
     close.handle(key(SDL_SCANCODE_ESCAPE));
@@ -82,6 +88,9 @@ void exercise(const fs::path& file) {
     check(menu.draw(p.renderer, nullptr));
     menu.handle(key(SDL_SCANCODE_LEFT));
     EXPECT(menu.draft.volume == 65);
+    menu.row = Count;
+    menu.handle(key(SDL_SCANCODE_RETURN));
+    EXPECT(!menu.draft.startupHints);
     check(SDL_PauseAudioStreamDevice(p.stream));
     p.previewVolume();
     p.updateInput(true, false);
@@ -158,11 +167,22 @@ void exercise(const fs::path& file) {
     EXPECT(p.pad && SDL_GetGamepadID(p.pad) == id);
     p.updateInput(true, false);
     auto joystick = SDL_GetGamepadJoystick(p.pad);
+    p.hint.dismissed = false;
+    p.hint.gamepad = true;
+    p.settings.startupHints = true;
+    check(p.hint.draw(p.renderer, p.settings, p.pad, 100));
+    EXPECT(p.hint.cachedPad && p.hint.panel);
+    p.hint.gamepad = false;
+    check(p.hint.draw(p.renderer, p.settings, p.pad, 200));
+    EXPECT(!p.hint.cachedPad);
+    check(p.hint.draw(p.renderer, p.settings, p.pad, 4100));
+    EXPECT(p.hint.dismissed);
+    p.hint.dismissed = false;
     check(SDL_SetJoystickVirtualButton(joystick, SDL_GAMEPAD_BUTTON_SOUTH, true));
     check(SDL_SetJoystickVirtualAxis(joystick, SDL_GAMEPAD_AXIS_LEFTX, 24000));
     SDL_UpdateJoysticks();
     p.updateInput(true, false);
-    EXPECT(p.pressed[B] && p.pressed[Right]);
+    EXPECT(p.pressed[B] && p.pressed[Right] && p.hint.dismissed);
     p.settings.deadzone = 90;
     p.updateInput(true, false);
     EXPECT(!p.pressed[Right]);
@@ -238,6 +258,21 @@ int main(int argc, char** argv) {
             preview.draft.display = 1;
             check(preview.draw(renderer, nullptr));
             check(SDL_SaveBMP(surface, "keyboard.bmp"));
+            for (int w : {160, 240}) {
+                StartupHint hint;
+                check(SDL_SetRenderLogicalPresentation(renderer, w, w == 160 ? 144 : 160,
+                    SDL_LOGICAL_PRESENTATION_LETTERBOX));
+                SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
+                SDL_RenderClear(renderer);
+                SDL_SetRenderDrawColor(renderer, 122, 144, 158, 255);
+                SDL_RenderFillRect(renderer, nullptr);
+                Settings settings;
+                if (w == 160) settings.exitKey = SDL_SCANCODE_F10;
+                check(hint.draw(renderer, settings, nullptr, 100));
+                check(SDL_RenderPresent(renderer));
+                check(SDL_SaveBMP(surface, w == 160 ? "gb.bmp" : "gba.bmp"));
+                SDL_DestroyTexture(hint.panel);
+            }
             SDL_DestroyRenderer(renderer);
             SDL_DestroySurface(surface);
         }

@@ -2,6 +2,20 @@
 #include "settings.hpp"
 #include <string>
 
+struct StartupHint {
+    bool dismissed{}, gamepad{};
+    SDL_Texture* panel{};
+    bool cachedPad{};
+    SDL_GamepadType cachedType{};
+    Uint64 started{};
+    float opacity(Uint64 now) const {
+        if (dismissed || now - started >= 4000) return 0.f;
+        if (now - started <= 3400) return 1.f;
+        return float(4000 - (now - started)) / 600.f;
+    }
+    bool draw(SDL_Renderer* renderer, const Settings& settings, SDL_Gamepad* pad, Uint64 now);
+};
+
 struct Menu {
     bool active{}, disconnected{}, capturing{}, gamepad{};
     int page{}, row{};

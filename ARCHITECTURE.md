@@ -18,6 +18,8 @@ For direct file launches in v0.1.0, use a SHA-256 content key under Data and a s
 
 ## Visual direction
 
+The Player briefly shows device-specific settings and exit shortcuts at launch. This optional hint fades out within four seconds and disappears on gameplay input without delaying boot.
+
 **Confirmed • Modern minimalism with subtle retro and Cosmic Garden details.** Keep the interface restrained and let individual games stand out.
 
 **Proposed styling** Let cover art provide most of the colour. Use midnight navy (#10151F), slate (#1B2533), off-white (#F1F5F9) and mint (#85E0B2) for primary actions and focus. Try a small sprout and star as the brand mark. Use quiet typography, simple icons and minimal motion. Reserve pixel art for identity details. Avoid busy scenery, persistent overlays and decorative animation during gameplay.

@@ -6,12 +6,12 @@ namespace {
 constexpr const char* pages[] = {"Playback", "Keyboard", "Gamepad"};
 constexpr const char* options[] = {
     "Volume", "Mute", "Display", "Integer scaling", "Pause unfocused",
-    "Mute unfocused", "Pause minimized", "Pause on disconnect", "Left stick", "Stick deadzone"};
+    "Mute unfocused", "Pause minimized", "Pause on disconnect", "Left stick", "Stick deadzone",
+    "Show startup hints"};
 constexpr const char* actions[] = {"B", "Select", "Start", "Up", "Down", "Left", "Right", "A", "L", "R"};
 constexpr Button order[] = {Up, Down, Left, Right, A, B, Select, Start, L, R};
 constexpr const char* modes[] = {"Windowed", "Borderless fullscreen"};
-constexpr int rows = Count;
-static_assert(std::size(options) == rows);
+static_assert(std::size(order) == Count);
 
 template<class T> void bind(std::array<T, Count>& values, int row, T value) {
     auto found = std::find(values.begin(), values.end(), value);
@@ -31,6 +31,7 @@ void change(Settings& s, int row, int direction) {
     case 7: s.pauseDisconnect = !s.pauseDisconnect; break;
     case 8: s.stick = !s.stick; break;
     case 9: s.deadzone = std::clamp(s.deadzone + direction * 5, 5, 95); break;
+    case 10: s.startupHints = !s.startupHints; break;
     }
 }
 
@@ -46,7 +47,8 @@ std::string option(const Settings& s, int row) {
     case 6: return flag(s.pauseMinimized);
     case 7: return flag(s.pauseDisconnect);
     case 8: return flag(s.stick);
-    default: return std::to_string(s.deadzone) + "%";
+    case 9: return std::to_string(s.deadzone) + "%";
+    default: return flag(s.startupHints);
     }
 }
 }
@@ -99,7 +101,7 @@ void Menu::moveStick(int x, int y, Uint64 now) {
 }
 
 bool Menu::bindExit(int button) {
-    if (!capturing || page != 2 || row != rows) return false;
+    if (!capturing || page != 2 || row != Count) return false;
     if (std::ranges::find(draft.buttons, button) != draft.buttons.end()) {
         notice = "Already assigned. Choose an unused button.";
         return false;
@@ -111,6 +113,7 @@ bool Menu::bindExit(int button) {
 }
 
 bool Menu::handle(const SDL_Event& e) {
+    const int rows = page ? int(Count) : int(std::size(options));
     auto key = e.type == SDL_EVENT_KEY_DOWN ? e.key.scancode : SDL_SCANCODE_UNKNOWN;
     auto pad = e.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN ?
         static_cast<SDL_GamepadButton>(e.gbutton.button) : SDL_GAMEPAD_BUTTON_INVALID;
@@ -258,7 +261,62 @@ void glyph(SDL_Renderer* r, SDL_GamepadType type, SDL_GamepadButton button, int 
 }
 }
 
+bool StartupHint::draw(SDL_Renderer* r, const Settings& settings, SDL_Gamepad* pad, Uint64 now) {
+    if (!settings.startupHints || dismissed) return true;
+    if (!started) started = now;
+    float fade = opacity(now);
+    if (!fade) {
+        dismissed = true;
+        return true;
+    }
+    SDL_FRect area;
+    if (!SDL_GetRenderLogicalPresentationRect(r, &area)) return false;
+    bool controller = gamepad && pad;
+    auto type = controller ? SDL_GetGamepadType(pad) : SDL_GAMEPAD_TYPE_UNKNOWN;
+    bool ps = type == SDL_GAMEPAD_TYPE_PS5 || type == SDL_GAMEPAD_TYPE_PS4;
+    std::string open = controller ? (ps ? "Touchpad / R3" : "Right stick") : "F1";
+    std::string exit;
+    if (!controller) exit = settings.exitKey == SDL_SCANCODE_ESCAPE ? "Esc" : SDL_GetScancodeName(settings.exitKey);
+    else if (settings.exitPad < 0) {
+        if (settings.exitPad == Settings::leftTrigger) exit = ps ? "L2" : "LT";
+        else exit = ps ? "R2" : "RT";
+    }
+    // Draw at output resolution so tiny GB frames don't enlarge the hint text.
+    int label = 30 + 8 * int(std::max(open.size(), exit.empty() ? size_t(14) : exit.size()));
+    int width = label + (controller ? 102 : 78);
+    float scale = std::min({std::max(1.f, SDL_floorf(area.h / 300.f)), area.w / (width + 16), area.h / 64.f});
+    if (scale <= 0) return true;
+    if (!panel || controller != cachedPad || type != cachedType) {
+        SDL_DestroyTexture(panel);
+        panel = SDL_CreateTexture(r, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_TARGET, width, 46);
+        if (!panel || !SDL_SetRenderTarget(r, panel)) return false;
+        cachedPad = controller;
+        cachedType = type;
+        SDL_SetRenderDrawColor(r, 16, 21, 31, 255);
+        SDL_RenderClear(r);
+        badge(r, 8, 9, open);
+        if (exit.empty()) glyph(r, type, static_cast<SDL_GamepadButton>(settings.exitPad), 8, 29);
+        else badge(r, 8, 29, exit);
+        SDL_SetRenderDrawColor(r, 241, 245, 249, 255);
+        SDL_RenderDebugText(r, float(label), 9, "Settings");
+        SDL_RenderDebugText(r, float(label), 29, controller ? "Exit (hold)" : "Exit");
+        if (!SDL_SetRenderTarget(r, nullptr)) return false;
+    }
+    SDL_FRect dest{area.x + area.w - (width + 8) * scale, area.y + area.h - 54 * scale,
+        width * scale, 46 * scale};
+    int w, h;
+    SDL_RendererLogicalPresentation mode;
+    if (!SDL_GetRenderLogicalPresentation(r, &w, &h, &mode)) return false;
+    bool ok = SDL_SetRenderLogicalPresentation(r, 0, 0, SDL_LOGICAL_PRESENTATION_DISABLED) &&
+        SDL_SetTextureBlendMode(panel, SDL_BLENDMODE_BLEND) &&
+        SDL_SetTextureScaleMode(panel, SDL_SCALEMODE_NEAREST) &&
+        SDL_SetTextureAlphaModFloat(panel, 0.90f * fade) &&
+        SDL_RenderTexture(r, panel, nullptr, &dest);
+    return SDL_SetRenderLogicalPresentation(r, w, h, mode) && ok;
+}
+
 bool Menu::draw(SDL_Renderer* r, SDL_Gamepad* pad) const {
+    const int rows = page ? int(Count) : int(std::size(options));
     auto type = pad ? SDL_GetGamepadType(pad) : SDL_GAMEPAD_TYPE_PS5;
     if (!SDL_SetRenderLogicalPresentation(r, 480, 344, SDL_LOGICAL_PRESENTATION_LETTERBOX) ||
         !SDL_SetRenderDrawColor(r, 16, 21, 31, 255) || !SDL_RenderClear(r)) return false;
@@ -282,7 +340,7 @@ bool Menu::draw(SDL_Renderer* r, SDL_Gamepad* pad) const {
         if (page == i) SDL_RenderLine(r, float(x), 53, float(x + SDL_strlen(pages[i])*8), 53);
     }
     for (int i = 0; i < rows + 3; ++i) {
-        int y = 64 + i * 16;
+        int y = 64 + i * (page ? 16 : 15);
         if (row == i) {
             SDL_FRect bar{18.f, float(y - 4), 444.f, 16.f};
             SDL_SetRenderDrawColor(r, 35, 52, 65, 255);
