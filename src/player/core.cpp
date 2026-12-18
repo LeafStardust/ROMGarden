@@ -61,6 +61,10 @@ struct Core::Api {
     ENTRY(load_game);
     ENTRY(unload_game);
     ENTRY(get_system_av_info);
+    ENTRY(get_system_info);
+    ENTRY(serialize_size);
+    ENTRY(serialize);
+    ENTRY(unserialize);
     ENTRY(get_memory_data);
     ENTRY(get_memory_size);
     ENTRY(run);
@@ -110,6 +114,24 @@ Timing Core::load(std::span<const char> rom) {
 }
 
 void Core::run() { api->run(); }
+
+std::string Core::version() const {
+    retro_system_info info{};
+    api->get_system_info(&info);
+    return std::string(info.library_name) + " " + info.library_version;
+}
+
+std::vector<char> Core::snapshot() {
+    auto size = api->serialize_size();
+    if (!size || size > 16 * 1024 * 1024) throw std::runtime_error("Unsupported state size");
+    std::vector<char> bytes(size);
+    if (!api->serialize(bytes.data(), size)) throw std::runtime_error("Could not capture state");
+    return bytes;
+}
+
+bool Core::loadState(std::span<const char> bytes) {
+    return api->unserialize(bytes.data(), bytes.size());
+}
 
 std::span<char> Core::saveRam() {
     auto data = static_cast<char*>(api->get_memory_data(RETRO_MEMORY_SAVE_RAM));

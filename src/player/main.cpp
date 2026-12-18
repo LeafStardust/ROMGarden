@@ -24,8 +24,10 @@ void play(const fs::path& path, bool test) {
     player.config = root / "Config/player.json";
     Core core(root / "Cores/mgba_libretro.dll", player);
     auto timing = core.load(rom);
-    Save save(root, rom);
+    auto game = Save::gameFolder(root, rom);
+    Save save(game, Save::selected(game), core.version());
     save.restore(core.saveRam());
+    save.remember();
     auto title = path.stem().u8string();
     player.open(reinterpret_cast<const char*>(title.c_str()), timing, test);
     auto interval = static_cast<Uint64>(1e9 / timing.fps);

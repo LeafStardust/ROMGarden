@@ -2,6 +2,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <span>
+#include <vector>
 
 enum Button { B, Select, Start, Up, Down, Left, Right, A, L, R, Count };
 
@@ -22,6 +23,9 @@ public:
     Timing load(std::span<const char> rom);
     void run();
     std::span<char> saveRam();
+    std::vector<char> snapshot();
+    bool loadState(std::span<const char> bytes);
+    std::string version() const;
 private:
     struct Api;
     Api* api;
