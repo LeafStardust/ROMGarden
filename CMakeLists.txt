@@ -29,7 +29,7 @@ ExternalProject_Add(core
   INSTALL_COMMAND "")
 
 add_executable(ROMGarden.Player src/player/main.cpp src/player/core.cpp src/player/save.cpp
-  src/player/settings.cpp)
+  src/player/settings.cpp src/player/menu.cpp)
 target_compile_features(ROMGarden.Player PRIVATE cxx_std_20)
 # Keep Unicode arguments and redirected smoke-test output without opening a console.
 target_link_options(ROMGarden.Player PRIVATE /SUBSYSTEM:WINDOWS /ENTRY:wmainCRTStartup)
