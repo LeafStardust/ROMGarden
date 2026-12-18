@@ -2,11 +2,13 @@
 
 ROMGarden is a strictly offline Windows library for single-player ROMs. Its first audience is a player who wants Pokémon ROM hacks to feel like standalone PC fangames. The test is simple. Double-click a game, see its own title screen, choose Continue and play with a controller without touching an emulator menu.
 
-This is a design record. The v0.2.0 branch adds a paused settings screen to the standalone SDL3 Player. See the README for current functionality. The remaining launcher, library and profile designs describe future work.
+This is a design record. The v0.3.0 branch adds a Saves tab to the standalone SDL3 Player. See the README for current functionality. The remaining launcher, library and profile designs describe future work.
 
 For v0.2.0, F1, touchpad click and right-stick click open settings. Esc still exits during gameplay until the full overlay is implemented. Start at 70% volume following v0.1.0 playtesting. Store global playback and control preferences in Config/player.json. Each session loads preferences at startup and writes changed settings atomically on resume. Simultaneous edits use the last saved configuration. Per-game overrides and device assignment remain future work.
 
-For direct file launches in v0.1.0, use a SHA-256 content key under Data and a single locked default profile. Identical files share progress. Changed content gets a separate save. This temporary lookup is for unmanaged files only. Managed imports will use stable game IDs so independent copies and ROM replacements can preserve their intended profiles.
+Direct file launches use a SHA-256 content key under Data. Identical files share a set of nine numbered profiles. Profile 1 keeps the legacy default folder. Each profile owns its lock, profile.json, native save, states and backups. The last launch or switch writes active.json atomically. A switch verifies the destination under lock and restarts the core. The temporary content lookup is for unmanaged files only. Managed imports will use stable game IDs.
+
+v0.3.0 uses one Quick slot and nine manual slots per profile. Each state or native backup combines a JSON header with a binary payload in one atomically written file. The header records a checksum, ROM hash, profile ID, core identity and timestamp. State loads require a matching core name and version. Verified native backups protect existing saves before recovery or loading an older state. Backup retention is manual.
 
 ## Scope
 
