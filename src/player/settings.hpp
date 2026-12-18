@@ -10,7 +10,7 @@ struct Settings {
     SDL_Scancode speedKey = SDL_SCANCODE_SPACE;
     int speedPad = rightTrigger;
     int speedSteps = 4; // half-speed units, zero is uncapped
-    bool toggleSpeed{}, speedAudio{}, speedIndicator = true;
+    bool toggleSpeed{}, speedAudio = true, speedIndicator = true;
     std::string speedLabel() const {
         if (!speedSteps) return "Unlimited";
         return std::to_string(speedSteps / 2) + (speedSteps % 2 ? ".5x" : "x");

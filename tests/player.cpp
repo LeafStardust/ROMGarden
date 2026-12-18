@@ -64,7 +64,7 @@ void exercise(const fs::path& file) {
     Menu speed;
     speed.open(p.settings);
     speed.handle(key(SDL_SCANCODE_TAB));
-    speed.row = 11;
+    EXPECT(speed.row == 0 && speed.draft.speedAudio);
     speed.handle(key(SDL_SCANCODE_RETURN));
     EXPECT(speed.speedMenu);
     speed.handle(key(SDL_SCANCODE_RIGHT));
@@ -173,9 +173,10 @@ void exercise(const fs::path& file) {
     menu.handle(key(SDL_SCANCODE_TAB));
     EXPECT(menu.page == 0);
     check(menu.draw(p.renderer, nullptr));
+    menu.handle(key(SDL_SCANCODE_DOWN));
     menu.handle(key(SDL_SCANCODE_LEFT));
     EXPECT(menu.draft.volume == 65);
-    menu.row = Count;
+    menu.row = 11;
     menu.handle(key(SDL_SCANCODE_RETURN));
     EXPECT(!menu.draft.startupHints);
     check(SDL_PauseAudioStreamDevice(p.stream));
@@ -199,7 +200,7 @@ void exercise(const fs::path& file) {
     menu.draft.volume = 65;
     p.previewVolume();
     check(SDL_ResumeAudioStreamDevice(p.stream));
-    menu.row = 2;
+    menu.row = 3;
     menu.handle(key(SDL_SCANCODE_LEFT));
     EXPECT(menu.draft.display == 1);
     menu.handle(key(SDL_SCANCODE_RIGHT));
@@ -262,15 +263,15 @@ void exercise(const fs::path& file) {
     };
     trigger(-32768);
     trigger(32767);
-    EXPECT(p.speed.active && p.gain == 0);
+    EXPECT(p.speed.active && p.audioRate == 2.f && p.gain > 0);
     p.updateInput(false,false);
     EXPECT(!p.speed.active);
     trigger(32767);
     EXPECT(!p.speed.active);
     trigger(-32768);
-    p.settings.speedAudio = true;
+    p.settings.speedAudio = false;
     trigger(32767);
-    EXPECT(p.speed.active && p.audioRate == 2.f && p.gain > 0);
+    EXPECT(p.speed.active && p.gain == 0);
     trigger(-32768);
     EXPECT(!p.speed.active && p.audioRate == 1.f);
     p.hint.dismissed = false;
@@ -300,6 +301,7 @@ void exercise(const fs::path& file) {
     EXPECT(!p.pressed[Right]);
     menu.open(p.settings);
     menu.handle(button(SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER));
+    menu.handle(button(SDL_GAMEPAD_BUTTON_DPAD_DOWN));
     p.updateInput(true, false);
     EXPECT(menu.draft.volume == 65);
     check(SDL_SetJoystickVirtualAxis(joystick, SDL_GAMEPAD_AXIS_LEFTX, 0));
@@ -315,7 +317,7 @@ void exercise(const fs::path& file) {
     menu.moveStick(25000, 0, due);
     EXPECT(menu.draft.volume == 75);
     menu.moveStick(0, 23000, due + 1);
-    EXPECT(menu.row == 1);
+    EXPECT(menu.row == 2);
     menu.moveStick(-25000, 0, due + 2);
     menu.moveStick(-25000, 0, due + 1000);
     EXPECT(menu.draft.muted);

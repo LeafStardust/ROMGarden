@@ -20,7 +20,7 @@ An offline, single-player Windows x64 ROM player. The v0.4.0 draft runs GB, GBC 
 
 ## Fast-forward and direct shortcuts
 
-Hold Space or R2 for 2× speed. Open **Playback → Fast-forward** to select Hold or Toggle, change bindings, hide the indicator or adjust speed in 0.5× steps from 1.5× to 8×. One step above 8× selects Unlimited. Speed depends on the PC and game. Fast-forward mutes sound by default. Accelerated audio raises pitch and Unlimited always mutes. Pausing, disconnecting the controller or switching windows cancels acceleration. If an existing binding uses Space or R2, choose a free input in Fast-forward.
+Hold Space or R2 for 2× speed. Open **Playback → Fast-forward** to select Hold or Toggle, change bindings, hide the indicator or adjust speed in 0.5× steps from 1.5× to 8×. One step above 8× selects Unlimited. Speed depends on the PC and game. Fast-forward uses accelerated audio by default, which raises pitch. Choose Muted for silence. Unlimited always mutes. Pausing, disconnecting the controller or switching windows cancels acceleration. If an existing binding uses Space or R2, choose a free input in Fast-forward.
 
 The **Saves** tab opens over the paused game. **Take screenshot** saves the original game image without the menu in `Data/<ROM SHA-256>/Screenshots`. **Restart game** asks before rebooting. Save through the game first.
 

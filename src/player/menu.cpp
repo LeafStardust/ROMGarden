@@ -8,9 +8,9 @@ constexpr const char* saveRows[] = {"Switch profile", "Save state", "Load state"
     "Back up in-game save", "Restore backup", "Take screenshot", "Create desktop shortcut",
     "Restart game", "Exit game", "Save and exit"};
 constexpr const char* options[] = {
-    "Volume", "Mute", "Display", "Integer scaling", "Pause unfocused",
+    "Fast-forward", "Volume", "Mute", "Display", "Integer scaling", "Pause unfocused",
     "Mute unfocused", "Pause minimized", "Pause on disconnect", "Left stick", "Stick deadzone",
-    "Show startup hints", "Fast-forward"};
+    "Show startup hints"};
 constexpr const char* speedRows[] = {"Speed", "Activation", "Audio", "Show indicator",
     "Keyboard", "Gamepad", "Back"};
 constexpr const char* actions[] = {"B", "Select", "Start", "Up", "Down", "Left", "Right", "A", "L", "R"};
@@ -26,34 +26,34 @@ template<class T> void bind(std::array<T, Count>& values, int row, T value) {
 
 void change(Settings& s, int row, int direction) {
     switch (row) {
-    case 0: s.volume = std::clamp(s.volume + direction * 5, 0, 100); break;
-    case 1: s.muted = !s.muted; break;
-    case 2: s.display = !s.display; break;
-    case 3: s.integerScale = !s.integerScale; break;
-    case 4: s.pauseBackground = !s.pauseBackground; break;
-    case 5: s.muteBackground = !s.muteBackground; break;
-    case 6: s.pauseMinimized = !s.pauseMinimized; break;
-    case 7: s.pauseDisconnect = !s.pauseDisconnect; break;
-    case 8: s.stick = !s.stick; break;
-    case 9: s.deadzone = std::clamp(s.deadzone + direction * 5, 5, 95); break;
-    case 10: s.startupHints = !s.startupHints; break;
+    case 1: s.volume = std::clamp(s.volume + direction * 5, 0, 100); break;
+    case 2: s.muted = !s.muted; break;
+    case 3: s.display = !s.display; break;
+    case 4: s.integerScale = !s.integerScale; break;
+    case 5: s.pauseBackground = !s.pauseBackground; break;
+    case 6: s.muteBackground = !s.muteBackground; break;
+    case 7: s.pauseMinimized = !s.pauseMinimized; break;
+    case 8: s.pauseDisconnect = !s.pauseDisconnect; break;
+    case 9: s.stick = !s.stick; break;
+    case 10: s.deadzone = std::clamp(s.deadzone + direction * 5, 5, 95); break;
+    case 11: s.startupHints = !s.startupHints; break;
     }
 }
 
 std::string option(const Settings& s, int row) {
     auto flag = [](bool v) { return v ? "On" : "Off"; };
     switch (row) {
-    case 0: return std::to_string(s.volume) + "%";
-    case 1: return flag(s.muted);
-    case 2: return modes[s.display];
-    case 3: return flag(s.integerScale);
-    case 4: return flag(s.pauseBackground);
-    case 5: return flag(s.muteBackground);
-    case 6: return flag(s.pauseMinimized);
-    case 7: return flag(s.pauseDisconnect);
-    case 8: return flag(s.stick);
-    case 9: return std::to_string(s.deadzone) + "%";
-    case 10: return flag(s.startupHints);
+    case 1: return std::to_string(s.volume) + "%";
+    case 2: return flag(s.muted);
+    case 3: return modes[s.display];
+    case 4: return flag(s.integerScale);
+    case 5: return flag(s.pauseBackground);
+    case 6: return flag(s.muteBackground);
+    case 7: return flag(s.pauseMinimized);
+    case 8: return flag(s.pauseDisconnect);
+    case 9: return flag(s.stick);
+    case 10: return std::to_string(s.deadzone) + "%";
+    case 11: return flag(s.startupHints);
     default: return s.speedLabel() + "  >";
     }
 }
@@ -104,7 +104,7 @@ void Menu::moveStick(int x, int y, Uint64 now) {
     bool repeat = held == direction;
     bool vertical = direction == SDL_GAMEPAD_BUTTON_DPAD_UP || direction == SDL_GAMEPAD_BUTTON_DPAD_DOWN;
     // Holding sideways should never toggle an option back and forth.
-    bool adjustable = (speedMenu ? speedRow == 0 : !page && (row == 0 || row == 9)) || pending != SaveAction::None;
+    bool adjustable = (speedMenu ? speedRow == 0 : !page && (row == 1 || row == 10)) || pending != SaveAction::None;
     if (repeat && (now < repeatAt || (!vertical && !adjustable))) return;
     held = direction;
     repeatAt = now + (repeat ? 125 : 380);
@@ -390,7 +390,7 @@ bool Menu::handle(const SDL_Event& e) {
     } else if (row < rows) {
         bool left = key == SDL_SCANCODE_LEFT || pad == SDL_GAMEPAD_BUTTON_DPAD_LEFT;
         bool right = key == SDL_SCANCODE_RIGHT || pad == SDL_GAMEPAD_BUTTON_DPAD_RIGHT;
-        if (!page && row == 11 && select) {
+        if (!page && row == 0 && select) {
             speedMenu = true;
             speedRow = 0;
             waitForCenter = true;
@@ -641,7 +641,7 @@ bool Menu::draw(SDL_Renderer* r, SDL_Gamepad* pad, bool present) const {
             glyph(r, type, draft.buttons[order[i]], 280, y);
             continue;
         } else value = option(draft, i);
-        if (!page && i == 0) {
+        if (!page && i == 1) {
             float level = 120.f * draft.volume / 100.f;
             SDL_FRect track{280, float(y + 2), 120, 4};
             SDL_SetRenderDrawColor(r, 78, 96, 114, 255);
