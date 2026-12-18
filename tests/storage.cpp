@@ -34,6 +34,10 @@ void exercise(const fs::path& dll, const fs::path& root, std::vector<char> rom) 
         Save save(game, 1, version);
         save.restore(core.saveRam());
         save.remember();
+        save.renameProfile(1, "First");
+        save.renameProfile(2, "Second");
+        EXPECT(save.profileName(1) == "First" && save.profileName(2) == "Second");
+        EXPECT(Save::selected(game) == 1);
         for (int i = 0; i < 10; ++i) core.run();
         auto ram = core.saveRam();
         EXPECT(!ram.empty());
@@ -61,6 +65,7 @@ void exercise(const fs::path& dll, const fs::path& root, std::vector<char> rom) 
         EXPECT(std::ifstream(native, std::ios::binary).get() == 10);
         rejects([&]{ Save busy(game, 1, version); });
         Save other(game, 2, version);
+        rejects([&]{ save.renameProfile(2, "Busy"); });
         other.remember();
         EXPECT(Save::selected(game) == 2);
         other.writeState(0, state);
@@ -80,6 +85,7 @@ void exercise(const fs::path& dll, const fs::path& root, std::vector<char> rom) 
         Core core(dll, sink);
         core.load(rom);
         Save reopened(game, 1, core.version());
+        EXPECT(reopened.profileName(1) == "First" && reopened.profileName(2) == "Second");
         reopened.restore(core.saveRam());
         EXPECT(core.saveRam()[0] == 10);
         EXPECT(core.loadState(reopened.readState(0)));

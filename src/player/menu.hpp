@@ -3,7 +3,7 @@
 #include <string>
 #include <vector>
 
-enum class SaveAction { None, Switch, Store, Load, Backup, Recover };
+enum class SaveAction { None, Switch, Store, Load, Backup, Recover, Rename };
 
 struct StartupHint {
     bool dismissed{}, gamepad{};
@@ -22,9 +22,14 @@ struct StartupHint {
 struct Menu {
     int profile = 1, target = 1, slot = 0, backupIndex = 0;
     std::vector<std::string> backups;
-    std::string stateTime = "Empty";
+    std::array<std::string, 10> stateTimes{}, names{};
+    bool renaming{}, lowercase{};
+    int character{};
+    std::string editName;
+    void typeName(std::string_view input);
+    void handlePicker(const SDL_Event& e, bool select, bool cancel);
     SaveAction pending{}, action{};
-    bool handleSaves(bool select, bool left, bool right, bool up, bool down);
+    bool handleSaves(bool select, bool up, bool down);
     bool active{}, disconnected{}, capturing{}, gamepad{};
     int page{}, row{};
     Settings draft;

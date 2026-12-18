@@ -4,8 +4,8 @@
 
 namespace {
 constexpr const char* pages[] = {"Playback", "Keyboard", "Gamepad", "Saves"};
-constexpr const char* saveRows[] = {"Choose profile", "Switch / start profile", "State slot", "Save state",
-    "Load state", "Back up in-game save", "Backup", "Restore backup", "Save and exit"};
+constexpr const char* saveRows[] = {"Switch profile", "Save state", "Load state",
+    "Back up in-game save", "Restore backup", "Save and exit"};
 constexpr const char* options[] = {
     "Volume", "Mute", "Display", "Integer scaling", "Pause unfocused",
     "Mute unfocused", "Pause minimized", "Pause on disconnect", "Left stick", "Stick deadzone",
@@ -63,6 +63,7 @@ void Menu::open(const Settings& settings, bool lostPad) {
     }
     active = true;
     pending = action = SaveAction::None;
+    renaming = false;
     target = profile;
     confirmExit = false;
     exitFromGame = false;
@@ -78,7 +79,7 @@ void Menu::requestExit(const Settings& settings, bool controller) {
 }
 
 void Menu::moveStick(int x, int y, Uint64 now) {
-    if (capturing || confirmExit || pending != SaveAction::None) {
+    if (capturing || confirmExit) {
         waitForCenter = true;
         return;
     }
@@ -95,8 +96,7 @@ void Menu::moveStick(int x, int y, Uint64 now) {
     bool repeat = held == direction;
     bool vertical = direction == SDL_GAMEPAD_BUTTON_DPAD_UP || direction == SDL_GAMEPAD_BUTTON_DPAD_DOWN;
     // Holding sideways should never toggle an option back and forth.
-    bool adjustable = (!page && (row == 0 || row == 9)) ||
-        (page == 3 && (row == 0 || row == 2 || row == 6));
+    bool adjustable = (!page && (row == 0 || row == 9)) || pending != SaveAction::None;
     if (repeat && (now < repeatAt || (!vertical && !adjustable))) return;
     held = direction;
     repeatAt = now + (repeat ? 125 : 380);
@@ -118,34 +118,102 @@ bool Menu::bindExit(int button) {
     return true;
 }
 
-bool Menu::handleSaves(bool select, bool left, bool right, bool up, bool down) {
+bool Menu::handleSaves(bool select, bool up, bool down) {
     if (action != SaveAction::None) return false;
-    int count = int(std::size(saveRows));
+    constexpr int count = int(std::size(saveRows));
     if (up || down) row = (row + count + (up ? -1 : 1)) % count;
-    if (!select && !left && !right) return false;
+    if (!select) return false;
     notice.clear();
-    int delta = left ? -1 : 1;
-    if (row == 0) target = 1 + (target - 1 + delta + 9) % 9;
-    else if (row == 2) slot = (slot + delta + 10) % 10;
-    else if (row == 6 && !backups.empty())
-        backupIndex = (backupIndex + delta + int(backups.size())) % int(backups.size());
-    else if (select) {
-        switch (row) {
-        case 1:
-            if (target == profile) notice = "Already playing this profile.";
-            else pending = SaveAction::Switch;
-            break;
-        case 3: pending = SaveAction::Store; break;
-        case 4: pending = SaveAction::Load; break;
-        case 5: action = SaveAction::Backup; break;
-        case 7:
-            if (backups.empty()) notice = "No backups for this profile.";
-            else pending = SaveAction::Recover;
-            break;
-        case 8: return true;
-        }
+    waitForCenter = true;
+    switch (row) {
+    case 0: target = profile; pending = SaveAction::Switch; break;
+    case 1: pending = SaveAction::Store; break;
+    case 2: pending = SaveAction::Load; break;
+    case 3: action = SaveAction::Backup; break;
+    case 4:
+        if (backups.empty()) notice = "No backups for this profile.";
+        else { backupIndex = 0; pending = SaveAction::Recover; }
+        break;
+    case 5: return true;
     }
     return false;
+}
+
+void Menu::typeName(std::string_view input) {
+    for (unsigned char c : input)
+        if (c >= 32 && c <= 126 && editName.size() < 22) editName += char(c);
+    notice.clear();
+}
+
+namespace {
+constexpr std::string_view letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 -_.";
+char characterAt(int index, bool lower) {
+    char c = letters[index];
+    return lower ? char(std::tolower(static_cast<unsigned char>(c))) : c;
+}
+}
+
+void Menu::handlePicker(const SDL_Event& e, bool select, bool cancel) {
+    auto key = e.type == SDL_EVENT_KEY_DOWN ? e.key.scancode : SDL_SCANCODE_UNKNOWN;
+    int pad = e.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN ? e.gbutton.button : -1;
+    bool up = key == SDL_SCANCODE_UP || pad == SDL_GAMEPAD_BUTTON_DPAD_UP;
+    bool down = key == SDL_SCANCODE_DOWN || pad == SDL_GAMEPAD_BUTTON_DPAD_DOWN;
+    bool left = key == SDL_SCANCODE_LEFT || pad == SDL_GAMEPAD_BUTTON_DPAD_LEFT;
+    bool right = key == SDL_SCANCODE_RIGHT || pad == SDL_GAMEPAD_BUTTON_DPAD_RIGHT;
+    int delta = (up || left) ? -1 : (down || right) ? 1 : 0;
+    notice.clear();
+    if (cancel) {
+        if (renaming) renaming = false;
+        else pending = SaveAction::None;
+        waitForCenter = true;
+        return;
+    }
+    if (renaming) {
+        if (key == SDL_SCANCODE_RETURN || pad == SDL_GAMEPAD_BUTTON_START) {
+            if (editName.find_first_not_of(' ') == std::string::npos) {
+                notice = "Enter a name first.";
+                return;
+            }
+            editName = editName.substr(0, editName.find_last_not_of(' ') + 1);
+            editName.erase(0, editName.find_first_not_of(' '));
+            action = SaveAction::Rename;
+            renaming = false;
+        } else if (key == SDL_SCANCODE_BACKSPACE || pad == SDL_GAMEPAD_BUTTON_NORTH) {
+            if (!editName.empty()) editName.pop_back();
+        } else if (pad == SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER) lowercase = !lowercase;
+        else if (pad == SDL_GAMEPAD_BUTTON_SOUTH) typeName(std::string(1,characterAt(character, lowercase)));
+        else if (delta) character = (character + 40 + delta * ((up || down) ? 10 : 1)) % 40;
+        return;
+    }
+    if (pending == SaveAction::Switch) {
+        target = 1 + (target - 1 + delta + 9) % 9;
+        if (key == SDL_SCANCODE_F2 || pad == SDL_GAMEPAD_BUTTON_WEST) {
+            renaming = true;
+            editName = names[target];
+            character = 0;
+            lowercase = false;
+            waitForCenter = true;
+            return;
+        }
+        if (select && target == profile) {
+            notice = "This profile is already active.";
+            return;
+        }
+    } else if (pending == SaveAction::Recover) {
+        int count = int(backups.size());
+        backupIndex = (backupIndex + delta + count) % count;
+    } else {
+        slot = (slot + delta + 10) % 10;
+        if (select && pending == SaveAction::Load && stateTimes[slot] == "Empty") {
+            notice = "Empty slot. Choose a saved state.";
+            return;
+        }
+    }
+    if (select) {
+        action = pending;
+        pending = SaveAction::None;
+        waitForCenter = true;
+    }
 }
 
 bool Menu::handle(const SDL_Event& e) {
@@ -158,8 +226,7 @@ bool Menu::handle(const SDL_Event& e) {
     bool back = key == SDL_SCANCODE_ESCAPE || reserved(pad) || key == SDL_SCANCODE_F1;
     bool select = key == SDL_SCANCODE_RETURN || pad == SDL_GAMEPAD_BUTTON_SOUTH;
     if (pending != SaveAction::None) {
-        if (select) action = pending;
-        if (select || back || pad == SDL_GAMEPAD_BUTTON_EAST) pending = SaveAction::None;
+        handlePicker(e, select, back || pad == SDL_GAMEPAD_BUTTON_EAST);
         return false;
     }
     if (confirmExit) {
@@ -206,8 +273,6 @@ bool Menu::handle(const SDL_Event& e) {
         row = 0;
     } else if (page == 3) {
         return handleSaves(select,
-            key == SDL_SCANCODE_LEFT || pad == SDL_GAMEPAD_BUTTON_DPAD_LEFT,
-            key == SDL_SCANCODE_RIGHT || pad == SDL_GAMEPAD_BUTTON_DPAD_RIGHT,
             key == SDL_SCANCODE_UP || pad == SDL_GAMEPAD_BUTTON_DPAD_UP,
             key == SDL_SCANCODE_DOWN || pad == SDL_GAMEPAD_BUTTON_DPAD_DOWN);
     } else if (key == SDL_SCANCODE_UP || pad == SDL_GAMEPAD_BUTTON_DPAD_UP) {
@@ -388,9 +453,9 @@ bool Menu::draw(SDL_Renderer* r, SDL_Gamepad* pad) const {
         if (page == i) SDL_RenderLine(r, float(x), 53, float(x + SDL_strlen(pages[i])*8), 53);
     }
     if (page == 3) {
-        text(24, 66, "Playing profile " + std::to_string(profile), true);
+        text(24, 72, "Playing   " + std::to_string(profile) + " / " + names[profile], true);
         for (int i = 0; i < int(std::size(saveRows)); ++i) {
-            int y = 88 + i * 20;
+            int y = 104 + i * 25;
             if (row == i) {
                 SDL_FRect bar{18.f, float(y - 4), 444.f, 16.f};
                 SDL_SetRenderDrawColor(r, 35, 52, 65, 255);
@@ -398,10 +463,7 @@ bool Menu::draw(SDL_Renderer* r, SDL_Gamepad* pad) const {
                 text(24, y, ">", true);
             }
             text(42, y, saveRows[i], row == i);
-            if (i == 0) text(252, y, "Profile " + std::to_string(target), row == i);
-            if (i == 2) text(252, y, slot ? "Slot " + std::to_string(slot) : "Quick", row == i);
-            if (i == 4) text(252, y, stateTime, row == i);
-            if (i == 6) text(252, y, backups.empty() ? "None" : backups.at(backupIndex).substr(0,25), row == i);
+            if (i == 0 || i == 1 || i == 2 || i == 4) text(434, y, ">", row == i);
         }
     }
     for (int i = 0; page != 3 && i < rows + 3; ++i) {
@@ -444,25 +506,89 @@ bool Menu::draw(SDL_Renderer* r, SDL_Gamepad* pad) const {
             text(448 - int(value.size()) * 8, y, value, row == i);
         } else text(280, y, value.substr(0, 22), row == i);
     }
-    if (confirmExit || pending != SaveAction::None) {
+    if (pending != SaveAction::None) {
         SDL_SetRenderDrawColor(r, 16, 21, 31, 255);
         SDL_RenderClear(r);
-        std::string title = "Exit game?";
-        std::string detail = "Unsaved progress and settings will be lost.";
-        if (pending == SaveAction::Switch) {
-            title = "Start profile " + std::to_string(target) + "?";
-            detail = "Restarts the game. Save in-game first.";
-        } else if (pending == SaveAction::Recover) {
-            title = "Restore " + backups.at(backupIndex).substr(0,19) + " and restart?";
-            detail = "Current save will be backed up first.";
-        } else if (pending == SaveAction::Load || pending == SaveAction::Store) {
-            title = std::string(pending == SaveAction::Load ? "Load " : "Save ") +
-                (slot ? "state in slot " + std::to_string(slot) : "quick state") +
-                " for profile " + std::to_string(profile) + "?";
-            detail = pending == SaveAction::Load ? "Replaces the current session." : "Replaces any state in this slot.";
+        auto prompt = [&](int x, int y, SDL_GamepadButton button, const char* key, const char* label) {
+            if (gamepad) glyph(r,type,button,x,y);
+            else badge(r,x,y,key);
+            text(x + (gamepad ? 30 : 62),y,label);
+        };
+        if (renaming) {
+            text(24, 22, "Rename profile " + std::to_string(target), true);
+            text(24, 54, editName + (editName.size() < 22 ? "_" : ""));
+            text(375,54,std::to_string(editName.size()) + " / 22");
+            for (int i = 0; i < 40; ++i) {
+                int x = 44 + (i % 10) * 43, y = 100 + (i / 10) * 32;
+                if (i == character) {
+                    SDL_FRect box{float(x - 12),float(y - 8),32,24};
+                    SDL_SetRenderDrawColor(r, 39, 71, 78, 255);
+                    SDL_RenderFillRect(r,&box);
+                }
+                text(x,y,i == 36 ? "_" : std::string(1,characterAt(i,lowercase)),i == character);
+            }
+            if (gamepad) {
+                prompt(24,244,SDL_GAMEPAD_BUTTON_SOUTH,"","Add");
+                prompt(158,244,SDL_GAMEPAD_BUTTON_NORTH,"","Delete");
+                glyph(r,type,SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER,310,244);
+                text(352,244,"Case");
+                glyph(r,type,SDL_GAMEPAD_BUTTON_START,24,314);
+                text(106,314,"Save name");
+            } else {
+                text(24,244,"Type a name. Backspace deletes a character.");
+                prompt(24,314,SDL_GAMEPAD_BUTTON_START,"Enter","Save name");
+            }
+            text(24,278,notice.empty() ? "Use up to 22 characters." : notice,true);
+            prompt(316,314,SDL_GAMEPAD_BUTTON_EAST,"Esc","Cancel");
+            return SDL_RenderPresent(r);
         }
-        text(48,122,title,true);
-        text(48,148,detail);
+        bool profiles = pending == SaveAction::Switch;
+        bool restore = pending == SaveAction::Recover;
+        bool store = pending == SaveAction::Store;
+        text(24, 19, profiles ? "Switch profile" : restore ? "Restore backup" :
+            store ? "Save state" : "Load state", true);
+        if (profiles) prompt(315,19,SDL_GAMEPAD_BUTTON_WEST,"F2","Rename");
+        else text(226,19,names[profile]);
+        int count = profiles ? 9 : restore ? int(backups.size()) : 10;
+        int selected = profiles ? target - 1 : restore ? backupIndex : slot;
+        int first = std::clamp(selected - 4, 0, std::max(0, count - 10));
+        for (int i = first; i < std::min(count, first + 10); ++i) {
+            int y = 54 + (i - first) * 20;
+            bool highlight = selected == i;
+            if (highlight) {
+                SDL_FRect bar{18.f,float(y-5),444.f,18.f};
+                SDL_SetRenderDrawColor(r,35,52,65,255);
+                SDL_RenderFillRect(r,&bar);
+                text(24,y,">",true);
+            }
+            if (profiles) {
+                text(44,y,std::to_string(i+1),highlight);
+                text(80,y,names[i+1].empty() ? "New profile" : names[i+1],highlight);
+                if (profile == i+1) text(376,y,"Playing",true);
+            } else if (restore) {
+                text(44,y,backups[i].substr(0,28),highlight);
+                if (highlight) text(333,y,std::to_string(i+1)+" / "+std::to_string(count));
+            } else {
+                text(44,y,i ? "Slot " + std::to_string(i) : "Quick",highlight);
+                text(244,y,stateTimes[i],highlight);
+            }
+        }
+        std::string help;
+        if (profiles) help = target == profile ? "Choose another profile to switch." : "Switching restarts the game. Save in-game first.";
+        else if (restore) help = "Back up current progress, restore and restart.";
+        else if (store) help = stateTimes[slot] == "Empty" ? "Save this moment in the selected slot." :
+            "Confirm to overwrite the selected state.";
+        else help = stateTimes[slot] == "Empty" ? "Choose a slot with a saved state." : "Loading replaces the current session.";
+        text(24,267,notice.empty() ? help : notice.substr(0,53),true);
+        prompt(24,313,SDL_GAMEPAD_BUTTON_SOUTH,"Enter","Confirm");
+        prompt(315,313,SDL_GAMEPAD_BUTTON_EAST,"Esc","Cancel");
+        return SDL_RenderPresent(r);
+    }
+    if (confirmExit) {
+        SDL_SetRenderDrawColor(r, 16, 21, 31, 255);
+        SDL_RenderClear(r);
+        text(48,122,"Exit game?",true);
+        text(48,148,"Unsaved progress and settings will be lost.");
         if (gamepad) {
             glyph(r,type,SDL_GAMEPAD_BUTTON_SOUTH,48,186);
             glyph(r,type,SDL_GAMEPAD_BUTTON_EAST,280,186);
@@ -477,7 +603,13 @@ bool Menu::draw(SDL_Renderer* r, SDL_Gamepad* pad) const {
     if (!notice.empty()) text(24, 282, notice.substr(0,53), true);
     else if (disconnected) text(24, 282, pad ? "Reconnected. Resume when ready." :
         "Controller lost. Resume with keyboard or reconnect.", true);
-    else if (page == 3) text(24,282,"States and backups belong to the playing profile.",true);
+    else if (page == 3) {
+        constexpr const char* help[] = {"Choose a playthrough or rename a profile.",
+            "Capture this exact moment in a state slot.", "Return to a moment saved in a state slot.",
+            "Copy the progress saved through the game menu.", "Restart from an earlier in-game save.",
+            "Return to gameplay."};
+        text(24,282,help[row],true);
+    }
     else if (page && row == rows) text(24,282,page == 2 ? "Hold for 1 second to open the exit prompt." :
         "Press during gameplay to open the exit prompt.",true);
     else if (page) text(24, 282, "Assigning a used button swaps the two bindings.", true);

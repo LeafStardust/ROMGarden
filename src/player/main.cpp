@@ -58,18 +58,21 @@ void play(const fs::path& path, bool test, int profile) {
     auto next = SDL_GetTicksNS();
     int frames = 0;
     auto checkpoint = next;
-    int shownSlot = -1;
+    bool refresh = true;
     while (player.poll()) {
         if (player.paused) {
             if (checkpoint != 0) {
                 save->flush(core->saveRam());
                 checkpoint = 0;
-                shownSlot = -1;
+                refresh = true;
             }
             auto action = std::exchange(menu.action, SaveAction::None);
             bool restart = false;
             try {
-                if (action == SaveAction::Switch) {
+                if (action == SaveAction::Rename) {
+                    save->renameProfile(menu.target, menu.editName);
+                    menu.notice = "Profile name saved.";
+                } else if (action == SaveAction::Switch) {
                     // Lock and validate the destination while the original session is still intact.
                     auto target = std::make_unique<Save>(game, menu.target, core->version());
                     std::vector<char> scratch(capacity);
@@ -101,9 +104,12 @@ void play(const fs::path& path, bool test, int profile) {
                     next = SDL_GetTicksNS();
                 }
                 if (!restart && menu.active && menu.page == 3 &&
-                    (shownSlot != menu.slot || action != SaveAction::None)) {
-                    shownSlot = menu.slot;
-                    menu.stateTime = save->stateTime(menu.slot);
+                    (refresh || action != SaveAction::None)) {
+                    refresh = false;
+                    for (int i = 0; i < 10; ++i) {
+                        menu.stateTimes[i] = save->stateTime(i);
+                        if (i) menu.names[i] = save->profileName(i);
+                    }
                     menu.backups = save->backups();
                     menu.backupIndex = 0;
                 }
@@ -120,7 +126,7 @@ void play(const fs::path& path, bool test, int profile) {
                 menu.profile = menu.target = save->profile;
                 menu.backups.clear();
                 menu.backupIndex = 0;
-                shownSlot = -1;
+                refresh = true;
                 std::ranges::fill(player.recent, 0);
                 player.resume();
                 next = SDL_GetTicksNS();

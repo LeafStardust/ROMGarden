@@ -181,6 +181,10 @@ struct Player : Host {
                 exitArmed = exitHeld = false;
             }
             if (SDL_GetKeyboardFocus() != window) continue;
+            if (menu.renaming && e.type == SDL_EVENT_TEXT_INPUT) {
+                menu.typeName(e.text.text);
+                continue;
+            }
             if (e.type == SDL_EVENT_GAMEPAD_AXIS_MOTION && menu.active && pad &&
                 e.gaxis.which == SDL_GetGamepadID(pad) && e.gaxis.value > 24000 &&
                 (e.gaxis.axis == SDL_GAMEPAD_AXIS_LEFT_TRIGGER || e.gaxis.axis == SDL_GAMEPAD_AXIS_RIGHT_TRIGGER)) {
@@ -194,7 +198,7 @@ struct Player : Host {
             hint.gamepad = button;
             menu.gamepad = button;
             if (menu.active) {
-                if (menu.notice.starts_with("Save failed.") && !menu.capturing &&
+                if (menu.notice.starts_with("Save failed.") && !menu.capturing && menu.pending == SaveAction::None &&
                     ((key && e.key.scancode == SDL_SCANCODE_ESCAPE) ||
                      (button && e.gbutton.button == SDL_GAMEPAD_BUTTON_EAST)))
                     menu.draft = settings;
@@ -223,6 +227,10 @@ struct Player : Host {
             if (exitShortcut(down, SDL_GetTicks())) menu.requestExit(settings, true);
         } else exitArmed = exitHeld = false;
         updateInput(focused, minimized);
+        if (menu.renaming != SDL_TextInputActive(window)) {
+            if (menu.renaming) check(SDL_StartTextInput(window));
+            else check(SDL_StopTextInput(window));
+        }
         return true;
     }
 

@@ -106,6 +106,38 @@ void Save::remember() const {
 
 Save::~Save() { CloseHandle(lock); }
 
+std::string Save::profileName(int id) const {
+    if (id < 1 || id > 9) throw std::runtime_error("Invalid profile");
+    auto dir = game / "Profiles" / (id == 1 ? "default" : std::to_string(id));
+    auto path = dir / "profile.json";
+    if (!fs::exists(path) && !fs::exists(dir / "Saves/game.sav")) return {};
+    if (fs::exists(path)) {
+        auto meta = Json::parse(readBytes(path, 16384), nullptr, false);
+        if (meta.is_object() && meta.contains("name") && meta["name"].is_string())
+            return meta["name"].get<std::string>().substr(0, 22);
+    }
+    return "Profile " + std::to_string(id);
+}
+
+void Save::renameProfile(int id, const std::string& name) const {
+    if (id != profile) {
+        Save other(game, id, version);
+        other.renameProfile(id, name);
+        return;
+    }
+    auto path = folder / "profile.json";
+    if (name.size() > 22 || name.find_first_not_of(' ') == std::string::npos ||
+        !std::ranges::all_of(name, [](unsigned char c) { return c >= 32 && c <= 126; }))
+        throw std::runtime_error("Enter a name using up to 22 printable characters.");
+    Json meta = fs::exists(path) ? Json::parse(readBytes(path, 16384)) :
+        Json{{"id",profile},{"rom",game.filename().string()}};
+    if (meta.at("id") != profile || meta.at("rom") != game.filename().string())
+        throw std::runtime_error("Profile metadata does not match");
+    if (!fs::exists(path) && fs::exists(file)) backup();
+    meta["name"] = name;
+    atomicWrite(path, meta.dump(2));
+}
+
 void Save::restore(std::span<char> ram) {
     if (fs::exists(file)) {
         auto data = readBytes(file, ram.size());
