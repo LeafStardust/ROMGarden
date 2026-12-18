@@ -8,9 +8,11 @@ if (!$Desktop) {
     $env:SDL_RENDER_DRIVER = 'software'
 }
 $exe = Join-Path $dir 'ROMGarden.Player.exe'
-function Invoke-PlayerTest($rom, $pattern, $success = $true) {
+function Invoke-PlayerTest($rom, $pattern, $success = $true, $number = 0) {
     $ErrorActionPreference = 'Continue'
-    $output = & $exe $rom --smoke 2>&1 | Out-String
+    $params = @()
+    if ($number) { $params = @('--profile', $number) }
+    $output = & $exe $rom @params --smoke 2>&1 | Out-String
     if (($LASTEXITCODE -eq 0) -ne $success -or $output -notmatch $pattern) {
         throw "Unexpected Player result ($LASTEXITCODE) $output"
     }
@@ -37,6 +39,13 @@ try {
     try { Invoke-PlayerTest $gb 'already open' $false } finally { $lock.Dispose() }
     Invoke-PlayerTest $gb '160x144 audio OK'
     if ([IO.File]::ReadAllBytes($save)[0] -ne (($first[0]+1) % 256)) { throw 'SRAM was not restored' }
+    Invoke-PlayerTest $gb '160x144 audio OK' $true 2
+    $second = (Get-ChildItem "$dir/Data" -Recurse -Filter game.sav | Where-Object FullName -ne $save).FullName
+    if ([IO.File]::ReadAllBytes($second)[0] -ne $first[0]) { throw 'Profiles shared RAM' }
+    Invoke-PlayerTest $gb '160x144 audio OK'
+    if ([IO.File]::ReadAllBytes($second)[0] -ne (($first[0]+1) % 256)) { throw 'Wrong active profile' }
+    if ([IO.File]::ReadAllBytes($save)[0] -ne (($first[0]+1) % 256)) { throw 'Default save modified' }
+    Invoke-PlayerTest $gb '160x144 audio OK' $true 1
     [IO.File]::WriteAllBytes($save,[byte[]](42))
     Invoke-PlayerTest $gb 'Incompatible save' $false
     if ([IO.File]::ReadAllBytes($save).Length -ne 1) { throw 'Corrupt save overwritten' }

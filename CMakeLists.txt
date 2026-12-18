@@ -54,6 +54,14 @@ install(FILES "${mgba_SOURCE_DIR}/LICENSE" DESTINATION Licenses RENAME mGBA.txt)
 install(FILES "${mgba_SOURCE_DIR}/src/platform/libretro/libretro.h" THIRD_PARTY.md DESTINATION Licenses)
 
 enable_testing()
+add_executable(storage_tests tests/storage.cpp src/player/core.cpp src/player/save.cpp)
+target_compile_features(storage_tests PRIVATE cxx_std_20)
+target_include_directories(storage_tests PRIVATE src/player "${json_SOURCE_DIR}/single_include"
+  "${mgba_SOURCE_DIR}/src/platform/libretro")
+target_link_libraries(storage_tests PRIVATE bcrypt)
+add_dependencies(storage_tests ROMGarden.Player)
+add_test(NAME storage COMMAND storage_tests "$<TARGET_FILE_DIR:ROMGarden.Player>/Cores/mgba_libretro.dll")
+set_tests_properties(storage PROPERTIES TIMEOUT 30)
 add_executable(player_tests tests/player.cpp src/player/menu.cpp src/player/settings.cpp)
 target_compile_features(player_tests PRIVATE cxx_std_20)
 target_include_directories(player_tests PRIVATE src/player "${sdl_SOURCE_DIR}/include"
