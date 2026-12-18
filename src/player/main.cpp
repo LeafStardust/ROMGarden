@@ -1,4 +1,5 @@
 #include "core.hpp"
+#include "save.hpp"
 #include <SDL3/SDL.h>
 #define SDL_MAIN_HANDLED
 #include <SDL3/SDL_main.h>
@@ -124,13 +125,20 @@ void play(const fs::path& path, bool test) {
     Player player;
     Core core(root / "Cores/mgba_libretro.dll", player);
     auto timing = core.load(rom);
+    Save save(root, rom);
+    save.restore(core.saveRam());
     auto title = path.stem().u8string();
     player.open(reinterpret_cast<const char*>(title.c_str()), timing, test);
     auto interval = static_cast<Uint64>(1e9 / timing.fps);
     auto next = SDL_GetTicksNS();
     int frames = 0;
+    auto checkpoint = next;
     while (player.poll()) {
         core.run();
+        if (SDL_GetTicksNS() - checkpoint >= 5000000000ULL) {
+            save.flush(core.saveRam());
+            checkpoint = SDL_GetTicksNS();
+        }
         check(!player.failed);
         if (test && ++frames == 30) break;
         next += interval;
@@ -138,6 +146,7 @@ void play(const fs::path& path, bool test) {
         if (next > now) SDL_DelayPrecise(next - now);
         else if (now - next > interval * 3) next = now;
     }
+    save.flush(core.saveRam());
     if (test) {
         if (!player.texture || !player.heard || frames != 30)
             throw std::runtime_error("Incomplete video or audio smoke test");
