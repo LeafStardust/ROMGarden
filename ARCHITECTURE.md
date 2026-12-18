@@ -1,0 +1,107 @@
+# ROMGarden architecture and product decisions
+
+ROMGarden is a strictly offline Windows library for single-player ROMs. Its first audience is a player who wants Pokémon ROM hacks to feel like standalone PC fangames. The test is simple. Double-click a game, see its own title screen, choose Continue and play with a controller without touching an emulator menu.
+
+This is a design record. The current executable only checks a Dark Rising manifest. The milestones below describe future work. Update this document alongside decisions on each version branch.
+
+## Scope
+
+- Start with GB, GBC and GBA through mGBA. Accept compatible homebrew, translations, randomized games and other supported ROMs without special categories. Evaluate NDS and 3DS after 1.0.
+- No network access at runtime, accounts, telemetry, downloads, cloud sync, trading or multiplayer. Disable networking in supported cores. Applications, cores, artwork and game updates come from local files. GitHub handles development and distribution outside the app.
+- Keep the library simple. Offer All Games, Favourites, Recently Played, search, platform filters, grid/list views and local artwork. Leave out completion tracking. Defer tags and custom groups.
+- Dark Rising Combined is an independent project. Keep its chapter menus, branding and game logic out of ROMGarden. The old checker is disposable. No standalone packaging tool, executable conversion, creator studio or arbitrary EXE launcher in scope.
+- Distribute only authorized code and assets. Keep ROMs, proprietary firmware, saves and user files out of Git, issues and builds. Verify dependency and core licenses before redistribution. Project license remains open.
+
+## Visual direction for discussion
+
+**Proposal • Cosmic Garden after dark.** Let cover art provide most of the colour. Use midnight navy (#10151F), slate (#1B2533), off-white (#F1F5F9) and mint (#85E0B2) for primary actions and focus. Try a small sprout and star as the brand mark. Use quiet typography, simple icons and minimal motion. Reserve pixel art for identity details. Avoid busy scenery, persistent overlays and decorative animation during gameplay.
+
+Make the active choice obvious from across a room with a distinct outline and a shape or text cue. Support controller, mouse and keyboard throughout. Show input prompts appropriate to the device. Test the design with missing artwork, long titles and a small library. Keep normal text contrast at least 4.5 to 1. Preserve the game's own visual identity during play.
+
+Palette, logo, typography, navigation placement, card layout and detailed screen designs remain open. Confirm the direction before designing layouts.
+
+## Processes and ownership
+
+| Component | Responsibility |
+| --- | --- |
+| ROMGarden.exe | Qt 6 Quick/QML launcher for library, settings, imports, patching, updates, profiles, shortcuts, tray and session monitoring |
+| ROMGarden.Player.exe | Independent SDL3 process per game for video, audio, gameplay input, overlay, core loading, saves and session records |
+| Shared C++ code | Configuration, stable IDs, profile locking, paths, backups, recovery and logging. Proposed static library linked into both executables |
+
+Use C++20, CMake and GitHub Actions on Windows x64. Qt/QML is provisional. Keep SDL and Qt out of each other's rendering loops. Organize source under src/launcher, src/player and src/shared with tests, assets, docs and build workflows kept separate.
+
+### Launch and exit
+
+1. Resolve a game ID and profile. Play boots the original title screen by default. Resume explicitly loads a compatible previous state. Allow a configurable preference. Create a default profile on first play and remember the last selection.
+2. Pass stable IDs and launch mode to Player. A desktop shortcut invokes Player directly with a game-specific name and icon. Player uses the same settings and saves without needing the launcher open. Moving a portable install may require regenerating shortcuts.
+3. Player locks the profile, loads the core and opens a game-named window with its own icon. Signal readiness only after the game loads. Keep the library visible if startup fails.
+4. By default hide the launcher to the tray after success, suspend unnecessary rendering and restore it after the last launcher-started game exits. Both behaviours are configurable. Allow manual tray restore. Report crashes. Closing the launcher must leave games running. Shortcut launches should never open the library unexpectedly.
+5. Proposed implementation uses local process handles and a readiness signal. Record sessions independently so the launcher can reconcile after a direct launch or restart. No background service required. Allow different profiles concurrently. Prevent simultaneous writes to one profile and block ROM changes while it is running.
+
+### Emulation and presentation
+
+- Load compatible core DLLs dynamically through a narrow ROMGarden interface. Implement Libretro first. RetroArch is not required. Handle video, audio, input, timing, persistence and unsupported capabilities explicitly.
+- Share controls across cores. Add platform-specific inputs only when needed. For missing features prefer frontend work, then core extensions, then a dedicated native adapter if justified. Evaluate melonDS DS and Azahar separately, including touch, screen layouts and hardware rendering.
+- Windowed, borderless windowed and borderless fullscreen. Preserve aspect ratio, offer integer scaling and remember size, position and monitor with a fallback if disconnected.
+- Esc pauses and opens a controller-friendly overlay. Esc again resumes. Include resume, states, screenshots, controls, settings, restart and exit. Keep core details in advanced settings. Hide emulator chrome and persistent counters.
+- Configurable fast-forward with hold and toggle bindings, multiplier, increments, optional unlimited mode and indicator. Offer accelerated, muted or pitch-preserving audio. Prefer pitch preservation only if testing confirms acceptable quality.
+
+### Input and focus
+
+Use SDL3 gamepad mapping and separate gameplay inputs from player hotkeys. Allow remapping, combinations, deadzones, D-pad/stick choices, device assignment per instance and controller navigation in both applications. Support PlayStation, Xbox and Nintendo prompts in ROMGarden UI. ROM text stays as authored.
+
+| DualSense action | Preferred binding |
+| --- | --- |
+| A / B / X / Y | Cross / Circle / Square / Triangle |
+| Movement | D-pad or left stick |
+| L / R | L1 / R1 |
+| Start / Select | Options / Create |
+| Speedup / Overlay | R2 / Touchpad click |
+
+Offer label and position presets. Verify touchpad availability and provide a fallback. On focus loss ignore keyboard and controller input and clear held actions. Proposed defaults keep gameplay and audio running when unfocused and pause/mute when minimized. Make these configurable. On active controller disconnect pause by default, notify, recognize reconnection and wait for manual resume. Allow keyboard takeover.
+
+## Portable storage
+
+Start with a ZIP. Keep Config, Library, Data, Cores, Assets, Logs and Licenses beside the executables. Use relative paths for portability and allow a custom library root. Add an installer later with opt-in Start menu and desktop shortcuts. Leave startup and file associations off by default.
+
+- Managed imports copy files into the library. An optional move must verify the copy before removing the source. Use readable game folders with an ID suffix on collisions. IDs survive renames, file changes and updates.
+- JSON is authoritative. Store global settings, controls and hotkeys under Config. Store metadata, active ROM version and history in game.json and playthrough data in each profile.json. Apply global, platform and game overrides. Defer collection overrides.
+- SQLite in Data/library.db is a rebuildable search index owned by the launcher. Rebuild from JSON without losing personal metadata. Keep session records with game data for recovery. Write metadata atomically and coordinate updates across processes.
+- Each game folder contains Game, Artwork, Screenshots, Backups and Profiles. Each profile has Saves, States and Backups. Copying the game directory and rescanning should preserve progress. Detect duplicate IDs on import and assign new IDs to intentional copies.
+
+### Import, patch and update
+
+- Support file picker, folder scan and drag-and-drop. Detect platform, hash contents, suggest a filename-derived title and allow local artwork and edits. Warn on matching titles or identical content, including renamed files. Always allow an intentional duplicate without overwriting another entry.
+- Accept ready-to-play ROMs. Plan local IPS, BPS and UPS patching if practical. Apply to a copy of a user-selected base, verify available checksums and install the result. Preserve the source. Consider xdelta later.
+- Update ROM accepts a local replacement. Validate format and platform, show differences and let the player confirm identity. A hash can identify identical files but cannot establish lineage. No online catalogue or similarity engine.
+- Before replacement, back up and verify the previous ROM, profile saves, states and associated version metadata. Abort on failure. Stage the new version before switching. Keep IDs, settings, artwork and playtime. Reuse copies of compatible saves. Keep old states tied to their original ROM and core. Offer rollback and manual backup removal. Protect newer progress before restoring.
+
+### Profiles and saves
+
+- Support multiple independent playthroughs per game without duplicating the ROM. Plan create, rename, duplicate, import/export and recoverable deletion. Keep cheats profile-specific if added. Disable them after a ROM change pending review.
+- Native in-game saves are primary. Distinguish quick save, named manual states with timestamps and thumbnails, and an optional exit state for Resume. Record ROM hash and core ID/version. Do not silently load incompatible states. Preserve normal saves independently.
+- Mandatory backup before ROM updates. Proposed safeguards include backups before core changes or save imports, optional periodic and exit backups and protection before loading older states.
+- Track real elapsed playtime, excluding emulator pauses. Fast-forward has no multiplier. Keep session, profile and lifetime game totals without double-counting cloned profiles.
+
+## Version workflow
+
+Every development version gets its own branch, including patches. Use version/vX.Y.Z, starting with version/v0.1.0. Branch from the latest accepted main when work begins. Keep all changes for that version on its branch. Do not develop directly on main or reuse the previous version branch.
+
+Open a pull request to main. Build, test and package a portable Windows artifact on GitHub Actions for playtesting. Record what was tested and remaining limitations. Merge after review and acceptance, then tag the accepted commit vX.Y.Z for release. Never publish user data. The current workflow builds artifacts only. Release automation remains future work.
+
+## Proposed milestones
+
+| Version | Playtest goal |
+| --- | --- |
+| v0.1.0 | Start Player directly, load mGBA dynamically and boot GB, GBC and GBA with basic input and audio. Verify ordinary save persistence. |
+| v0.2.0 | Configure keyboard, DualSense, audio, display, focus and disconnect behaviour. |
+| v0.3.0 | Switch profiles, test isolation and restore backups and states. |
+| v0.4.0 | Use the overlay, speedup and direct game shortcuts without opening the library. |
+| v0.5.0 | Browse the Qt library and rebuild its index. |
+| v0.6.0 | Import, patch, update and roll back a game without losing saves. |
+| v0.7.0 | Launch from the library and verify tray, exit, failure and multiple-instance behaviour. |
+| v0.8.0 | Refine artwork, controller navigation and visual consistency. |
+| v0.9.0 | Test compatibility, recovery, offline operation and performance on clean Windows systems. |
+| v1.0.0 | Publish a stable portable Windows x64 build. |
+
+Keep each milestone runnable. Use authorized test fixtures in CI and personal ROMs only in local playtests. Detailed layouts and additional platforms are deferred.
