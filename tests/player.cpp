@@ -1,0 +1,143 @@
+#include "player.hpp"
+#define SDL_MAIN_HANDLED
+#include <SDL3/SDL_main.h>
+#include <fstream>
+#include <iostream>
+#include <process.h>
+
+#define EXPECT(cond) do { if (!(cond)) throw std::runtime_error(#cond); } while (false)
+
+SDL_Event key(SDL_Scancode code) {
+    SDL_Event e{};
+    e.type = SDL_EVENT_KEY_DOWN;
+    e.key.scancode = code;
+    return e;
+}
+
+SDL_Event button(SDL_GamepadButton code) {
+    SDL_Event e{};
+    e.type = SDL_EVENT_GAMEPAD_BUTTON_DOWN;
+    e.gbutton.button = static_cast<Uint8>(code);
+    return e;
+}
+
+SDL_JoystickID attach() {
+    SDL_VirtualJoystickDesc desc;
+    SDL_INIT_INTERFACE(&desc);
+    desc.type = SDL_JOYSTICK_TYPE_GAMEPAD;
+    desc.nbuttons = SDL_GAMEPAD_BUTTON_COUNT;
+    desc.naxes = SDL_GAMEPAD_AXIS_COUNT;
+    auto id = SDL_AttachVirtualJoystick(&desc);
+    check(id != 0);
+    return id;
+}
+
+void exercise(const fs::path& file) {
+    Player p;
+    p.config = file;
+    p.open("ROMGarden test", {60, 48000}, true);
+    p.testing = false;
+    p.updateInput(true, false);
+    EXPECT(!p.paused && p.stream && SDL_GetAudioStreamGain(p.stream) == 0.7f);
+    p.updateInput(false, true);
+    EXPECT(p.paused && SDL_GetAudioStreamGain(p.stream) == 0);
+    p.updateInput(false, false);
+    EXPECT(!p.paused && p.gain == 0.7f);
+
+    auto& menu = p.menu;
+    menu.open(p.settings);
+    check(menu.draw(p.renderer, false));
+    menu.handle(key(SDL_SCANCODE_LEFT));
+    EXPECT(menu.draft.volume == 65);
+    menu.row = 2;
+    menu.handle(key(SDL_SCANCODE_LEFT));
+    EXPECT(menu.draft.display == 2);
+    menu.handle(key(SDL_SCANCODE_RIGHT));
+    menu.handle(key(SDL_SCANCODE_DOWN));
+    menu.handle(key(SDL_SCANCODE_RETURN));
+    EXPECT(menu.draft.integerScale);
+    menu.handle(key(SDL_SCANCODE_TAB));
+    menu.handle(key(SDL_SCANCODE_RETURN));
+    menu.handle(key(SDL_SCANCODE_Z));
+    EXPECT(menu.draft.keys[B] == SDL_SCANCODE_Z && menu.draft.keys[A] == SDL_SCANCODE_X);
+    check(menu.draw(p.renderer, false));
+    menu.handle(button(SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER));
+    menu.handle(button(SDL_GAMEPAD_BUTTON_SOUTH));
+    menu.handle(button(SDL_GAMEPAD_BUTTON_SOUTH));
+    EXPECT(menu.draft.buttons[B] == SDL_GAMEPAD_BUTTON_SOUTH);
+    EXPECT(menu.draft.buttons[A] == SDL_GAMEPAD_BUTTON_EAST);
+    check(menu.draw(p.renderer, true));
+    EXPECT(menu.handle(key(SDL_SCANCODE_ESCAPE)));
+    p.width = 240;
+    p.height = 160;
+    p.resume();
+    SDL_RendererLogicalPresentation mode;
+    check(SDL_GetRenderLogicalPresentation(p.renderer, nullptr, nullptr, &mode));
+    EXPECT(mode == SDL_LOGICAL_PRESENTATION_INTEGER_SCALE);
+    EXPECT(!menu.active && Settings::load(file) == p.settings);
+    p.settings.muteBackground = true;
+    p.updateInput(false, false);
+    EXPECT(!p.paused && p.gain == 0);
+    p.settings.pauseBackground = true;
+    p.updateInput(false, false);
+    EXPECT(p.paused);
+
+    auto id = attach();
+    check(p.poll());
+    EXPECT(p.pad && SDL_GetGamepadID(p.pad) == id);
+    p.updateInput(true, false);
+    auto joystick = SDL_GetGamepadJoystick(p.pad);
+    check(SDL_SetJoystickVirtualButton(joystick, SDL_GAMEPAD_BUTTON_SOUTH, true));
+    check(SDL_SetJoystickVirtualAxis(joystick, SDL_GAMEPAD_AXIS_LEFTX, 24000));
+    SDL_UpdateJoysticks();
+    p.updateInput(true, false);
+    EXPECT(p.pressed[B] && p.pressed[Right]);
+    p.settings.deadzone = 90;
+    p.updateInput(true, false);
+    EXPECT(!p.pressed[Right]);
+    p.settings.deadzone = 45;
+    p.updateInput(false, false);
+    EXPECT(!p.pressed[B] && !p.pressed[Right]);
+    p.settings.stick = false;
+    p.updateInput(true, false);
+    EXPECT(!p.pressed[Right]);
+    check(SDL_DetachVirtualJoystick(id));
+    check(p.poll());
+    EXPECT(!p.pad && menu.active && menu.disconnected && p.paused);
+    id = attach();
+    check(p.poll());
+    EXPECT(p.pad && menu.active && p.paused);
+    EXPECT(menu.handle(button(SDL_GAMEPAD_BUTTON_EAST)));
+    p.resume();
+    p.updateInput(true, false);
+    EXPECT(!menu.active && !p.paused);
+    p.settings.pauseDisconnect = false;
+    check(SDL_DetachVirtualJoystick(id));
+    check(p.poll());
+    EXPECT(!p.pad && !menu.active);
+
+    std::ofstream(file) << "{broken";
+    bool rejected = false;
+    try { Settings::load(file); } catch (const std::runtime_error&) { rejected = true; }
+    EXPECT(rejected && fs::file_size(file) == 7);
+}
+
+int main() {
+    SDL_SetMainReady();
+    auto dir = fs::temp_directory_path() / ("ROMGarden-test-" + std::to_string(_getpid()));
+    if (!fs::create_directory(dir)) return 1;
+    int status = 0;
+    try {
+        // The dummy window cannot receive OS focus. Exercise the Player's own focus gate.
+        check(SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1"));
+        check(SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMEPAD));
+        exercise(dir / "player.json");
+    } catch (const std::exception& e) {
+        std::cerr << e.what() << '\n';
+        status = 1;
+    }
+    SDL_Quit();
+    fs::remove(dir / "player.json");
+    fs::remove(dir);
+    return status;
+}

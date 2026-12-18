@@ -54,6 +54,15 @@ install(FILES "${mgba_SOURCE_DIR}/LICENSE" DESTINATION Licenses RENAME mGBA.txt)
 install(FILES "${mgba_SOURCE_DIR}/src/platform/libretro/libretro.h" THIRD_PARTY.md DESTINATION Licenses)
 
 enable_testing()
+add_executable(player_tests tests/player.cpp src/player/menu.cpp src/player/settings.cpp)
+target_compile_features(player_tests PRIVATE cxx_std_20)
+target_include_directories(player_tests PRIVATE src/player "${sdl_SOURCE_DIR}/include"
+  "${json_SOURCE_DIR}/single_include")
+target_link_libraries(player_tests PRIVATE "${sdl_bin}/SDL3.lib")
+add_dependencies(player_tests ROMGarden.Player)
+add_test(NAME preferences COMMAND player_tests)
+set_tests_properties(preferences PROPERTIES TIMEOUT 30
+  ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy;SDL_RENDER_DRIVER=software")
 add_test(NAME player COMMAND powershell -NoProfile -ExecutionPolicy Bypass
   -File "${CMAKE_CURRENT_SOURCE_DIR}/tests/smoke.ps1" "$<TARGET_FILE_DIR:ROMGarden.Player>")
 set_tests_properties(player PROPERTIES TIMEOUT 60)
