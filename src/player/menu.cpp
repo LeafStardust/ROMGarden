@@ -205,7 +205,20 @@ bool Menu::draw(SDL_Renderer* r, SDL_Gamepad* pad) const {
             glyph(r, type, draft.buttons[order[i]], 280, y);
             continue;
         } else value = option(draft, i);
-        text(280, y, value.substr(0, 22), row == i);
+        if (!page && i == 0) {
+            float level = 120.f * draft.volume / 100.f;
+            SDL_FRect track{280, float(y + 2), 120, 4};
+            SDL_SetRenderDrawColor(r, 78, 96, 114, 255);
+            SDL_RenderFillRect(r, &track);
+            track.w = level;
+            if (draft.muted) SDL_SetRenderDrawColor(r, 145, 156, 171, 255);
+            else SDL_SetRenderDrawColor(r, 133, 224, 178, 255);
+            SDL_RenderFillRect(r, &track);
+            SDL_FRect thumb{278 + level, float(y - 1), 4, 10};
+            SDL_SetRenderDrawColor(r, 241, 245, 249, 255);
+            SDL_RenderFillRect(r, &thumb);
+            text(448 - int(value.size()) * 8, y, value, row == i);
+        } else text(280, y, value.substr(0, 22), row == i);
     }
     if (!notice.empty()) text(24, 282, notice, true);
     else if (disconnected) text(24, 282, pad ? "Reconnected. Resume when ready." :

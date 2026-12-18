@@ -25,6 +25,8 @@ Press **F1** during gameplay. The game pauses. Prompts follow the last key or co
 - **Keyboard** and **Gamepad** each map one input per action. Select an action, then press its new key or button. Reusing a binding swaps the two actions. Esc or a settings shortcut cancels capture. Menu controls stay fixed. Adjust left-stick movement and deadzone on Playback.
 - **Disconnect** pauses by default. Reconnect and press Circle or resume with Esc on the keyboard. Background input is ignored. Release held controls when returning to the game.
 
+Use Left/Right on the volume slider to hear the last half-second of game audio at the new level while gameplay stays paused. Silent scenes use a brief tone. Mute and 0% silence the preview.
+
 Settings apply on resume and persist in `Config/player.json` beside the Player. All games use the same settings. If opening a game reports invalid settings, move the file aside and restart. Preserve Config and Data when upgrading.
 
 ## Saves and limitations

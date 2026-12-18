@@ -4,6 +4,7 @@
 #include <SDL3/SDL.h>
 #include <algorithm>
 #include <stdexcept>
+#include <vector>
 
 namespace fs = std::filesystem;
 
@@ -24,6 +25,10 @@ struct Player : Host {
     fs::path config;
     bool paused{}, suppress{}, testing{};
     float gain = -1;
+    // Keep half a second of unscaled stereo audio for previews while the core is paused.
+    std::vector<int16_t> recent;
+    size_t cursor{};
+    bool previewing{};
 
     bool presentation() {
         return SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255) &&
@@ -56,6 +61,7 @@ struct Player : Host {
             test ? SDL_WINDOW_HIDDEN : SDL_WINDOW_RESIZABLE, &window, &renderer));
         display();
         SDL_AudioSpec spec{SDL_AUDIO_S16, 2, static_cast<int>(timing.sampleRate)};
+        recent.resize((spec.freq / 2) * 2);
         stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, nullptr, nullptr);
         if (stream) check(SDL_ResumeAudioStreamDevice(stream));
         else SDL_Log("Playing without audio: %s", SDL_GetError());
@@ -82,10 +88,42 @@ struct Player : Host {
 
     void audio(const int16_t* data, size_t frames) override {
         if (!stream || !frames) return;
+        for (size_t i = 0; i < frames * 2; ++i) {
+            recent[cursor++] = data[i];
+            if (cursor == recent.size()) cursor = 0;
+        }
         // Bound latency if playback stalls.
         if (SDL_GetAudioStreamQueued(stream) > 32768) return;
         if (SDL_PutAudioStreamData(stream, data, static_cast<int>(frames * 4))) heard = true;
         else failed = true;
+    }
+
+    void previewVolume() {
+        if (!stream) return;
+        check(SDL_ClearAudioStream(stream));
+        previewing = !menu.draft.muted && menu.draft.volume > 0;
+        gain = previewing ? menu.draft.volume / 100.f : 0.f;
+        check(SDL_SetAudioStreamGain(stream, gain));
+        if (!previewing) return;
+
+        auto clip = recent;
+        std::rotate(clip.begin(), clip.begin() + cursor, clip.end());
+        // Silent scenes still need audible feedback. Fade the edges to avoid clicks.
+        bool silent = std::ranges::none_of(clip, [](int sample) { return SDL_abs(sample) > 64; });
+        int frames = int(clip.size() / 2);
+        int fade = std::max(1, frames / 40);
+        for (int i = 0; i < frames; ++i) {
+            float envelope = float(std::min({i, frames - i - 1, fade})) / fade;
+            if (silent) {
+                float t = 0.5f * i / frames;
+                clip[2*i] = clip[2*i+1] = int16_t(5500 * SDL_sinf(2.f * SDL_PI_F * 440 * t)
+                    * std::max(0.f, 1.f - 5.f * t));
+            }
+            clip[2*i] = int16_t(clip[2*i] * envelope);
+            clip[2*i+1] = int16_t(clip[2*i+1] * envelope);
+        }
+        check(SDL_PutAudioStreamData(stream, clip.data(), int(clip.size() * sizeof(int16_t))));
+        check(SDL_FlushAudioStream(stream));
     }
 
     void resume() {
@@ -131,7 +169,10 @@ struct Player : Host {
                     ((key && e.key.scancode == SDL_SCANCODE_ESCAPE) ||
                      (button && e.gbutton.button == SDL_GAMEPAD_BUTTON_EAST)))
                     menu.draft = settings;
+                int volume = menu.draft.volume;
+                bool muted = menu.draft.muted;
                 if (menu.handle(e)) resume();
+                else if (volume != menu.draft.volume || muted != menu.draft.muted) previewVolume();
             } else if ((key && e.key.scancode == SDL_SCANCODE_F1) ||
                        (button && reserved(static_cast<SDL_GamepadButton>(e.gbutton.button)))) {
                 menu.open(settings);
@@ -148,6 +189,11 @@ struct Player : Host {
         std::fill_n(pressed, Count, false);
         auto state = playback(settings, focused, minimized, menu.active);
         paused = state.paused;
+        if (previewing) {
+            if (menu.active && focused && !minimized) return;
+            check(SDL_ClearAudioStream(stream));
+            previewing = false;
+        }
         if (stream && state.gain != gain) {
             if (state.gain == 0) check(SDL_ClearAudioStream(stream));
             check(SDL_SetAudioStreamGain(stream, state.gain));
