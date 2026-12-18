@@ -1,6 +1,8 @@
 # ROMGarden
 
-A customizable ROM launcher and collection manager with embedded emulation, themed title screens and standalone launch support.
+A strictly offline ROM library and player for Windows. Launch games directly with their own window, controls and save profiles.
+
+[Architecture, visual direction and version workflow](ARCHITECTURE.md)
 
 **Development status** • The first Windows prototype lists Dark Rising chapters and checks for local files. It cannot play games yet. No game files are included.
 
@@ -25,11 +27,10 @@ cmake --install build --config Release --prefix dist
 .\dist\ROMGarden.exe
 ```
 
-## Roadmap
+## Development
 
-- Run one GBA game with embedded mGBA and verify save persistence.
-- Build the Dark Rising title screen, Continue and Chapter Select. Return to the menu in the same window.
-- Add the expandable library and direct launch into a chosen collection.
-- Evaluate DS and 3DS support separately.
+Dark Rising Combined is a separate project. The existing checker predates that decision. The first development target is a standalone game player using the mGBA Libretro core.
+
+Use a dedicated `version/vX.Y.Z` branch for every version, including patches. See the [milestones](ARCHITECTURE.md#proposed-milestones) for planned builds.
 
 Licensing is undecided. No public release has been published.
