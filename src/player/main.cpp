@@ -1,12 +1,14 @@
-#include "player.hpp"
+#include "session.hpp"
 #include "save.hpp"
 #define SDL_MAIN_HANDLED
 #include <SDL3/SDL_main.h>
 #include <fstream>
 #include <iostream>
+#include <memory>
+#include <utility>
 #include <vector>
 
-void play(const fs::path& path, bool test) {
+void play(const fs::path& path, bool test, int profile) {
     auto ext = path.extension().wstring();
     std::transform(ext.begin(), ext.end(), ext.begin(), towlower);
     if (ext != L".gb" && ext != L".gbc" && ext != L".gba")
@@ -22,31 +24,58 @@ void play(const fs::path& path, bool test) {
     fs::path root = fs::u8path(SDL_GetBasePath());
     Player player;
     player.config = root / "Config/player.json";
-    Core core(root / "Cores/mgba_libretro.dll", player);
-    auto timing = core.load(rom);
-    Save save(root, rom);
-    save.restore(core.saveRam());
+    const auto dll = root / "Cores/mgba_libretro.dll";
+    auto core = std::make_unique<Core>(dll, player);
+    auto timing = core->load(rom);
+    const size_t capacity = core->saveRam().size();
+    auto game = Save::gameFolder(root, rom);
+    auto save = std::make_unique<Save>(game, profile ? profile : Save::selected(game), core->version());
+    try {
+        save->restore(core->saveRam());
+    } catch (const std::exception&) {
+        if (test) throw;
+        auto name = save->latestUsable(capacity);
+        if (name.empty()) throw;
+        auto message = "Cannot read the in-game save for profile " + std::to_string(save->profile) +
+            ".\nRestore the verified backup from " + name.substr(0,19) +
+            "?\nThe current file must be preserved before restoring.";
+        const SDL_MessageBoxButtonData buttons[] = {
+            {SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT | SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT, 0, "Cancel"},
+            {0, 1, "Restore backup"}};
+        SDL_MessageBoxData dialog{SDL_MESSAGEBOX_WARNING, nullptr, "Recover in-game save",
+            message.c_str(), 2, buttons, nullptr};
+        int choice = 0;
+        if (!SDL_ShowMessageBox(&dialog, &choice) || choice != 1) return;
+        save->recover(name, capacity);
+        save->restore(core->saveRam());
+    }
+    save->remember();
+    auto& menu = player.menu;
+    menu.profile = menu.target = save->profile;
     auto title = path.stem().u8string();
     player.open(reinterpret_cast<const char*>(title.c_str()), timing, test);
     auto interval = static_cast<Uint64>(1e9 / timing.fps);
     auto next = SDL_GetTicksNS();
     int frames = 0;
     auto checkpoint = next;
+    Session session{player, dll, game, rom, capacity, std::move(core), std::move(save)};
     while (player.poll()) {
         if (player.paused) {
             if (checkpoint != 0) {
-                save.flush(core.saveRam());
+                session.save->flush(session.core->saveRam());
                 checkpoint = 0;
+                session.refresh = true;
             }
+            session.processMenu();
             if (player.menu.active) check(player.menu.draw(player.renderer, player.pad));
             SDL_Delay(30);
             next = SDL_GetTicksNS();
             continue;
         }
         if (!checkpoint) checkpoint = SDL_GetTicksNS();
-        core.run();
+        session.core->run();
         if (SDL_GetTicksNS() - checkpoint >= 5000000000ULL) {
-            save.flush(core.saveRam());
+            session.save->flush(session.core->saveRam());
             checkpoint = SDL_GetTicksNS();
         }
         check(!player.failed);
@@ -56,7 +85,7 @@ void play(const fs::path& path, bool test) {
         if (next > now) SDL_DelayPrecise(next - now);
         else if (now - next > interval * 3) next = now;
     }
-    save.flush(core.saveRam());
+    session.save->flush(session.core->saveRam());
     if (test) {
         if (!player.texture || !player.heard || frames != 30)
             throw std::runtime_error("Incomplete video or audio smoke test");
@@ -66,12 +95,17 @@ void play(const fs::path& path, bool test) {
 
 int wmain(int argc, wchar_t** argv) {
     SDL_SetMainReady();
-    bool test = argc == 3 && std::wstring_view(argv[2]) == L"--smoke";
+    bool test = argc >= 3 && std::wstring_view(argv[argc-1]) == L"--smoke";
     int result = 0;
     try {
-        if (argc != 2 && !test)
-            throw std::runtime_error("Drop a GB, GBC or GBA ROM onto ROMGarden.Player.exe");
-        play(argv[1], test);
+        int count = argc - int(test);
+        int profile = 0;
+        if (count == 4 && std::wstring_view(argv[2]) == L"--profile" &&
+            std::wstring_view(argv[3]).size() == 1 && argv[3][0] >= L'1' && argv[3][0] <= L'9')
+            profile = argv[3][0] - L'0';
+        else if (count != 2)
+            throw std::runtime_error("Drop a ROM onto ROMGarden.Player.exe or use ROM [--profile 1-9]");
+        play(argv[1], test, profile);
     } catch (const std::exception& e) {
         std::cerr << "ROMGarden: " << e.what() << '\n';
         if (!test) SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "ROMGarden Player", e.what(), nullptr);
