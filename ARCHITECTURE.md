@@ -2,14 +2,16 @@
 
 ROMGarden is a strictly offline Windows library for single-player ROMs. Its first audience is a player who wants Pokémon ROM hacks to feel like standalone PC fangames. The test is simple. Double-click a game, see its own title screen, choose Continue and play with a controller without touching an emulator menu.
 
-This is a design record. The current executable only checks a Dark Rising manifest. The milestones below describe future work. Update this document alongside decisions on each version branch.
+This is a design record. The v0.1.0 branch runs a standalone SDL3 Player with a dynamically loaded mGBA Libretro core. See the README for tested functionality. The remaining launcher, library and profile designs describe future work.
+
+For direct file launches in v0.1.0, use a SHA-256 content key under Data and a single locked default profile. Identical files share progress. Changed content gets a separate save. This temporary lookup is for unmanaged files only. Managed imports will use stable game IDs so independent copies and ROM replacements can preserve their intended profiles.
 
 ## Scope
 
 - Start with GB, GBC and GBA through mGBA. Accept compatible homebrew, translations, randomized games and other supported ROMs without special categories. Evaluate NDS and 3DS after 1.0.
 - No network access at runtime, accounts, telemetry, downloads, cloud sync, trading or multiplayer. Disable networking in supported cores. Applications, cores, artwork and game updates come from local files. GitHub handles development and distribution outside the app.
 - Keep the library simple. Offer All Games, Favourites, Recently Played, search, platform filters, grid/list views and local artwork. Leave out completion tracking. Defer tags and custom groups.
-- Dark Rising Combined is an independent project. Keep its chapter menus, branding and game logic out of ROMGarden. The old checker is disposable. No standalone packaging tool, executable conversion, creator studio or arbitrary EXE launcher in scope.
+- Dark Rising Combined is an independent project. Keep its chapter menus, branding and game logic out of ROMGarden. No standalone packaging tool, executable conversion, creator studio or arbitrary EXE launcher in scope.
 - Distribute only authorized code and assets. Keep ROMs, proprietary firmware, saves and user files out of Git, issues and builds. Verify dependency and core licenses before redistribution. Project license remains open.
 
 ## Visual direction
