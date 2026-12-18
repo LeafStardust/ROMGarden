@@ -3,7 +3,7 @@
 #include <string>
 #include <vector>
 
-enum class SaveAction { None, Switch, Store, Load, Backup, Recover, Rename };
+enum class SaveAction { None, Switch, Store, Load, Backup, Recover, Rename, Screenshot, Restart, Shortcut };
 
 struct StartupHint {
     bool dismissed{}, gamepad{};
@@ -37,7 +37,7 @@ struct Menu {
     int page{}, row{};
     Settings draft;
     std::string notice;
-    bool confirmExit{}, exitFromGame{}, quit{};
+    bool confirmExit{}, exitFromGame{}, quit{}, confirmRestart{}, confirmShortcut{};
     void requestExit(const Settings& settings, bool controller);
     bool bindExit(int button);
     bool waitForCenter = true;
@@ -48,5 +48,5 @@ struct Menu {
     void open(const Settings& settings, bool lostPad = false);
     // Returns true when the user chooses Save and resume.
     bool handle(const SDL_Event& event);
-    bool draw(SDL_Renderer* renderer, SDL_Gamepad* pad) const;
+    bool draw(SDL_Renderer* renderer, SDL_Gamepad* pad, bool present = true) const;
 };

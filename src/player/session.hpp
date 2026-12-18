@@ -3,6 +3,7 @@
 #include "save.hpp"
 #include <memory>
 #include <utility>
+#include <chrono>
 
 // The emulator stops advancing while the menu holds the current profile lock.
 struct Session {
@@ -19,7 +20,23 @@ struct Session {
         auto action = std::exchange(menu.action, SaveAction::None);
         bool restart = false;
         try {
-            if (action == SaveAction::Rename) {
+            if (action == SaveAction::Restart) {
+                restart = true;
+            } else if (action == SaveAction::Screenshot) {
+                if (player.frame.empty()) throw std::runtime_error("Wait for the first game frame.");
+                auto dir = game / "Screenshots";
+                fs::create_directories(dir);
+                auto path = dir / ("P" + std::to_string(save->profile) + "-" +
+                    std::to_string(std::chrono::system_clock::now().time_since_epoch().count()) + ".bmp");
+                if (fs::exists(path)) throw std::runtime_error("Screenshot already exists. Try again.");
+                auto image = SDL_CreateSurfaceFrom(player.width, player.height, SDL_PIXELFORMAT_RGB565,
+                    player.frame.data(), int(player.width * 2));
+                check(image != nullptr);
+                bool ok = SDL_SaveBMP(image, reinterpret_cast<const char*>(path.u8string().c_str()));
+                SDL_DestroySurface(image);
+                check(ok);
+                menu.notice = "Saved in Data/" + game.filename().string().substr(0,8) + ".../Screenshots";
+            } else if (action == SaveAction::Rename) {
                 save->renameProfile(menu.target, menu.editName);
                 menu.notice = "Profile name saved.";
             } else if (action == SaveAction::Switch) {

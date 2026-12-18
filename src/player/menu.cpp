@@ -5,7 +5,8 @@
 namespace {
 constexpr const char* pages[] = {"Playback", "Keyboard", "Gamepad", "Saves"};
 constexpr const char* saveRows[] = {"Switch profile", "Save state", "Load state",
-    "Back up in-game save", "Restore backup", "Save and exit"};
+    "Back up in-game save", "Restore backup", "Take screenshot", "Create desktop shortcut",
+    "Restart game", "Exit game", "Save and exit"};
 constexpr const char* options[] = {
     "Volume", "Mute", "Display", "Integer scaling", "Pause unfocused",
     "Mute unfocused", "Pause minimized", "Pause on disconnect", "Left stick", "Stick deadzone",
@@ -71,6 +72,7 @@ void Menu::open(const Settings& settings, bool lostPad) {
     speedMenu = false;
     target = profile;
     confirmExit = false;
+    confirmRestart = confirmShortcut = false;
     confirmSwitch = false;
     exitFromGame = false;
     waitForCenter = true;
@@ -85,7 +87,7 @@ void Menu::requestExit(const Settings& settings, bool controller) {
 }
 
 void Menu::moveStick(int x, int y, Uint64 now) {
-    if (capturing || confirmExit || confirmSwitch) {
+    if (capturing || confirmExit || confirmSwitch || confirmRestart || confirmShortcut) {
         waitForCenter = true;
         return;
     }
@@ -151,7 +153,11 @@ bool Menu::handleSaves(bool select, bool up, bool down) {
         if (backups.empty()) notice = "No backups for this profile.";
         else { backupIndex = 0; pending = SaveAction::Recover; }
         break;
-    case 5: return true;
+    case 5: action = SaveAction::Screenshot; break;
+    case 6: confirmShortcut = true; break;
+    case 7: confirmRestart = true; break;
+    case 8: confirmExit = true; break;
+    case 9: return true;
     }
     return false;
 }
@@ -296,6 +302,12 @@ bool Menu::handle(const SDL_Event& e) {
     }
     if (pending != SaveAction::None) {
         handlePicker(e, select, back || pad == SDL_GAMEPAD_BUTTON_EAST);
+        return false;
+    }
+    if (confirmRestart || confirmShortcut) {
+        if (select) action = confirmRestart ? SaveAction::Restart : SaveAction::Shortcut;
+        if (select || back || pad == SDL_GAMEPAD_BUTTON_EAST)
+            confirmRestart = confirmShortcut = false;
         return false;
     }
     if (confirmExit) {
@@ -510,7 +522,7 @@ bool StartupHint::draw(SDL_Renderer* r, const Settings& settings, SDL_Gamepad* p
     return SDL_SetRenderLogicalPresentation(r, w, h, mode) && ok;
 }
 
-bool Menu::draw(SDL_Renderer* r, SDL_Gamepad* pad) const {
+bool Menu::draw(SDL_Renderer* r, SDL_Gamepad* pad, bool present) const {
     const int rows = page ? int(Count) : int(std::size(options));
     auto type = pad ? SDL_GetGamepadType(pad) : SDL_GAMEPAD_TYPE_PS5;
     if (!SDL_SetRenderLogicalPresentation(r, 480, 344, SDL_LOGICAL_PRESENTATION_LETTERBOX) ||
@@ -557,7 +569,7 @@ bool Menu::draw(SDL_Renderer* r, SDL_Gamepad* pad) const {
         }
         text(88,313,"Select");
         text(392,313,"Back");
-        return SDL_RenderPresent(r);
+        return !present || SDL_RenderPresent(r);
     }
     text(24, 16, "ROMGARDEN    /    PAUSED", true);
     text(392, 16, gamepad ? "Gamepad" : "Keyboard");
@@ -579,7 +591,7 @@ bool Menu::draw(SDL_Renderer* r, SDL_Gamepad* pad) const {
     if (page == 3) {
         text(24, 72, "Playing   " + std::to_string(profile) + " / " + names[profile], true);
         for (int i = 0; i < int(std::size(saveRows)); ++i) {
-            int y = 104 + i * 25;
+            int y = 94 + i * 18;
             if (row == i) {
                 SDL_FRect bar{18.f, float(y - 4), 444.f, 16.f};
                 SDL_SetRenderDrawColor(r, 35, 52, 65, 255);
@@ -647,7 +659,7 @@ bool Menu::draw(SDL_Renderer* r, SDL_Gamepad* pad) const {
             text(32, 208, "Unsaved progress will be lost.");
             prompt(32,262,SDL_GAMEPAD_BUTTON_SOUTH,"Enter","Confirm");
             prompt(300,262,SDL_GAMEPAD_BUTTON_EAST,"Esc","Cancel");
-            return SDL_RenderPresent(r);
+            return !present || SDL_RenderPresent(r);
         }
         if (renaming) {
             text(24, 22, "Rename profile " + std::to_string(target), true);
@@ -676,7 +688,7 @@ bool Menu::draw(SDL_Renderer* r, SDL_Gamepad* pad) const {
             }
             text(24,278,notice.empty() ? "Use up to 22 characters." : notice,true);
             prompt(316,314,SDL_GAMEPAD_BUTTON_EAST,"Esc","Cancel");
-            return SDL_RenderPresent(r);
+            return !present || SDL_RenderPresent(r);
         }
         bool profiles = pending == SaveAction::Switch;
         bool restore = pending == SaveAction::Recover;
@@ -718,13 +730,15 @@ bool Menu::draw(SDL_Renderer* r, SDL_Gamepad* pad) const {
         text(24,267,notice.empty() ? help : notice.substr(0,53),true);
         prompt(24,313,SDL_GAMEPAD_BUTTON_SOUTH,"Enter",profiles ? "Select" : "Confirm");
         prompt(315,313,SDL_GAMEPAD_BUTTON_EAST,"Esc","Cancel");
-        return SDL_RenderPresent(r);
+        return !present || SDL_RenderPresent(r);
     }
-    if (confirmExit) {
+    if (confirmExit || confirmRestart || confirmShortcut) {
         SDL_SetRenderDrawColor(r, 16, 21, 31, 255);
         SDL_RenderClear(r);
-        text(48,122,"Exit game?",true);
-        text(48,148,"Unsaved progress and settings will be lost.");
+        text(48,122,confirmRestart ? "Restart this game?" :
+            confirmShortcut ? "Create a desktop shortcut?" : "Exit game?",true);
+        text(48,148,confirmShortcut ? "Launch this game with profile " + std::to_string(profile) + "." :
+            confirmRestart ? "Unsaved game progress will be lost." : "Unsaved progress and settings will be lost.");
         if (gamepad) {
             glyph(r,type,SDL_GAMEPAD_BUTTON_SOUTH,48,186);
             glyph(r,type,SDL_GAMEPAD_BUTTON_EAST,280,186);
@@ -732,9 +746,9 @@ bool Menu::draw(SDL_Renderer* r, SDL_Gamepad* pad) const {
             badge(r,48,186,"Enter");
             badge(r,280,186,"Esc");
         }
-        text(114,186,"Exit game");
+        text(114,186,confirmShortcut ? "Create" : confirmRestart ? "Restart" : "Exit game");
         text(332,186,"Cancel");
-        return SDL_RenderPresent(r);
+        return !present || SDL_RenderPresent(r);
     }
     if (!notice.empty()) text(24, 282, notice.substr(0,53), true);
     else if (disconnected) text(24, 282, pad ? "Reconnected. Resume when ready." :
@@ -743,6 +757,8 @@ bool Menu::draw(SDL_Renderer* r, SDL_Gamepad* pad) const {
         constexpr const char* help[] = {"Choose a playthrough or rename a profile.",
             "Capture this exact moment in a state slot.", "Return to a moment saved in a state slot.",
             "Copy the progress saved through the game menu.", "Restart from an earlier in-game save.",
+            "Save the game image without menu graphics.", "Open this game and profile directly from Windows.",
+            "Reboot with the current in-game save.", "Close the Player.",
             "Return to gameplay."};
         text(24,282,help[row],true);
     }
@@ -763,5 +779,5 @@ bool Menu::draw(SDL_Renderer* r, SDL_Gamepad* pad) const {
         badge(r, 306, 317, "Esc");
         text(350, 317, "Save and exit");
     }
-    return SDL_RenderPresent(r);
+    return !present || SDL_RenderPresent(r);
 }

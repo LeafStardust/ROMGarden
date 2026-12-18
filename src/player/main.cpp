@@ -67,7 +67,7 @@ void play(const fs::path& path, bool test, int profile) {
                 session.refresh = true;
             }
             session.processMenu();
-            if (player.menu.active) check(player.menu.draw(player.renderer, player.pad));
+            if (player.menu.active) player.drawOverlay();
             SDL_Delay(30);
             next = SDL_GetTicksNS();
             continue;

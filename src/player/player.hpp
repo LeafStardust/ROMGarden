@@ -16,6 +16,8 @@ struct Player : Host {
     SDL_Window* window{};
     SDL_Renderer* renderer{};
     SDL_Texture* texture{};
+    SDL_Texture* overlay{};
+    std::vector<Uint16> frame;
     SDL_AudioStream* stream{};
     SDL_Gamepad* pad{};
     unsigned width{}, height{};
@@ -68,6 +70,7 @@ struct Player : Host {
         if (stream) SDL_DestroyAudioStream(stream);
         SDL_DestroyTexture(texture);
         SDL_DestroyTexture(hint.panel);
+        SDL_DestroyTexture(overlay);
         SDL_DestroyRenderer(renderer);
         SDL_DestroyWindow(window);
     }
@@ -102,6 +105,9 @@ struct Player : Host {
                 return;
             }
         }
+        frame.resize(size_t(w)*h);
+        for (unsigned y = 0; y < h; ++y)
+            SDL_memcpy(frame.data()+y*w, static_cast<const Uint8*>(pixels)+y*pitch, w*sizeof(Uint16));
         failed = !SDL_UpdateTexture(texture, nullptr, pixels, static_cast<int>(pitch)) ||
             !SDL_RenderClear(renderer) || !SDL_RenderTexture(renderer, texture, nullptr, nullptr) ||
             !hint.draw(renderer, settings, pad, SDL_GetTicks());
@@ -115,6 +121,37 @@ struct Player : Host {
             SDL_SetRenderDrawColor(renderer,0,0,0,255);
         }
         if (!SDL_RenderPresent(renderer)) failed = true;
+    }
+
+    void drawOverlay() {
+        if (!texture) {
+            check(menu.draw(renderer, pad));
+            return;
+        }
+        if (!overlay) {
+            overlay = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_TARGET, 480, 344);
+            check(overlay != nullptr);
+            check(SDL_SetTextureBlendMode(overlay, SDL_BLENDMODE_BLEND));
+            check(SDL_SetTextureAlphaMod(overlay, 244));
+        }
+        check(SDL_SetRenderTarget(renderer, overlay));
+        bool drawn = menu.draw(renderer, pad, false);
+        check(SDL_SetRenderTarget(renderer, nullptr));
+        check(drawn);
+        check(presentation());
+        check(SDL_RenderClear(renderer));
+        check(SDL_RenderTexture(renderer, texture, nullptr, nullptr));
+        check(SDL_SetRenderLogicalPresentation(renderer, 0, 0, SDL_LOGICAL_PRESENTATION_DISABLED));
+        int w,h;
+        check(SDL_GetCurrentRenderOutputSize(renderer, &w, &h));
+        float scale = std::min(w/510.f,h/370.f);
+        SDL_FRect panel{(w-480*scale)/2,(h-344*scale)/2,480*scale,344*scale};
+        check(SDL_SetRenderDrawBlendMode(renderer,SDL_BLENDMODE_BLEND));
+        check(SDL_SetRenderDrawColor(renderer,6,10,18,150));
+        check(SDL_RenderFillRect(renderer,nullptr));
+        check(SDL_RenderTexture(renderer,overlay,nullptr,&panel));
+        check(SDL_RenderPresent(renderer));
+        check(presentation());
     }
 
     void audio(const int16_t* data, size_t frames) override {
