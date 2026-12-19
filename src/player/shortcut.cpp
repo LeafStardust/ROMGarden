@@ -130,6 +130,8 @@ Path create(const Path& destination, const Path& rom, const Path& game, int prof
         DeleteFileW(temp.c_str());
         throw std::runtime_error("Cannot create shortcut. Check desktop permissions.");
     }
+    // The shell link writer only knows the temporary name. Announce the final one.
+    SHChangeNotify(SHCNE_CREATE, SHCNF_PATHW | SHCNF_FLUSHNOWAIT, path.c_str(), nullptr);
     return path;
 }
 }
