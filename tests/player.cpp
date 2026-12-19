@@ -51,6 +51,31 @@ void exercise(const fs::path& file) {
     EXPECT(!p.paused && p.gain == 0.7f);
 
     auto& menu = p.menu;
+    FastForward fast;
+    fast.update(true,true,false);
+    EXPECT(fast.active && fast.period(15000, 4) == 7500 && fast.period(15000, 0) == 0);
+    fast.update(true,false,false);
+    EXPECT(!fast.active);
+    fast.update(true,true,true);
+    fast.update(true,false,true);
+    EXPECT(fast.active);
+    fast.update(true,true,true);
+    EXPECT(!fast.active);
+    Menu speed;
+    speed.open(p.settings);
+    speed.handle(key(SDL_SCANCODE_TAB));
+    EXPECT(speed.row == 0 && speed.draft.speedAudio);
+    speed.handle(key(SDL_SCANCODE_RETURN));
+    EXPECT(speed.speedMenu);
+    speed.handle(key(SDL_SCANCODE_RIGHT));
+    EXPECT(speed.draft.speedLabel() == "2.5x");
+    speed.speedRow = 4;
+    speed.handle(key(SDL_SCANCODE_RETURN));
+    speed.handle(key(SDL_SCANCODE_Z));
+    EXPECT(speed.capturing);
+    speed.handle(key(SDL_SCANCODE_F3));
+    EXPECT(!speed.capturing && speed.draft.speedKey == SDL_SCANCODE_F3);
+    check(speed.draw(p.renderer, nullptr));
     EXPECT(p.settings.exitPad == Settings::leftTrigger);
     EXPECT(!p.exitShortcut(true, 0));
     EXPECT(!p.exitShortcut(false, 1));
@@ -77,7 +102,7 @@ void exercise(const fs::path& file) {
     Menu close;
     close.open(p.settings);
     close.handle(key(SDL_SCANCODE_TAB));
-    close.row = Count + 1;
+    close.row = Count + 2;
     close.handle(key(SDL_SCANCODE_RETURN));
     EXPECT(close.confirmExit && !close.quit);
     close.handle(key(SDL_SCANCODE_ESCAPE));
@@ -148,9 +173,10 @@ void exercise(const fs::path& file) {
     menu.handle(key(SDL_SCANCODE_TAB));
     EXPECT(menu.page == 0);
     check(menu.draw(p.renderer, nullptr));
+    menu.handle(key(SDL_SCANCODE_DOWN));
     menu.handle(key(SDL_SCANCODE_LEFT));
     EXPECT(menu.draft.volume == 65);
-    menu.row = Count;
+    menu.row = 11;
     menu.handle(key(SDL_SCANCODE_RETURN));
     EXPECT(!menu.draft.startupHints);
     check(SDL_PauseAudioStreamDevice(p.stream));
@@ -174,7 +200,7 @@ void exercise(const fs::path& file) {
     menu.draft.volume = 65;
     p.previewVolume();
     check(SDL_ResumeAudioStreamDevice(p.stream));
-    menu.row = 2;
+    menu.row = 3;
     menu.handle(key(SDL_SCANCODE_LEFT));
     EXPECT(menu.draft.display == 1);
     menu.handle(key(SDL_SCANCODE_RIGHT));
@@ -204,6 +230,7 @@ void exercise(const fs::path& file) {
     menu.handle(key(SDL_SCANCODE_RETURN));
     menu.handle(key(SDL_SCANCODE_F10));
     EXPECT(menu.draft.exitKey == SDL_SCANCODE_F10 && menu.draft.exitPad == Settings::rightTrigger);
+    EXPECT(menu.draft.speedPad == Settings::leftTrigger);
     EXPECT(menu.handle(key(SDL_SCANCODE_ESCAPE)));
     p.width = 240;
     p.height = 160;
@@ -229,6 +256,24 @@ void exercise(const fs::path& file) {
     EXPECT(p.pad && SDL_GetGamepadID(p.pad) == id);
     p.updateInput(true, false);
     auto joystick = SDL_GetGamepadJoystick(p.pad);
+    auto trigger = [&](int value) {
+        check(SDL_SetJoystickVirtualAxis(joystick, SDL_GAMEPAD_AXIS_LEFT_TRIGGER, Sint16(value)));
+        SDL_UpdateJoysticks();
+        p.updateInput(true, false);
+    };
+    trigger(-32768);
+    trigger(32767);
+    EXPECT(p.speed.active && p.audioRate == 2.f && p.gain > 0);
+    p.updateInput(false,false);
+    EXPECT(!p.speed.active);
+    trigger(32767);
+    EXPECT(!p.speed.active);
+    trigger(-32768);
+    p.settings.speedAudio = false;
+    trigger(32767);
+    EXPECT(p.speed.active && p.gain == 0);
+    trigger(-32768);
+    EXPECT(!p.speed.active && p.audioRate == 1.f);
     p.hint.dismissed = false;
     p.hint.gamepad = true;
     p.settings.startupHints = true;
@@ -256,6 +301,7 @@ void exercise(const fs::path& file) {
     EXPECT(!p.pressed[Right]);
     menu.open(p.settings);
     menu.handle(button(SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER));
+    menu.handle(button(SDL_GAMEPAD_BUTTON_DPAD_DOWN));
     p.updateInput(true, false);
     EXPECT(menu.draft.volume == 65);
     check(SDL_SetJoystickVirtualAxis(joystick, SDL_GAMEPAD_AXIS_LEFTX, 0));
@@ -271,7 +317,7 @@ void exercise(const fs::path& file) {
     menu.moveStick(25000, 0, due);
     EXPECT(menu.draft.volume == 75);
     menu.moveStick(0, 23000, due + 1);
-    EXPECT(menu.row == 1);
+    EXPECT(menu.row == 2);
     menu.moveStick(-25000, 0, due + 2);
     menu.moveStick(-25000, 0, due + 1000);
     EXPECT(menu.draft.muted);
@@ -298,7 +344,9 @@ void exercise(const fs::path& file) {
     EXPECT(rejected && fs::file_size(file) == 7);
 }
 
-void switchProfiles(const fs::path& root) {
+void verifyLink(const fs::path&, const fs::path&, const fs::path&, const fs::path&);
+
+void switchProfiles(const fs::path& root, bool benchmark) {
     // A tiny GBA program writes the first byte of SRAM once and loops.
     std::vector<char> rom(32768);
     const unsigned char branch[] = {0x2e,0,0,0xea};
@@ -310,8 +358,18 @@ void switchProfiles(const fs::path& root) {
     p.config = root / "session.json";
     auto dll = fs::u8path(SDL_GetBasePath()) / "Cores/mgba_libretro.dll";
     auto game = Save::gameFolder(root, rom);
+    auto fixture = root / L"Local test game.gba";
+    std::ofstream(fixture, std::ios::binary).write(rom.data(), rom.size());
+    auto link = shortcuts::create(root, fixture, game, 2);
+    EXPECT(fs::is_regular_file(link) && fs::file_size(game / "game.ico") == 4286);
+    verifyLink(link,fixture,game / "game.ico",fs::u8path(SDL_GetBasePath()) / "ROMGarden.Player.exe");
+    bool duplicate = false;
+    try { shortcuts::create(root, fixture, game, 2); }
+    catch (const std::runtime_error&) { duplicate = true; }
+    EXPECT(duplicate);
     auto core = std::make_unique<Core>(dll, p);
     p.open("Switch test", core->load(rom), true);
+    shortcuts::setIcon(p.window, game);
     auto save = std::make_unique<Save>(game, 1, core->version());
     save->restore(core->saveRam());
     save->remember();
@@ -332,6 +390,28 @@ void switchProfiles(const fs::path& root) {
     auto confirm = [&] { press(SDL_GAMEPAD_BUTTON_SOUTH); };
     session.core->run();
     session.core->saveRam()[17] = 31;
+    EXPECT(p.settings.shotKey == SDL_SCANCODE_F12);
+    EXPECT(p.settings.shotPad == SDL_GAMEPAD_BUTTON_RIGHT_STICK && !reserved(p.settings.shotPad));
+    menu.action = SaveAction::Screenshot;
+    session.processMenu();
+    EXPECT(!menu.active && p.shotSaved && p.shotUntil > SDL_GetTicks());
+    open();
+    p.drawOverlay();
+    menu.row = 5;
+    confirm();
+    auto shot = fs::directory_iterator(game / "Screenshots")->path();
+    EXPECT(std::distance(fs::directory_iterator(game / "Screenshots"), fs::directory_iterator{}) == 2);
+    auto image = SDL_LoadBMP(reinterpret_cast<const char*>(shot.u8string().c_str()));
+    EXPECT(image && image->w == 240 && image->h == 160);
+    SDL_DestroySurface(image);
+    menu.row = 8;
+    confirm();
+    EXPECT(menu.confirmRestart && menu.active);
+    press(SDL_GAMEPAD_BUTTON_EAST);
+    EXPECT(!menu.confirmRestart && menu.active);
+    confirm();
+    confirm();
+    EXPECT(!menu.active && session.core->saveRam()[17] == 31);
     open();
     confirm();
     press(SDL_GAMEPAD_BUTTON_DPAD_DOWN);
@@ -366,6 +446,20 @@ void switchProfiles(const fs::path& root) {
     EXPECT(menu.confirmSwitch && Save::selected(game) == 2);
     confirm();
     EXPECT(!menu.active && menu.profile == 1 && session.core->saveRam()[17] == 31);
+    if (benchmark) {
+        for (int multiplier : {1, 2, 4}) {
+            p.speed.active = multiplier != 1;
+            p.settings.speedSteps = multiplier * 2;
+            auto start = SDL_GetTicksNS();
+            auto next = start;
+            for (int i = 0; i < 120; ++i) {
+                session.core->run();
+                check(!p.failed);
+                p.pace(next, 16742706);
+            }
+            std::cout << multiplier << "x, 120 frames: " << (SDL_GetTicksNS()-start)/1000000 << " ms\n";
+        }
+    }
 }
 
 int main(int argc, char** argv) {
@@ -391,6 +485,10 @@ int main(int argc, char** argv) {
             preview.draft.display = 1;
             check(preview.draw(renderer, nullptr));
             check(SDL_SaveBMP(surface, "keyboard.bmp"));
+            preview.speedMenu = true;
+            check(preview.draw(renderer, nullptr));
+            check(SDL_SaveBMP(surface, "speed.bmp"));
+            preview.speedMenu = false;
             preview.page = 3;
             preview.row = 2;
             preview.target = 2;
@@ -436,7 +534,7 @@ int main(int argc, char** argv) {
             SDL_DestroySurface(surface);
         }
         exercise(dir / "player.json");
-        switchProfiles(dir);
+        switchProfiles(dir, argc == 2 && std::string_view(argv[1]) == "--benchmark");
     } catch (const std::exception& e) {
         std::cerr << e.what() << '\n';
         status = 1;

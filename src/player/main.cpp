@@ -54,12 +54,15 @@ void play(const fs::path& path, bool test, int profile) {
     menu.profile = menu.target = save->profile;
     auto title = path.stem().u8string();
     player.open(reinterpret_cast<const char*>(title.c_str()), timing, test);
+    shortcuts::setIcon(player.window, game);
     auto interval = static_cast<Uint64>(1e9 / timing.fps);
     auto next = SDL_GetTicksNS();
     int frames = 0;
     auto checkpoint = next;
-    Session session{player, dll, game, rom, capacity, std::move(core), std::move(save)};
+    Session session{player, dll, game, rom, capacity, std::move(core), std::move(save), fs::absolute(path)};
     while (player.poll()) {
+        if (!player.menu.active && player.menu.action == SaveAction::Screenshot)
+            session.processMenu();
         if (player.paused) {
             if (checkpoint != 0) {
                 session.save->flush(session.core->saveRam());
@@ -67,7 +70,7 @@ void play(const fs::path& path, bool test, int profile) {
                 session.refresh = true;
             }
             session.processMenu();
-            if (player.menu.active) check(player.menu.draw(player.renderer, player.pad));
+            if (player.menu.active) player.drawOverlay();
             SDL_Delay(30);
             next = SDL_GetTicksNS();
             continue;
@@ -80,10 +83,7 @@ void play(const fs::path& path, bool test, int profile) {
         }
         check(!player.failed);
         if (test && ++frames == 30) break;
-        next += interval;
-        auto now = SDL_GetTicksNS();
-        if (next > now) SDL_DelayPrecise(next - now);
-        else if (now - next > interval * 3) next = now;
+        player.pace(next, interval);
     }
     session.save->flush(session.core->saveRam());
     if (test) {

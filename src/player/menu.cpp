@@ -5,11 +5,15 @@
 namespace {
 constexpr const char* pages[] = {"Playback", "Keyboard", "Gamepad", "Saves"};
 constexpr const char* saveRows[] = {"Switch profile", "Save state", "Load state",
-    "Back up in-game save", "Restore backup", "Save and exit"};
+    "Back up in-game save", "Restore backup", "Take screenshot", "Open screenshots folder",
+    "Create desktop shortcut",
+    "Restart game", "Exit game", "Save and exit"};
 constexpr const char* options[] = {
-    "Volume", "Mute", "Display", "Integer scaling", "Pause unfocused",
+    "Fast-forward", "Volume", "Mute", "Display", "Integer scaling", "Pause unfocused",
     "Mute unfocused", "Pause minimized", "Pause on disconnect", "Left stick", "Stick deadzone",
     "Show startup hints"};
+constexpr const char* speedRows[] = {"Speed", "Activation", "Audio", "Show indicator",
+    "Keyboard", "Gamepad", "Back"};
 constexpr const char* actions[] = {"B", "Select", "Start", "Up", "Down", "Left", "Right", "A", "L", "R"};
 constexpr Button order[] = {Up, Down, Left, Right, A, B, Select, Start, L, R};
 constexpr const char* modes[] = {"Windowed", "Borderless fullscreen"};
@@ -23,34 +27,35 @@ template<class T> void bind(std::array<T, Count>& values, int row, T value) {
 
 void change(Settings& s, int row, int direction) {
     switch (row) {
-    case 0: s.volume = std::clamp(s.volume + direction * 5, 0, 100); break;
-    case 1: s.muted = !s.muted; break;
-    case 2: s.display = !s.display; break;
-    case 3: s.integerScale = !s.integerScale; break;
-    case 4: s.pauseBackground = !s.pauseBackground; break;
-    case 5: s.muteBackground = !s.muteBackground; break;
-    case 6: s.pauseMinimized = !s.pauseMinimized; break;
-    case 7: s.pauseDisconnect = !s.pauseDisconnect; break;
-    case 8: s.stick = !s.stick; break;
-    case 9: s.deadzone = std::clamp(s.deadzone + direction * 5, 5, 95); break;
-    case 10: s.startupHints = !s.startupHints; break;
+    case 1: s.volume = std::clamp(s.volume + direction * 5, 0, 100); break;
+    case 2: s.muted = !s.muted; break;
+    case 3: s.display = !s.display; break;
+    case 4: s.integerScale = !s.integerScale; break;
+    case 5: s.pauseBackground = !s.pauseBackground; break;
+    case 6: s.muteBackground = !s.muteBackground; break;
+    case 7: s.pauseMinimized = !s.pauseMinimized; break;
+    case 8: s.pauseDisconnect = !s.pauseDisconnect; break;
+    case 9: s.stick = !s.stick; break;
+    case 10: s.deadzone = std::clamp(s.deadzone + direction * 5, 5, 95); break;
+    case 11: s.startupHints = !s.startupHints; break;
     }
 }
 
 std::string option(const Settings& s, int row) {
     auto flag = [](bool v) { return v ? "On" : "Off"; };
     switch (row) {
-    case 0: return std::to_string(s.volume) + "%";
-    case 1: return flag(s.muted);
-    case 2: return modes[s.display];
-    case 3: return flag(s.integerScale);
-    case 4: return flag(s.pauseBackground);
-    case 5: return flag(s.muteBackground);
-    case 6: return flag(s.pauseMinimized);
-    case 7: return flag(s.pauseDisconnect);
-    case 8: return flag(s.stick);
-    case 9: return std::to_string(s.deadzone) + "%";
-    default: return flag(s.startupHints);
+    case 1: return std::to_string(s.volume) + "%";
+    case 2: return flag(s.muted);
+    case 3: return modes[s.display];
+    case 4: return flag(s.integerScale);
+    case 5: return flag(s.pauseBackground);
+    case 6: return flag(s.muteBackground);
+    case 7: return flag(s.pauseMinimized);
+    case 8: return flag(s.pauseDisconnect);
+    case 9: return flag(s.stick);
+    case 10: return std::to_string(s.deadzone) + "%";
+    case 11: return flag(s.startupHints);
+    default: return s.speedLabel() + "  >";
     }
 }
 }
@@ -65,8 +70,10 @@ void Menu::open(const Settings& settings, bool lostPad) {
     active = true;
     pending = action = SaveAction::None;
     renaming = false;
+    speedMenu = false;
     target = profile;
     confirmExit = false;
+    confirmRestart = confirmShortcut = false;
     confirmSwitch = false;
     exitFromGame = false;
     waitForCenter = true;
@@ -81,7 +88,7 @@ void Menu::requestExit(const Settings& settings, bool controller) {
 }
 
 void Menu::moveStick(int x, int y, Uint64 now) {
-    if (capturing || confirmExit || confirmSwitch) {
+    if (capturing || confirmExit || confirmSwitch || confirmRestart || confirmShortcut) {
         waitForCenter = true;
         return;
     }
@@ -98,7 +105,7 @@ void Menu::moveStick(int x, int y, Uint64 now) {
     bool repeat = held == direction;
     bool vertical = direction == SDL_GAMEPAD_BUTTON_DPAD_UP || direction == SDL_GAMEPAD_BUTTON_DPAD_DOWN;
     // Holding sideways should never toggle an option back and forth.
-    bool adjustable = (!page && (row == 0 || row == 9)) || pending != SaveAction::None;
+    bool adjustable = (speedMenu ? speedRow == 0 : !page && (row == 1 || row == 10)) || pending != SaveAction::None;
     if (repeat && (now < repeatAt || (!vertical && !adjustable))) return;
     held = direction;
     repeatAt = now + (repeat ? 125 : 380);
@@ -109,11 +116,26 @@ void Menu::moveStick(int x, int y, Uint64 now) {
 }
 
 bool Menu::bindExit(int button) {
+    if (button == draft.shotPad) {
+        notice = "Assigned to screenshot. Choose another button.";
+        return false;
+    }
+    if (speedMenu && capturing && speedRow == 5) {
+        if (button == draft.exitPad || std::ranges::find(draft.buttons,button) != draft.buttons.end()) {
+            notice = "Already assigned. Choose another button.";
+            return false;
+        }
+        draft.speedPad = button;
+        notice.clear();
+        capturing = false;
+        return true;
+    }
     if (!capturing || page != 2 || row != Count) return false;
     if (std::ranges::find(draft.buttons, button) != draft.buttons.end()) {
         notice = "Already assigned. Choose an unused button.";
         return false;
     }
+    if (button == draft.speedPad) draft.speedPad = draft.exitPad;
     draft.exitPad = button;
     notice.clear();
     capturing = false;
@@ -136,7 +158,12 @@ bool Menu::handleSaves(bool select, bool up, bool down) {
         if (backups.empty()) notice = "No backups for this profile.";
         else { backupIndex = 0; pending = SaveAction::Recover; }
         break;
-    case 5: return true;
+    case 5: action = SaveAction::Screenshot; break;
+    case 6: action = SaveAction::OpenScreenshots; break;
+    case 7: confirmShortcut = true; break;
+    case 8: confirmRestart = true; break;
+    case 9: confirmExit = true; break;
+    case 10: return true;
     }
     return false;
 }
@@ -230,17 +257,65 @@ void Menu::handlePicker(const SDL_Event& e, bool select, bool cancel) {
     }
 }
 
+void Menu::handleSpeed(SDL_Scancode key, SDL_GamepadButton pad, bool select, bool back) {
+    notice.clear();
+    if (capturing) {
+        if (back) capturing = false;
+        else if (speedRow == 4 && key != SDL_SCANCODE_UNKNOWN && *SDL_GetScancodeName(key)) {
+            if (key == draft.shotKey || key == draft.exitKey || std::ranges::find(draft.keys,key) != draft.keys.end())
+                notice = "Already assigned. Choose another key.";
+            else {
+                draft.speedKey = key;
+                capturing = false;
+            }
+        } else if (speedRow == 5 && pad != SDL_GAMEPAD_BUTTON_INVALID) bindExit(pad);
+        return;
+    }
+    if (back || pad == SDL_GAMEPAD_BUTTON_EAST || (speedRow == 6 && select)) {
+        speedMenu = false;
+        waitForCenter = true;
+        return;
+    }
+    if (key == SDL_SCANCODE_UP || pad == SDL_GAMEPAD_BUTTON_DPAD_UP) speedRow = (speedRow+6)%7;
+    if (key == SDL_SCANCODE_DOWN || pad == SDL_GAMEPAD_BUTTON_DPAD_DOWN) speedRow = (speedRow+1)%7;
+    bool left = key == SDL_SCANCODE_LEFT || pad == SDL_GAMEPAD_BUTTON_DPAD_LEFT;
+    bool right = key == SDL_SCANCODE_RIGHT || pad == SDL_GAMEPAD_BUTTON_DPAD_RIGHT;
+    if (!left && !right && !select) return;
+    switch (speedRow) {
+    case 0:
+        if (left) draft.speedSteps = !draft.speedSteps ? 16 : std::max(3, draft.speedSteps-1);
+        else if (draft.speedSteps) draft.speedSteps = draft.speedSteps == 16 ? 0 : draft.speedSteps+1;
+        break;
+    case 1: draft.toggleSpeed = !draft.toggleSpeed; break;
+    case 2: if (draft.speedSteps) draft.speedAudio = !draft.speedAudio; break;
+    case 3: draft.speedIndicator = !draft.speedIndicator; break;
+    case 4: case 5: capturing = select; break;
+    }
+}
+
 bool Menu::handle(const SDL_Event& e) {
     const int rows = page ? int(Count) : int(std::size(options));
+    const int resetRow = rows + (page ? 2 : 1);
     auto key = e.type == SDL_EVENT_KEY_DOWN ? e.key.scancode : SDL_SCANCODE_UNKNOWN;
     auto pad = e.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN ?
         static_cast<SDL_GamepadButton>(e.gbutton.button) : SDL_GAMEPAD_BUTTON_INVALID;
     if (e.type == SDL_EVENT_KEY_DOWN && e.key.repeat) return false;
     gamepad = pad != SDL_GAMEPAD_BUTTON_INVALID;
-    bool back = key == SDL_SCANCODE_ESCAPE || reserved(pad) || key == SDL_SCANCODE_F1;
+    bool back = key == SDL_SCANCODE_ESCAPE || reserved(pad) || key == SDL_SCANCODE_F1 ||
+        (pad == SDL_GAMEPAD_BUTTON_LEFT_STICK && draft.leftStickFree());
     bool select = key == SDL_SCANCODE_RETURN || pad == SDL_GAMEPAD_BUTTON_SOUTH;
+    if (speedMenu) {
+        handleSpeed(key,pad,select,back);
+        return false;
+    }
     if (pending != SaveAction::None) {
         handlePicker(e, select, back || pad == SDL_GAMEPAD_BUTTON_EAST);
+        return false;
+    }
+    if (confirmRestart || confirmShortcut) {
+        if (select) action = confirmRestart ? SaveAction::Restart : SaveAction::Shortcut;
+        if (select || back || pad == SDL_GAMEPAD_BUTTON_EAST)
+            confirmRestart = confirmShortcut = false;
         return false;
     }
     if (confirmExit) {
@@ -255,7 +330,17 @@ bool Menu::handle(const SDL_Event& e) {
         notice.clear();
         if (back) capturing = false;
         else if (page == 1 && key != SDL_SCANCODE_UNKNOWN && *SDL_GetScancodeName(key)) {
-            if (row == rows && std::ranges::find(draft.keys, key) == draft.keys.end())
+            if (key == draft.speedKey) {
+                notice = "Assigned to fast-forward. Choose another key.";
+                return false;
+            }
+            if (row == rows + 1 && key != draft.exitKey && std::ranges::find(draft.keys,key) == draft.keys.end())
+                draft.shotKey = key;
+            else if (key == draft.shotKey) {
+                notice = "Assigned to screenshot. Choose another key.";
+                return false;
+            }
+            else if (row == rows && std::ranges::find(draft.keys, key) == draft.keys.end())
                 draft.exitKey = key;
             else if (row < rows && key != draft.exitKey) bind(draft.keys, order[row], key);
             else {
@@ -268,16 +353,22 @@ bool Menu::handle(const SDL_Event& e) {
                 bindExit(pad);
                 return false;
             }
-            if (pad == draft.exitPad) {
-                notice = "Assigned to Exit game. Choose another button.";
+            if (pad == draft.exitPad || pad == draft.speedPad) {
+                notice = "Assigned to a shortcut. Choose another button.";
                 return false;
             }
-            bind(draft.buttons, order[row], pad);
+            if (row == rows + 1 && std::ranges::find(draft.buttons,pad) == draft.buttons.end())
+                draft.shotPad = pad;
+            else if (row >= rows || pad == draft.shotPad) {
+                notice = "Already assigned. Choose another button.";
+                return false;
+            }
+            else bind(draft.buttons, order[row], pad);
             capturing = false;
         }
         return false;
     }
-    if (back || pad == SDL_GAMEPAD_BUTTON_EAST || (page != 3 && select && row == rows + 2)) return true;
+    if (back || pad == SDL_GAMEPAD_BUTTON_EAST || (page != 3 && select && row == resetRow + 1)) return true;
     if (key == SDL_SCANCODE_TAB || pad == SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER ||
         pad == SDL_GAMEPAD_BUTTON_LEFT_SHOULDER) {
         bool previous = pad == SDL_GAMEPAD_BUTTON_LEFT_SHOULDER ||
@@ -290,32 +381,45 @@ bool Menu::handle(const SDL_Event& e) {
             key == SDL_SCANCODE_UP || pad == SDL_GAMEPAD_BUTTON_DPAD_UP,
             key == SDL_SCANCODE_DOWN || pad == SDL_GAMEPAD_BUTTON_DPAD_DOWN);
     } else if (key == SDL_SCANCODE_UP || pad == SDL_GAMEPAD_BUTTON_DPAD_UP) {
-        row = (row + rows + 2) % (rows + 3);
+        row = (row + resetRow + 1) % (resetRow + 2);
     } else if (key == SDL_SCANCODE_DOWN || pad == SDL_GAMEPAD_BUTTON_DPAD_DOWN) {
-        row = (row + 1) % (rows + 3);
-    } else if (select && row == rows) {
+        row = (row + 1) % (resetRow + 2);
+    } else if (select && row >= rows && row < resetRow) {
         if (page) capturing = true;
         else confirmExit = true;
-    } else if (select && row == rows + 1) {
+    } else if (select && row == resetRow) {
         Settings defaults;
         if (page == 1) {
             draft.keys = defaults.keys;
             draft.exitKey = defaults.exitKey;
+            draft.speedKey = defaults.speedKey;
+            draft.shotKey = defaults.shotKey;
         } else if (page == 2) {
             draft.buttons = defaults.buttons;
             draft.exitPad = defaults.exitPad;
+            draft.speedPad = defaults.speedPad;
+            draft.shotPad = defaults.shotPad;
         }
         else {
             defaults.keys = draft.keys;
             defaults.buttons = draft.buttons;
             defaults.exitKey = draft.exitKey;
             defaults.exitPad = draft.exitPad;
+            defaults.speedKey = draft.speedKey;
+            defaults.speedPad = draft.speedPad;
+            defaults.shotKey = draft.shotKey;
+            defaults.shotPad = draft.shotPad;
             draft = defaults;
         }
     } else if (row < rows) {
         bool left = key == SDL_SCANCODE_LEFT || pad == SDL_GAMEPAD_BUTTON_DPAD_LEFT;
         bool right = key == SDL_SCANCODE_RIGHT || pad == SDL_GAMEPAD_BUTTON_DPAD_RIGHT;
-        if (!page && (left || right || select)) change(draft, row, left ? -1 : 1);
+        if (!page && row == 0 && select) {
+            speedMenu = true;
+            speedRow = 0;
+            waitForCenter = true;
+            notice.clear();
+        } else if (!page && (left || right || select)) change(draft, row, left ? -1 : 1);
         else if (page && select) capturing = true;
     }
     return false;
@@ -381,6 +485,7 @@ void glyph(SDL_Renderer* r, SDL_GamepadType type, SDL_GamepadButton button, int 
     if (ps && button == SDL_GAMEPAD_BUTTON_START) return badge(r,x,y,"OPTIONS");
     if (ps && button == SDL_GAMEPAD_BUTTON_BACK) return badge(r,x,y,"CREATE");
     if (ps && button == SDL_GAMEPAD_BUTTON_LEFT_STICK) return badge(r,x,y,"L3");
+    if (button == SDL_GAMEPAD_BUTTON_RIGHT_STICK) return badge(r,x,y,ps ? "R3" : "RS");
     auto name = SDL_GetGamepadStringForButton(button);
     std::string upper = name ? name : "UNKNOWN";
     for (char& c : upper) c = char(std::toupper(static_cast<unsigned char>(c)));
@@ -401,7 +506,7 @@ bool StartupHint::draw(SDL_Renderer* r, const Settings& settings, SDL_Gamepad* p
     bool controller = gamepad && pad;
     auto type = controller ? SDL_GetGamepadType(pad) : SDL_GAMEPAD_TYPE_UNKNOWN;
     bool ps = type == SDL_GAMEPAD_TYPE_PS5 || type == SDL_GAMEPAD_TYPE_PS4;
-    std::string open = controller ? (ps ? "Touchpad / R3" : "Right stick") : "F1";
+    std::string open = controller ? (ps ? "Touchpad" : settings.leftStickFree() ? "Left stick" : "F1") : "F1";
     std::string exit;
     if (!controller) exit = settings.exitKey == SDL_SCANCODE_ESCAPE ? "Esc" : SDL_GetScancodeName(settings.exitKey);
     else if (settings.exitPad < 0) {
@@ -409,13 +514,21 @@ bool StartupHint::draw(SDL_Renderer* r, const Settings& settings, SDL_Gamepad* p
         else exit = ps ? "R2" : "RT";
     }
     // Draw at output resolution so tiny GB frames don't enlarge the hint text.
-    int label = 30 + 8 * int(std::max(open.size(), exit.empty() ? size_t(14) : exit.size()));
-    int width = label + (controller ? 102 : 78);
-    float scale = std::min({std::max(1.f, SDL_floorf(area.h / 300.f)), area.w / (width + 16), area.h / 64.f});
+    bool showSpeed = controller ? settings.speedPad != SDL_GAMEPAD_BUTTON_INVALID :
+        settings.speedKey != SDL_SCANCODE_UNKNOWN;
+    std::string speed;
+    if (!controller) speed = SDL_GetScancodeName(settings.speedKey);
+    else if (settings.speedPad == Settings::rightTrigger) speed = ps ? "R2" : "RT";
+    else if (settings.speedPad == Settings::leftTrigger) speed = ps ? "L2" : "LT";
+    int label = 30 + 8 * int(std::max({open.size(), exit.empty() ? size_t(14) : exit.size(),
+        speed.empty() && showSpeed ? size_t(14) : speed.size()}));
+    int width = label + (showSpeed ? 108 : controller ? 102 : 78);
+    int height = showSpeed ? 66 : 46;
+    float scale = std::min({std::max(1.f, SDL_floorf(area.h / 300.f)), area.w / (width + 16), area.h / (height + 16)});
     if (scale <= 0) return true;
     if (!panel || controller != cachedPad || type != cachedType) {
         SDL_DestroyTexture(panel);
-        panel = SDL_CreateTexture(r, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_TARGET, width, 46);
+        panel = SDL_CreateTexture(r, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_TARGET, width, height);
         if (!panel || !SDL_SetRenderTarget(r, panel)) return false;
         cachedPad = controller;
         cachedType = type;
@@ -427,10 +540,16 @@ bool StartupHint::draw(SDL_Renderer* r, const Settings& settings, SDL_Gamepad* p
         SDL_SetRenderDrawColor(r, 241, 245, 249, 255);
         SDL_RenderDebugText(r, float(label), 9, "Settings");
         SDL_RenderDebugText(r, float(label), 29, controller ? "Exit (hold)" : "Exit");
+        if (showSpeed) {
+            if (speed.empty()) glyph(r,type,static_cast<SDL_GamepadButton>(settings.speedPad),8,49);
+            else badge(r,8,49,speed);
+            SDL_SetRenderDrawColor(r,241,245,249,255);
+            SDL_RenderDebugText(r,float(label),49,"Fast-forward");
+        }
         if (!SDL_SetRenderTarget(r, nullptr)) return false;
     }
-    SDL_FRect dest{area.x + area.w - (width + 8) * scale, area.y + area.h - 54 * scale,
-        width * scale, 46 * scale};
+    SDL_FRect dest{area.x + area.w - (width + 8) * scale, area.y + area.h - (height + 8) * scale,
+        width * scale, height * scale};
     int w, h;
     SDL_RendererLogicalPresentation mode;
     if (!SDL_GetRenderLogicalPresentation(r, &w, &h, &mode)) return false;
@@ -442,8 +561,9 @@ bool StartupHint::draw(SDL_Renderer* r, const Settings& settings, SDL_Gamepad* p
     return SDL_SetRenderLogicalPresentation(r, w, h, mode) && ok;
 }
 
-bool Menu::draw(SDL_Renderer* r, SDL_Gamepad* pad) const {
+bool Menu::draw(SDL_Renderer* r, SDL_Gamepad* pad, bool present) const {
     const int rows = page ? int(Count) : int(std::size(options));
+    const int resetRow = rows + (page ? 2 : 1);
     auto type = pad ? SDL_GetGamepadType(pad) : SDL_GAMEPAD_TYPE_PS5;
     if (!SDL_SetRenderLogicalPresentation(r, 480, 344, SDL_LOGICAL_PRESENTATION_LETTERBOX) ||
         !SDL_SetRenderDrawColor(r, 16, 21, 31, 255) || !SDL_RenderClear(r)) return false;
@@ -452,6 +572,45 @@ bool Menu::draw(SDL_Renderer* r, SDL_Gamepad* pad) const {
         else SDL_SetRenderDrawColor(r, 241, 245, 249, 255);
         SDL_RenderDebugText(r, float(x), float(y), line.c_str());
     };
+    if (speedMenu) {
+        text(24,20,"Playback   /   Fast-forward",true);
+        for (int i = 0; i < 7; ++i) {
+            int y = 62 + i * 28;
+            if (i == speedRow) {
+                SDL_FRect bar{18.f,float(y-5),444.f,18.f};
+                SDL_SetRenderDrawColor(r,35,52,65,255);
+                SDL_RenderFillRect(r,&bar);
+                text(24,y,">",true);
+            }
+            text(44,y,speedRows[i],i == speedRow);
+            std::string value;
+            if (capturing && i == speedRow) value = "Press a binding...";
+            else if (i == 0) value = draft.speedLabel();
+            else if (i == 1) value = draft.toggleSpeed ? "Toggle" : "Hold";
+            else if (i == 2) value = draft.speedAudio && draft.speedSteps ? "Accelerated" : "Muted";
+            else if (i == 3) value = draft.speedIndicator ? "On" : "Off";
+            else if (i == 4) value = draft.speedKey ? SDL_GetScancodeName(draft.speedKey) : "Unassigned";
+            else if (i == 5) {
+                if (draft.speedPad == Settings::rightTrigger) badge(r,280,y,"R2");
+                else if (draft.speedPad == Settings::leftTrigger) badge(r,280,y,"L2");
+                else if (draft.speedPad >= 0) glyph(r,type,static_cast<SDL_GamepadButton>(draft.speedPad),280,y);
+                else value = "Unassigned";
+            }
+            text(280,y,value.substr(0,22),i == speedRow);
+        }
+        text(24,270,!notice.empty() ? notice : "1.5x to 8x in 0.5x steps. Unlimited mutes audio.",true);
+        if (gamepad) {
+            glyph(r,type,SDL_GAMEPAD_BUTTON_SOUTH,24,313);
+            if (capturing) badge(r,342,313,draft.leftStickFree() ? "L3" : "Esc");
+            else glyph(r,type,SDL_GAMEPAD_BUTTON_EAST,342,313);
+        } else {
+            badge(r,24,313,"Enter");
+            badge(r,342,313,"Esc");
+        }
+        text(88,313,"Select");
+        text(392,313,"Back");
+        return !present || SDL_RenderPresent(r);
+    }
     text(24, 16, "ROMGARDEN    /    PAUSED", true);
     text(392, 16, gamepad ? "Gamepad" : "Keyboard");
     if (gamepad) {
@@ -472,7 +631,7 @@ bool Menu::draw(SDL_Renderer* r, SDL_Gamepad* pad) const {
     if (page == 3) {
         text(24, 72, "Playing   " + std::to_string(profile) + " / " + names[profile], true);
         for (int i = 0; i < int(std::size(saveRows)); ++i) {
-            int y = 104 + i * 25;
+            int y = 94 + i * 16;
             if (row == i) {
                 SDL_FRect bar{18.f, float(y - 4), 444.f, 16.f};
                 SDL_SetRenderDrawColor(r, 35, 52, 65, 255);
@@ -483,15 +642,23 @@ bool Menu::draw(SDL_Renderer* r, SDL_Gamepad* pad) const {
             if (i == 0 || i == 1 || i == 2 || i == 4) text(434, y, ">", row == i);
         }
     }
-    for (int i = 0; page != 3 && i < rows + 3; ++i) {
-        int y = 64 + i * (page ? 16 : 15);
+    for (int i = 0; page != 3 && i < resetRow + 2; ++i) {
+        int y = 64 + i * (page ? 15 : 14);
         if (row == i) {
             SDL_FRect bar{18.f, float(y - 4), 444.f, 16.f};
             SDL_SetRenderDrawColor(r, 35, 52, 65, 255);
             SDL_RenderFillRect(r, &bar);
             text(24, y, ">", true);
         }
-        text(42, y, i == rows ? (page == 2 ? "Exit game (hold)" : "Exit game") : i == rows + 1 ? "Reset this page" : i == rows + 2 ?
+        if (page && i == rows + 1) {
+            text(42,y,"Take screenshot",row == i);
+            if (capturing && row == i) text(280,y,"Press input",true);
+            else if (page == 1) text(280,y,draft.shotKey ? SDL_GetScancodeName(draft.shotKey) : "Unassigned",row == i);
+            else if (draft.shotPad >= 0) glyph(r,type,draft.shotPad,280,y);
+            else text(280,y,"Unassigned",row == i);
+            continue;
+        }
+        text(42, y, i == rows ? (page == 2 ? "Exit game (hold)" : "Exit game") : i == resetRow ? "Reset this page" : i == resetRow + 1 ?
             "Save and exit" : page ? actions[order[i]] : options[i], row == i);
         if (i == rows && page) {
             if (row == i && capturing) text(280,y,"Press a binding...",true);
@@ -508,7 +675,7 @@ bool Menu::draw(SDL_Renderer* r, SDL_Gamepad* pad) const {
             glyph(r, type, draft.buttons[order[i]], 280, y);
             continue;
         } else value = option(draft, i);
-        if (!page && i == 0) {
+        if (!page && i == 1) {
             float level = 120.f * draft.volume / 100.f;
             SDL_FRect track{280, float(y + 2), 120, 4};
             SDL_SetRenderDrawColor(r, 78, 96, 114, 255);
@@ -540,7 +707,7 @@ bool Menu::draw(SDL_Renderer* r, SDL_Gamepad* pad) const {
             text(32, 208, "Unsaved progress will be lost.");
             prompt(32,262,SDL_GAMEPAD_BUTTON_SOUTH,"Enter","Confirm");
             prompt(300,262,SDL_GAMEPAD_BUTTON_EAST,"Esc","Cancel");
-            return SDL_RenderPresent(r);
+            return !present || SDL_RenderPresent(r);
         }
         if (renaming) {
             text(24, 22, "Rename profile " + std::to_string(target), true);
@@ -569,7 +736,7 @@ bool Menu::draw(SDL_Renderer* r, SDL_Gamepad* pad) const {
             }
             text(24,278,notice.empty() ? "Use up to 22 characters." : notice,true);
             prompt(316,314,SDL_GAMEPAD_BUTTON_EAST,"Esc","Cancel");
-            return SDL_RenderPresent(r);
+            return !present || SDL_RenderPresent(r);
         }
         bool profiles = pending == SaveAction::Switch;
         bool restore = pending == SaveAction::Recover;
@@ -611,13 +778,15 @@ bool Menu::draw(SDL_Renderer* r, SDL_Gamepad* pad) const {
         text(24,267,notice.empty() ? help : notice.substr(0,53),true);
         prompt(24,313,SDL_GAMEPAD_BUTTON_SOUTH,"Enter",profiles ? "Select" : "Confirm");
         prompt(315,313,SDL_GAMEPAD_BUTTON_EAST,"Esc","Cancel");
-        return SDL_RenderPresent(r);
+        return !present || SDL_RenderPresent(r);
     }
-    if (confirmExit) {
+    if (confirmExit || confirmRestart || confirmShortcut) {
         SDL_SetRenderDrawColor(r, 16, 21, 31, 255);
         SDL_RenderClear(r);
-        text(48,122,"Exit game?",true);
-        text(48,148,"Unsaved progress and settings will be lost.");
+        text(48,122,confirmRestart ? "Restart this game?" :
+            confirmShortcut ? "Create a desktop shortcut?" : "Exit game?",true);
+        text(48,148,confirmShortcut ? "Launch this game with profile " + std::to_string(profile) + "." :
+            confirmRestart ? "Unsaved game progress will be lost." : "Unsaved progress and settings will be lost.");
         if (gamepad) {
             glyph(r,type,SDL_GAMEPAD_BUTTON_SOUTH,48,186);
             glyph(r,type,SDL_GAMEPAD_BUTTON_EAST,280,186);
@@ -625,9 +794,9 @@ bool Menu::draw(SDL_Renderer* r, SDL_Gamepad* pad) const {
             badge(r,48,186,"Enter");
             badge(r,280,186,"Esc");
         }
-        text(114,186,"Exit game");
+        text(114,186,confirmShortcut ? "Create" : confirmRestart ? "Restart" : "Exit game");
         text(332,186,"Cancel");
-        return SDL_RenderPresent(r);
+        return !present || SDL_RenderPresent(r);
     }
     if (!notice.empty()) text(24, 282, notice.substr(0,53), true);
     else if (disconnected) text(24, 282, pad ? "Reconnected. Resume when ready." :
@@ -636,14 +805,18 @@ bool Menu::draw(SDL_Renderer* r, SDL_Gamepad* pad) const {
         constexpr const char* help[] = {"Choose a playthrough or rename a profile.",
             "Capture this exact moment in a state slot.", "Return to a moment saved in a state slot.",
             "Copy the progress saved through the game menu.", "Restart from an earlier in-game save.",
+            "Save the game image without menu graphics.", "View this game's screenshots in File Explorer.",
+            "Open this game and profile directly from Windows.",
+            "Reboot with the current in-game save.", "Close the Player.",
             "Return to gameplay."};
         text(24,282,help[row],true);
     }
+    else if (page && row == rows + 1) text(24,282,"Capture the game image without pausing.",true);
     else if (page && row == rows) text(24,282,page == 2 ? "Hold for 1 second to open the exit prompt." :
         "Press during gameplay to open the exit prompt.",true);
     else if (page) text(24, 282, "Assigning a used button swaps the two bindings.", true);
     if (capturing) {
-        badge(r, 24, 317, gamepad ? "R3" : "Esc");
+        badge(r, 24, 317, gamepad && draft.leftStickFree() ? "L3" : "Esc");
         text(72, 317, "Cancel binding");
     } else if (gamepad) {
         glyph(r, type, SDL_GAMEPAD_BUTTON_SOUTH, 24, 317);
@@ -656,5 +829,5 @@ bool Menu::draw(SDL_Renderer* r, SDL_Gamepad* pad) const {
         badge(r, 306, 317, "Esc");
         text(350, 317, "Save and exit");
     }
-    return SDL_RenderPresent(r);
+    return !present || SDL_RenderPresent(r);
 }

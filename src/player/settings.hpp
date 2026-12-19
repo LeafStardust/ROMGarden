@@ -7,6 +7,16 @@ struct Settings {
     static constexpr int leftTrigger = -2, rightTrigger = -3;
     SDL_Scancode exitKey = SDL_SCANCODE_ESCAPE;
     int exitPad = leftTrigger;
+    SDL_Scancode speedKey = SDL_SCANCODE_SPACE;
+    int speedPad = rightTrigger;
+    SDL_Scancode shotKey = SDL_SCANCODE_F12;
+    SDL_GamepadButton shotPad = SDL_GAMEPAD_BUTTON_RIGHT_STICK;
+    int speedSteps = 4; // half-speed units, zero is uncapped
+    bool toggleSpeed{}, speedAudio = true, speedIndicator = true;
+    std::string speedLabel() const {
+        if (!speedSteps) return "Unlimited";
+        return std::to_string(speedSteps / 2) + (speedSteps % 2 ? ".5x" : "x");
+    }
     int volume = 70;
     bool startupHints = true;
     bool muted = false;
@@ -29,6 +39,11 @@ struct Settings {
         SDL_GAMEPAD_BUTTON_DPAD_LEFT, SDL_GAMEPAD_BUTTON_DPAD_RIGHT,
         SDL_GAMEPAD_BUTTON_SOUTH, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER};
 
+    bool leftStickFree() const {
+        constexpr auto stick = SDL_GAMEPAD_BUTTON_LEFT_STICK;
+        for (auto b : buttons) if (b == stick) return false;
+        return exitPad != stick && speedPad != stick && shotPad != stick;
+    }
     static Settings load(const std::filesystem::path& file);
     void save(const std::filesystem::path& file) const;
     bool operator==(const Settings&) const = default;
@@ -38,12 +53,27 @@ inline bool reserved(SDL_Scancode key) {
     return key == SDL_SCANCODE_ESCAPE || key == SDL_SCANCODE_F1;
 }
 inline bool reserved(SDL_GamepadButton button) {
-    return button == SDL_GAMEPAD_BUTTON_TOUCHPAD || button == SDL_GAMEPAD_BUTTON_RIGHT_STICK;
+    return button == SDL_GAMEPAD_BUTTON_TOUCHPAD;
 }
 
 struct Playback {
     bool paused;
     float gain;
+};
+
+struct FastForward {
+    bool active{}, held{};
+    void update(bool allowed, bool down, bool toggle) {
+        if (!allowed) active = false;
+        else if (toggle) {
+            if (down && !held) active = !active;
+        } else active = down && (!held || active);
+        held = down;
+    }
+    Uint64 period(Uint64 base, int steps) const {
+        if (!active) return base;
+        return steps ? base * 2 / steps : 0;
+    }
 };
 inline Playback playback(const Settings& s, bool focused, bool minimized, bool menu) {
     bool pause = menu || (minimized && s.pauseMinimized) || (!focused && s.pauseBackground);
