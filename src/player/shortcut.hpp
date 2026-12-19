@@ -6,5 +6,6 @@ namespace shortcuts {
 using Path = std::filesystem::path;
 void setIcon(SDL_Window* window, const Path& game);
 Path desktop();
+void openFolder(const Path& directory);
 Path create(const Path& destination, const Path& rom, const Path& game, int profile);
 }

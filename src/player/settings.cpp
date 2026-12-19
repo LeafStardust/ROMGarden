@@ -71,6 +71,14 @@ Settings Settings::load(const fs::path& file) {
             std::ranges::find(s.keys, s.speedKey) != s.keys.end()) s.speedKey = SDL_SCANCODE_UNKNOWN;
         if (s.speedPad == s.exitPad || (s.speedPad >= 0 && reserved(static_cast<SDL_GamepadButton>(s.speedPad))) ||
             std::ranges::find(s.buttons, s.speedPad) != s.buttons.end()) s.speedPad = SDL_GAMEPAD_BUTTON_INVALID;
+        if (j.contains("shotKey")) s.shotKey = static_cast<SDL_Scancode>(
+            number(j, "shotKey", 0, SDL_SCANCODE_COUNT-1));
+        if (j.contains("shotPad")) s.shotPad = static_cast<SDL_GamepadButton>(
+            number(j, "shotPad", SDL_GAMEPAD_BUTTON_INVALID, SDL_GAMEPAD_BUTTON_COUNT-1));
+        if (reserved(s.shotKey) || s.shotKey == s.exitKey || s.shotKey == s.speedKey ||
+            std::ranges::find(s.keys, s.shotKey) != s.keys.end()) s.shotKey = SDL_SCANCODE_UNKNOWN;
+        if (reserved(s.shotPad) || s.shotPad == s.exitPad || s.shotPad == s.speedPad ||
+            std::ranges::find(s.buttons, s.shotPad) != s.buttons.end()) s.shotPad = SDL_GAMEPAD_BUTTON_INVALID;
         return s;
     } catch (const std::exception&) {
         throw std::runtime_error("Cannot read Config/player.json. Move it aside to restore defaults.");
@@ -92,6 +100,8 @@ void Settings::save(const fs::path& file) const {
     j["speedSteps"] = speedSteps;
     j["speedKey"] = int(speedKey);
     j["speedPad"] = speedPad;
+    j["shotKey"] = int(shotKey);
+    j["shotPad"] = int(shotPad);
     j["toggleSpeed"] = toggleSpeed;
     j["speedAudio"] = speedAudio;
     j["speedIndicator"] = speedIndicator;

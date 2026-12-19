@@ -61,6 +61,8 @@ void play(const fs::path& path, bool test, int profile) {
     auto checkpoint = next;
     Session session{player, dll, game, rom, capacity, std::move(core), std::move(save), fs::absolute(path)};
     while (player.poll()) {
+        if (!player.menu.active && player.menu.action == SaveAction::Screenshot)
+            session.processMenu();
         if (player.paused) {
             if (checkpoint != 0) {
                 session.save->flush(session.core->saveRam());

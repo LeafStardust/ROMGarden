@@ -3,7 +3,7 @@
 #include <string>
 #include <vector>
 
-enum class SaveAction { None, Switch, Store, Load, Backup, Recover, Rename, Screenshot, Restart, Shortcut };
+enum class SaveAction { None, Switch, Store, Load, Backup, Recover, Rename, Screenshot, OpenScreenshots, Restart, Shortcut };
 
 struct StartupHint {
     bool dismissed{}, gamepad{};

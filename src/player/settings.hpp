@@ -9,6 +9,8 @@ struct Settings {
     int exitPad = leftTrigger;
     SDL_Scancode speedKey = SDL_SCANCODE_SPACE;
     int speedPad = rightTrigger;
+    SDL_Scancode shotKey = SDL_SCANCODE_F12;
+    SDL_GamepadButton shotPad = SDL_GAMEPAD_BUTTON_RIGHT_STICK;
     int speedSteps = 4; // half-speed units, zero is uncapped
     bool toggleSpeed{}, speedAudio = true, speedIndicator = true;
     std::string speedLabel() const {
@@ -37,6 +39,11 @@ struct Settings {
         SDL_GAMEPAD_BUTTON_DPAD_LEFT, SDL_GAMEPAD_BUTTON_DPAD_RIGHT,
         SDL_GAMEPAD_BUTTON_SOUTH, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER};
 
+    bool leftStickFree() const {
+        constexpr auto stick = SDL_GAMEPAD_BUTTON_LEFT_STICK;
+        for (auto b : buttons) if (b == stick) return false;
+        return exitPad != stick && speedPad != stick && shotPad != stick;
+    }
     static Settings load(const std::filesystem::path& file);
     void save(const std::filesystem::path& file) const;
     bool operator==(const Settings&) const = default;
@@ -46,7 +53,7 @@ inline bool reserved(SDL_Scancode key) {
     return key == SDL_SCANCODE_ESCAPE || key == SDL_SCANCODE_F1;
 }
 inline bool reserved(SDL_GamepadButton button) {
-    return button == SDL_GAMEPAD_BUTTON_TOUCHPAD || button == SDL_GAMEPAD_BUTTON_RIGHT_STICK;
+    return button == SDL_GAMEPAD_BUTTON_TOUCHPAD;
 }
 
 struct Playback {

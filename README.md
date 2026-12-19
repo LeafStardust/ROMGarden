@@ -14,7 +14,8 @@ An offline, single-player Windows x64 ROM player. The v0.4.0 draft runs GB, GBC 
 | A / B | Z / X | Cross / Circle (south / east) |
 | L / R | A / S | L1 / R1 |
 | Start / Select | Enter / Backspace | Options / Create |
-| Pause and configure | F1 | Touchpad click or right-stick click |
+| Pause and configure | F1 | Touchpad click or unassigned left-stick click (L3) |
+| Take screenshot | F12 | Right-stick click (R3) |
 | Fast-forward | Hold Space | Hold R2 |
 | Exit during gameplay | Esc | Hold L2 for one second |
 
@@ -22,7 +23,9 @@ An offline, single-player Windows x64 ROM player. The v0.4.0 draft runs GB, GBC 
 
 Hold Space or R2 for 2× speed. Open **Playback → Fast-forward** to select Hold or Toggle, change bindings, hide the indicator or adjust speed in 0.5× steps from 1.5× to 8×. One step above 8× selects Unlimited. Speed depends on the PC and game. Fast-forward uses accelerated audio by default, which raises pitch. Choose Muted for silence. Unlimited always mutes. Pausing, disconnecting the controller or switching windows cancels acceleration. If an existing binding uses Space or R2, choose a free input in Fast-forward.
 
-The **Saves** tab opens over the paused game. **Take screenshot** saves the original game image without the menu in `Data/<ROM SHA-256>/Screenshots`. **Restart game** asks before rebooting. Save through the game first.
+The **Saves** tab opens over the paused game. **Take screenshot** saves the original game image without the menu in `Data/<ROM SHA-256>/Screenshots`. Choose **Open screenshots folder** to view the files in Explorer. F12 and R3 capture during gameplay without pausing. Remap them in **Keyboard** and **Gamepad**. Existing bindings take priority.
+
+**Restart game** asks before rebooting. Save through the game first.
 
 Choose **Create desktop shortcut** and confirm to make a Windows shortcut for the current game and profile. The shortcut opens the Player directly with its own generated game icon. Existing shortcuts are preserved. Moving the Player, ROM or Data folder can break links. Remove the stale shortcut and create it again. Keep shortcuts private because they contain local paths.
 
@@ -44,7 +47,7 @@ Settings apply on resume and persist in `Config/player.json` beside the Player. 
 
 ## Profiles, states and recovery
 
-Save through the game before switching profiles or restoring progress. Press F1, touchpad or R3 to open **Saves**, the first tab. The top line identifies the playing profile. Open an action with Enter or ×. Choose an item with arrows, D-pad or left stick. Confirm with Enter or × and cancel with Esc or ○.
+Save through the game before switching profiles or restoring progress. Press F1 or click the touchpad to open **Saves**, the first tab. The top line identifies the playing profile. Open an action with Enter or ×. Choose an item with arrows, D-pad or left stick. Confirm with Enter or × and cancel with Esc or ○.
 
 - **Switch profile** opens a list of nine profiles. Select a different profile, review the current and destination names, then confirm to restart. Cancel returns to the list without switching. The Player remembers the last profile. An explicit launch such as `ROMGarden.Player.exe "game.gba" --profile 2` lets you open another profile alongside the first. One profile can only have one writer.
 - **Rename** the highlighted profile with F2 or Square. Type up to 22 printable ASCII characters and press Enter. On a controller, choose characters with ×, use Triangle to delete, R1 to change case and Options to save the name. Renaming keeps the same profile ID and does not switch games.

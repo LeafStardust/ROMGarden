@@ -49,6 +49,9 @@ struct Player : Host {
     bool exitArmed{}, exitHeld{};
     Uint64 exitStart{};
 
+    Uint64 shotUntil{};
+    bool shotSaved{};
+
     bool exitShortcut(bool down, Uint64 now) {
         if (!down) {
             exitArmed = true;
@@ -130,6 +133,14 @@ struct Player : Host {
             SDL_SetRenderDrawColor(renderer,133,224,178,255);
             SDL_RenderDebugText(renderer,7,6,label.c_str());
             SDL_SetRenderDrawColor(renderer,0,0,0,255);
+        }
+        if (SDL_GetTicks() < shotUntil) {
+            SDL_FRect bar{0, float(height)-16, 148, 16};
+            SDL_SetRenderDrawColor(renderer, 20, 29, 39, 255);
+            SDL_RenderFillRect(renderer, &bar);
+            SDL_SetRenderDrawColor(renderer, 235, 240, 245, 255);
+            SDL_RenderDebugText(renderer, 4, bar.y + 4, shotSaved ? "Screenshot saved" : "Screenshot failed");
+            SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
         }
         if (!SDL_RenderPresent(renderer)) failed = true;
     }
@@ -276,8 +287,13 @@ struct Player : Host {
                 if (menu.quit) return false;
                 if (menu.action != SaveAction::None) break;
             } else if ((key && e.key.scancode == SDL_SCANCODE_F1) ||
-                       (button && reserved(static_cast<SDL_GamepadButton>(e.gbutton.button)))) {
+                       (button && (reserved(static_cast<SDL_GamepadButton>(e.gbutton.button)) ||
+                        (e.gbutton.button == SDL_GAMEPAD_BUTTON_LEFT_STICK && settings.leftStickFree())))) {
                 menu.open(settings);
+            } else if ((key && settings.shotKey && e.key.scancode == settings.shotKey) ||
+                       (button && e.gbutton.button == settings.shotPad)) {
+                menu.action = SaveAction::Screenshot;
+                break;
             } else if (key && e.key.scancode == settings.exitKey) {
                 menu.requestExit(settings, false);
                 break;

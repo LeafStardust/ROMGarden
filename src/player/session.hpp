@@ -27,7 +27,10 @@ struct Session {
                 menu.notice = "Desktop shortcut created for this profile.";
             } else if (action == SaveAction::Restart) {
                 restart = true;
+            } else if (action == SaveAction::OpenScreenshots) {
+                shortcuts::openFolder(game / "Screenshots");
             } else if (action == SaveAction::Screenshot) {
+                player.shotSaved = false;
                 if (player.frame.empty()) throw std::runtime_error("Wait for the first game frame.");
                 auto dir = game / "Screenshots";
                 fs::create_directories(dir);
@@ -40,7 +43,8 @@ struct Session {
                 bool ok = SDL_SaveBMP(image, reinterpret_cast<const char*>(path.u8string().c_str()));
                 SDL_DestroySurface(image);
                 check(ok);
-                menu.notice = "Saved in Data/" + game.filename().string().substr(0,8) + ".../Screenshots";
+                player.shotSaved = true;
+                menu.notice = "Saved. Choose Open screenshots folder to view.";
             } else if (action == SaveAction::Rename) {
                 save->renameProfile(menu.target, menu.editName);
                 menu.notice = "Profile name saved.";
@@ -88,6 +92,8 @@ struct Session {
             if (!core) throw;
             menu.notice = e.what();
         }
+        if (!menu.active && action == SaveAction::Screenshot)
+            player.shotUntil = SDL_GetTicks() + 1500;
         if (restart) {
             // Unload all mGBA globals before opening another profile.
             core.reset();

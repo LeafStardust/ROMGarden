@@ -1,6 +1,7 @@
 #define NOMINMAX
 #include "shortcut.hpp"
 #include <windows.h>
+#include <shellapi.h>
 #include <shlobj.h>
 #include <wrl/client.h>
 #include <array>
@@ -10,6 +11,13 @@
 
 namespace shortcuts {
 namespace fs = std::filesystem;
+
+void openFolder(const Path& directory) {
+    fs::create_directories(directory);
+    if (reinterpret_cast<INT_PTR>(ShellExecuteW(nullptr, L"open", fs::absolute(directory).c_str(),
+                                               nullptr, nullptr, SW_SHOWNORMAL)) <= 32)
+        throw std::runtime_error("Could not open the screenshots folder.");
+}
 using Microsoft::WRL::ComPtr;
 
 namespace {
