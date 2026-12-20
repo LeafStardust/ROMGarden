@@ -35,6 +35,13 @@ public:
             if (result != WAIT_TIMEOUT) return Failed;
             EnumWindows(locate, reinterpret_cast<LPARAM>(this));
             if (window && IsWindow(window)) {
+                if (!IsWindowVisible(window)) {
+                    DWORD pid = 0;
+                    GetWindowThreadProcessId(window, &pid);
+                    AllowSetForegroundWindow(pid);
+                    PostMessageW(window, WM_APP + 71, 0, 0);
+                    return Activated;
+                }
                 if (IsIconic(window)) ShowWindow(window, SW_RESTORE);
                 SetForegroundWindow(window);
                 return Activated;

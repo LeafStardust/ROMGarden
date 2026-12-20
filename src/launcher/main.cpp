@@ -1,5 +1,6 @@
 #include "catalog.hpp"
 #include "instance.hpp"
+#include "sessions.hpp"
 #include "actions.hpp"
 #include "library.hpp"
 #include <QApplication>
@@ -106,7 +107,9 @@ int main(int argc, char** argv) {
     }
     Catalog catalog(smoke ? temp->path() : app.applicationDirPath());
     Actions actions(catalog, smoke ? temp->path() : app.applicationDirPath());
-    QQuickView view;
+    LibraryView view;
+    Sessions sessions(catalog,view,smoke ? temp->path() : app.applicationDirPath(),smoke);
+    view.rootContext()->setContextProperty("sessions", &sessions);
     view.rootContext()->setContextProperty("actions", &actions);
     view.rootContext()->setContextProperty("catalog", &catalog);
     view.setTitle("ROMGarden");
@@ -120,7 +123,13 @@ int main(int argc, char** argv) {
     Controller controller;
     QTimer poll;
     QObject::connect(&poll, &QTimer::timeout, [&] { controller.poll(view); });
-    if (!smoke) poll.start(30);
+    if (!smoke) {
+        poll.start(30);
+        QObject::connect(&view,&QWindow::visibleChanged,[&](bool visible) {
+            if (visible) poll.start(30);
+            else poll.stop();
+        });
+    }
     if (smoke) QTimer::singleShot(700, [&] {
         auto image = view.grabWindow();
         const bool preview = app.arguments().contains("--preview");
@@ -156,7 +165,18 @@ int main(int argc, char** argv) {
         ok &= view.rootObject()->property("details").toBool();
         ok &= view.rootObject()->property("managed").toBool();
         if (preview) view.grabWindow().save("managed.png");
-        key(Qt::Key_Escape);
+        // Launch the generated managed game via the same menu used on desktop.
+        QEventLoop session;
+        bool hidden = false;
+        auto visibility = QObject::connect(&view,&QWindow::visibleChanged,[&](bool shown) {
+            if (!shown) hidden = true;
+            else if (hidden) session.quit();
+        });
+        QTimer::singleShot(10000,&session,&QEventLoop::quit);
+        key(Qt::Key_Return);
+        session.exec();
+        QObject::disconnect(visibility);
+        if (!hidden || !view.isVisible()) { app.exit(9); return; }
         key(Qt::Key_F);
         key(Qt::Key_E);
         ok &= catalog.games().size() == 1;

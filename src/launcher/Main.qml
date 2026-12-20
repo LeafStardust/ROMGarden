@@ -20,14 +20,15 @@ Rectangle {
     property int choice: 0
     property bool managed: !!game && game.source === "Managed"
     property var commands: importing ? [["Import ROM","import"],["Apply patch to a base ROM","patched"],["Scan folder","folder"]] :
-        managed ? [["Show active ROM","show"],["Update ROM","update"],["Apply patch","patch"],["Roll back","rollback"],
+        managed ? [["Play","play"],["Show active ROM","show"],["Update ROM","update"],["Apply patch","patch"],["Roll back","rollback"],
                    ["Rename","rename"],["Change cover","cover"],["Toggle favourite","star"]] :
-                  [["Import a managed copy","import"],["Show ROM","show"],["Toggle favourite","star"]]
+                  [["Play","play"],["Import a managed copy","import"],["Show ROM","show"],["Toggle favourite","star"]]
     function perform(action, url) {
         let id = importing || action === "drop" || !game ? "" : game.id
         details = false
         importing = false
         if (action === "star") { star(); return }
+        if (action === "play") { sessions.play(id); root.forceActiveFocus(); return }
         if (actions.run(action,id,url || "")) {
             search.clear()
             platform = 0
@@ -427,7 +428,7 @@ Rectangle {
             Label {
                 x: 28; y: 86; width: 464; color: root.quiet
                 text: root.importing ? "Import a copy. Your original files stay where they are." :
-                      root.game && root.game.available ? "Open the ROM with ROMGarden.Player.exe to play." : "ROM file missing"
+                      root.game && root.game.available ? "Play starts the game with your last selected profile." : "ROM file missing"
             }
             Column {
                 x: 28; y: 124; spacing: 6
