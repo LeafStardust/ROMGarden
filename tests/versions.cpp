@@ -91,8 +91,23 @@ void versions() {
     Catalog catalog(root.path());
     CHECK(catalog.games().size() == 3 && catalog.duplicate("test",rom.sha).contains("Identical"));
     QProcess player;
-    player.start(QCoreApplication::applicationDirPath()+"/ROMGarden.Player.exe",{game.romPath(),"--smoke"});
-    CHECK(player.waitForFinished(15000) && player.exitCode() == 0);
+    auto environment = QProcessEnvironment::systemEnvironment();
+    environment.insert("SDL_VIDEO_DRIVER","dummy");
+    environment.insert("SDL_AUDIO_DRIVER","dummy");
+    environment.insert("SDL_RENDER_DRIVER","software");
+    player.setProcessEnvironment(environment);
+    auto launch = [&](const Entry& entry, bool active) {
+        player.start(QCoreApplication::applicationDirPath()+"/ROMGarden.Player.exe",{entry.romPath(),"--smoke"});
+        CHECK(player.waitForFinished(15000));
+        auto error = player.readAllStandardError();
+        if (player.exitStatus() != QProcess::NormalExit || (player.exitCode() == 0) != active) {
+            std::cerr << "Player exit " << player.exitCode() << " after "
+                      << entry.meta["history"].toArray().size() << " changes: " << error.constData() << '\n';
+            throw std::runtime_error("Managed launch failed");
+        }
+        if (!active) CHECK(error.contains("inactive"));
+    };
+    launch(game,true);
     QString save = "/Profiles/default/Saves/game.sav";
     QString state = "/Profiles/default/States/quick.state";
     CHECK(get(game.dataPath()+save).size() == 8192);
@@ -135,10 +150,8 @@ void versions() {
     fails([&]{ rollback(redo,previous(redo)); });
     CHECK(load(redo.dir).meta == redo.meta && get(redo.dataPath()+save) == QByteArray(8192,'z'));
     CHECK(get(file) == gb && get(originalSave) == QByteArray(8192,'o'));
-    player.start(QCoreApplication::applicationDirPath()+"/ROMGarden.Player.exe",{game.romPath(),"--smoke"});
-    CHECK(player.waitForFinished(15000) && player.exitCode() != 0);
-    player.start(QCoreApplication::applicationDirPath()+"/ROMGarden.Player.exe",{redo.romPath(),"--smoke"});
-    CHECK(player.waitForFinished(15000) && player.exitCode() == 0);
+    launch(game,false);
+    launch(redo,true);
 }
 
 int main(int argc,char** argv) {
