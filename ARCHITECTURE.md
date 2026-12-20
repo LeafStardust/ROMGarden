@@ -48,6 +48,8 @@ Use C++20, CMake and GitHub Actions on Windows x64. The library uses Qt 6.8.3 Qu
 
 ### Launch and exit
 
+In v0.7.0, Play resolves the selected catalog ID to the active ROM path. The detached Player checks the managed revision and locks the last selected profile as it does for direct launches. A per-launch Windows event signals the first rendered frame. The library tracks only its own child process handles, stops controller polling while hidden and stores both tray preferences in Config/library.ini. Closing the library releases monitoring handles without terminating games. Reopening the library does not attach to existing games. Explicit Resume, passing IDs across processes and persistent session reconciliation remain proposals.
+
 In v0.5.0 each portable directory has one library window per Windows session. Reopening the launcher restores and focuses that window. Player processes remain independent.
 
 1. Resolve a game ID and profile. Play boots the original title screen by default. Resume explicitly loads a compatible previous state. Allow a configurable preference. Create a default profile on first play and remember the last selection.
