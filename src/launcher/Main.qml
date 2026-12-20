@@ -16,6 +16,27 @@ Rectangle {
     function openPlatforms() { highlighted = platform; platformOpen = true }
     function selectPlatform(i) { platformOpen = false; platform = i; update() }
     property bool details: false
+    property bool importing: false
+    property int choice: 0
+    property bool managed: !!game && game.source === "Managed"
+    property var commands: importing ? [["Import ROM","import"],["Apply patch to a base ROM","patched"],["Scan folder","folder"]] :
+        managed ? [["Show active ROM","show"],["Update ROM","update"],["Apply patch","patch"],["Roll back","rollback"],
+                   ["Rename","rename"],["Change cover","cover"],["Toggle favourite","star"]] :
+                  [["Import a managed copy","import"],["Show ROM","show"],["Toggle favourite","star"]]
+    function perform(action, url) {
+        let id = importing || action === "drop" || !game ? "" : game.id
+        details = false
+        importing = false
+        if (action === "star") { star(); return }
+        if (actions.run(action,id,url || "")) {
+            search.clear()
+            platform = 0
+            choose(0)
+        }
+        root.forceActiveFocus()
+    }
+    onDetailsChanged: choice = 0
+    onImportingChanged: choice = 0
     property var systems: ["All platforms", "GB", "GBC", "GBA"]
     property var game: grid.currentItem ? grid.currentItem.modelData : null
     function update() {
@@ -45,7 +66,14 @@ Rectangle {
             event.accepted = true
             return
         }
-        if (details && ![Qt.Key_Escape,Qt.Key_Return,Qt.Key_Enter,Qt.Key_F].includes(event.key)) {
+        if (details || importing) {
+            switch (event.key) {
+            case Qt.Key_Escape: details = false; importing = false; break
+            case Qt.Key_Down: choice = (choice+1)%commands.length; break
+            case Qt.Key_Up: choice = (choice+commands.length-1)%commands.length; break
+            case Qt.Key_Return: case Qt.Key_Enter: perform(commands[choice][1]); break
+            case Qt.Key_F: if (details) star(); break
+            }
             event.accepted = true
             return
         }
@@ -56,6 +84,7 @@ Rectangle {
             break
         case Qt.Key_Return: case Qt.Key_Enter: if (game) details = !details; break
         case Qt.Key_F: star(); break
+        case Qt.Key_I: importing = true; break
         case Qt.Key_V: list = !list; break
         case Qt.Key_F5: rebuild(); break
         case Qt.Key_Q: choose((section+2)%3); break
@@ -163,6 +192,10 @@ Rectangle {
         x: 30; y: 24; spacing: 10
         Sprout {}
         Label { text: "ROMGarden"; font.pixelSize: 24; font.weight: Font.DemiBold }
+    }
+    Button {
+        x: 238; y: 25; selected: true; caption: root.controller ? "+ Import   R3" : "+ Import"
+        onClicked: root.importing = true
     }
     Rectangle {
         x: parent.width-width-200; y: 24; width: 260; height: 38
@@ -345,7 +378,7 @@ Rectangle {
         Label {
             anchors.centerIn: parent; visible: !grid.count
             text: search.text || root.platform ? "No matching games" : root.section === 1 ? "Star a game to add it here" :
-                root.section === 2 ? "No recent games" : "Place .gb, .gbc or .gba files beside ROMGarden.exe, then refresh the library."
+                root.section === 2 ? "No recent games" : "Choose + Import or drop a ROM, patch or folder here."
             color: root.quiet
         }
     }
@@ -357,19 +390,56 @@ Rectangle {
               root.controller ? "L1 / R1   Tabs      Create   Platform      □   Favourite      △   View      ×   Details" :
               "Q / E   Tabs      P   Platform      F   Favourite      Enter   Details"
     }
+    DropArea {
+        anchors.fill: parent
+        enabled: !root.details && !root.importing && !root.platformOpen
+        onDropped: drop => {
+            if (drop.hasUrls && drop.urls.length === 1) {
+                let file = drop.urls[0]
+                drop.acceptProposedAction()
+                Qt.callLater(function() { root.perform("drop", file) })
+            }
+        }
+    }
     Rectangle {
         z: 5
-        visible: root.details && !!root.game
+        visible: root.importing || (root.details && !!root.game)
         anchors.fill: parent; color: "#bb080c14"
-        MouseArea { anchors.fill: parent; onClicked: root.details = false }
+        MouseArea { anchors.fill: parent; onClicked: { root.details = false; root.importing = false } }
         Rectangle {
-            anchors.centerIn: parent; width: 520; height: 250; radius: 14; color: "#1b2533"
+            anchors.centerIn: parent; width: 520; height: 194 + 42*root.commands.length
+            radius: 14; color: "#1b2533"; border.color: "#34465c"
             MouseArea { anchors.fill: parent }
-            Label { x: 28; y: 24; color: root.mint; text: root.game ? root.game.platform + "   /   " + root.game.source : "" }
-            Label { x: 28; y: 58; width: 464; font.pixelSize: 21; maximumLineCount: 2; wrapMode: Text.Wrap; text: root.game ? root.game.title : "" }
-            Label { x: 28; y: 130; color: root.quiet; text: root.game && root.game.available ? "Open the ROM with ROMGarden.Player.exe to play." : "ROM file missing" }
-            Button { x: 28; y: 188; caption: root.game && root.game.starred ? "Remove favourite" : "Add favourite"; onClicked: root.star() }
-            Button { x: 400; y: 188; caption: "Close"; onClicked: root.details = false }
+            Label {
+                x: 28; y: 20; color: root.mint
+                text: root.importing ? "ROMGARDEN   /   LIBRARY" : root.game ? root.game.platform + "   /   " + root.game.source : ""
+            }
+            Label {
+                x: 28; y: 50; width: 464; font.pixelSize: 21; font.weight: Font.DemiBold
+                text: root.importing ? "Add a game" : root.game ? root.game.title : ""
+            }
+            Label {
+                x: 28; y: 86; width: 464; color: root.quiet
+                text: root.importing ? "Import a copy. Your original files stay where they are." :
+                      root.game && root.game.available ? "Open the ROM with ROMGarden.Player.exe to play." : "ROM file missing"
+            }
+            Column {
+                x: 28; y: 124; spacing: 6
+                Repeater {
+                    model: root.commands
+                    Button {
+                        required property int index
+                        required property var modelData
+                        width: 464; selected: root.choice === index
+                        caption: modelData[1] === "star" ? (root.game && root.game.starred ? "Remove favourite" : "Add favourite") : modelData[0]
+                        onClicked: root.perform(modelData[1])
+                    }
+                }
+            }
+            Button {
+                x: 28; y: parent.height-54; width: 464; caption: "Close"
+                onClicked: { root.details = false; root.importing = false }
+            }
         }
     }
 }

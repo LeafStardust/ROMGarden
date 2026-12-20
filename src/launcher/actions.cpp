@@ -1,0 +1,167 @@
+#include "actions.hpp"
+#include "library.hpp"
+#include <QApplication>
+#include <QDateTime>
+#include <QFileDialog>
+#include <QInputDialog>
+#include <QJsonArray>
+#include <QMessageBox>
+#include <QScopedValueRollback>
+#include <QProcess>
+
+namespace {
+const QString roms = "Game Boy ROMs (*.gb *.gbc *.gba)";
+const QString patches = "Local patches (*.ips *.bps *.ups)";
+
+bool confirm(QString title, QString message) {
+    QMessageBox box(QMessageBox::Question,title,{},QMessageBox::Yes | QMessageBox::Cancel);
+    box.setTextFormat(Qt::PlainText);
+    box.setText(message);
+    box.setDefaultButton(QMessageBox::Cancel);
+    return box.exec() == QMessageBox::Yes;
+}
+
+QString titleFor(const QString& initial) {
+    bool ok = false;
+    auto text = QInputDialog::getText(nullptr,"ROMGarden","Game title",QLineEdit::Normal,initial,&ok);
+    return ok ? text.trimmed() : QString{};
+}
+
+QString coverFor(const QString& rom) {
+    QFileInfo file(rom);
+    for (auto ext : {".png",".jpg",".jpeg"}) {
+        auto path = file.dir().filePath(file.completeBaseName()+ext);
+        if (QFileInfo(path).isFile()) return path;
+    }
+    return {};
+}
+
+QString summary(const library::Rom& rom) {
+    return QString("%1   /   %2 bytes   /   SHA-256 %3...").arg(rom.platform)
+        .arg(rom.data.size()).arg(rom.sha.left(12));
+}
+}
+
+bool Actions::importOne(const QString& source, const QString& patch) {
+    if (source.isEmpty()) return false;
+    auto rom = library::inspect(source,patch);
+    auto title = titleFor(QFileInfo(patch.isEmpty() ? source : patch).completeBaseName());
+    if (title.isEmpty()) return false;
+    auto cover = coverFor(patch.isEmpty() ? source : patch);
+    auto warning = catalog.duplicate(title,rom.sha);
+    auto prompt = title + "\n" + summary(rom) + "\n\n";
+    if (!patch.isEmpty()) prompt += "Patch applied to a copy. IPS has no built-in checksum.\n";
+    if (!cover.isEmpty()) prompt += "Copy matching artwork: " + QFileInfo(cover).fileName() + "\n";
+    if (!warning.isEmpty()) prompt += warning + "\n";
+    if (!confirm("Import game",prompt + "Create a separate library copy and keep the original files?")) return false;
+    bool copy = false;
+    if (root.exists("Data/"+rom.sha+"/Profiles")) {
+        auto answer = QMessageBox::question(nullptr,"Existing progress",
+            "Copy matching Player profiles, saves and states? Choose No to start fresh.",
+            QMessageBox::Yes | QMessageBox::No | QMessageBox::Cancel, QMessageBox::Cancel);
+        if (answer == QMessageBox::Cancel) return false;
+        copy = answer == QMessageBox::Yes;
+    }
+    library::importRom(root,rom,title,cover,copy);
+    catalog.rebuild();
+    return true;
+}
+
+bool Actions::manage(const QString& action, const QString& id) {
+    auto file = catalog.path(id);
+    if (file.isEmpty()) throw std::runtime_error("Game unavailable. Refresh the library.");
+    if (action == "import") return importOne(file,{});
+    if (action == "show") {
+        QProcess explorer;
+        explorer.setProgram(qEnvironmentVariable("SystemRoot")+"/explorer.exe");
+        explorer.setNativeArguments("/select,\"" + QDir::toNativeSeparators(file) + "\"");
+        if (!explorer.startDetached()) throw std::runtime_error("Cannot open File Explorer.");
+        return false;
+    }
+    auto dir = QFileInfo(file).dir();
+    if (!dir.cdUp() || !dir.cdUp()) throw std::runtime_error("Invalid game folder.");
+    auto game = library::load(dir);
+    if ("game:"+game.meta["id"].toString() != id || QDir::cleanPath(file) != QDir::cleanPath(game.romPath()))
+        throw std::runtime_error("Game changed. Refresh the library.");
+    auto title = game.meta["title"].toString();
+    if (action == "rollback") {
+        auto history = game.meta["history"].toArray();
+        if (history.isEmpty()) throw std::runtime_error("No earlier versions are available yet.");
+        QStringList labels;
+        for (auto value : history) {
+            auto record = value.toObject();
+            auto time = QDateTime::fromString(record["time"].toString(),Qt::ISODateWithMs);
+            labels << QString("%1.  %2   /   %3").arg(labels.size()+1)
+                .arg(time.toLocalTime().toString("yyyy-MM-dd HH:mm:ss"),record["sha256"].toString().left(12));
+        }
+        bool ok = false;
+        auto item = QInputDialog::getItem(nullptr,"Roll back","Backup time and ROM hash",labels,0,false,&ok);
+        if (!ok || !confirm("Restore version",title+"\n"+item+
+            "\n\nBack up the current game and progress, then restore this ROM, its saves and states?")) return false;
+        library::rollback(game,history.at(labels.indexOf(item)).toObject()["backup"].toString());
+    } else if (action == "rename") {
+        auto next = titleFor(title);
+        if (next.isEmpty() || next == title) return false;
+        auto warning = catalog.duplicate(next,{},id);
+        if (!warning.isEmpty() && !confirm("Duplicate title",warning+"Continue?")) return false;
+        library::edit(game,next,{});
+    } else if (action == "cover") {
+        auto cover = QFileDialog::getOpenFileName(nullptr,"Choose local artwork",{},"Images (*.png *.jpg *.jpeg)");
+        if (cover.isEmpty()) return false;
+        library::edit(game,title,cover);
+    } else if (action == "update" || action == "patch") {
+        bool patch = action == "patch";
+        auto input = QFileDialog::getOpenFileName(nullptr,patch ? "Patch current ROM" : "Choose replacement ROM",
+                                                  {},patch ? patches : roms);
+        if (input.isEmpty()) return false;
+        auto rom = patch ? library::inspect(file,input) : library::inspect(input);
+        if (rom.platform != QFileInfo(file).suffix().toUpper())
+            throw std::runtime_error("Choose the same platform as the current game.");
+        if (rom.sha == game.meta["sha256"].toString())
+            throw std::runtime_error("This ROM is already installed.");
+        auto warning = catalog.duplicate({},rom.sha,id);
+        if (!confirm("Confirm ROM update",title+"\nCurrent: "+QString::number(QFileInfo(file).size())+
+            " bytes   /   SHA-256 "+game.meta["sha256"].toString().left(12)+"...\nNew: "+summary(rom)+
+            "\n"+QFileInfo(input).fileName()+"\n\n"+warning+
+            "Only proceed if this is the same game. A matching save size cannot prove compatibility. "
+            "The current ROM, profiles and states will be backed up. Only native saves and profile names carry forward.\n\nUpdate this game?"))
+            return false;
+        library::update(game,rom);
+    } else return false;
+    catalog.rebuild();
+    return true;
+}
+
+bool Actions::run(QString action, QString id, QUrl dropped) {
+    if (busy) return false;
+    QScopedValueRollback<bool> guard(busy,true);
+    try {
+        if (!id.isEmpty()) return manage(action,id);
+        QString input = dropped.toLocalFile();
+        if (action == "drop" && input.isEmpty()) return false;
+        if (action == "folder" || QFileInfo(input).isDir()) {
+            if (input.isEmpty()) input = QFileDialog::getExistingDirectory(nullptr,"Scan ROM folder");
+            if (input.isEmpty()) return false;
+            auto files = QDir(input).entryInfoList({"*.gb","*.gbc","*.gba"},QDir::Files | QDir::NoSymLinks);
+            if (files.isEmpty()) throw std::runtime_error("No GB, GBC or GBA files in this folder.");
+            if (!confirm("Scan folder",QString("Review %1 games individually? Cancel any import to stop.").arg(files.size())))
+                return false;
+            bool changed = false;
+            for (auto file : files) {
+                if (!importOne(file.absoluteFilePath(),{})) break;
+                changed = true;
+            }
+            return changed;
+        }
+        if (action == "patched" || QStringList{"ips","bps","ups"}.contains(QFileInfo(input).suffix().toLower())) {
+            if (input.isEmpty()) input = QFileDialog::getOpenFileName(nullptr,"Choose patch",{},patches);
+            if (input.isEmpty()) return false;
+            return importOne(QFileDialog::getOpenFileName(nullptr,"Choose original base ROM",{},roms),input);
+        }
+        if (input.isEmpty()) input = QFileDialog::getOpenFileName(nullptr,"Import game",{},roms);
+        return importOne(input,{});
+    } catch (const std::exception& e) {
+        QMessageBox::warning(nullptr,"ROMGarden",QString::fromUtf8(e.what()));
+        return false;
+    }
+}
