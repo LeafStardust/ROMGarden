@@ -1,4 +1,6 @@
 #include "session.hpp"
+#include "../shared/game_lock.hpp"
+#include <nlohmann/json.hpp>
 #include "save.hpp"
 #define SDL_MAIN_HANDLED
 #include <SDL3/SDL_main.h>
@@ -8,7 +10,16 @@
 #include <utility>
 #include <vector>
 
-void play(const fs::path& path, bool test, int profile) {
+void play(const fs::path& inputPath, bool test, int profile, bool inspect) {
+    auto path = fs::weakly_canonical(inputPath);
+    auto version = path.parent_path();
+    auto storage = version.parent_path();
+    auto entry = storage.parent_path();
+    if (!inspect && _wcsicmp(entry.filename().c_str(), L"Backups") == 0 && fs::exists(entry.parent_path() / "game.json"))
+        throw std::runtime_error("Restore this backup through ROMGarden before playing.");
+    bool managed = !inspect && _wcsicmp(storage.filename().c_str(), L"Game") == 0 &&
+        (fs::exists(entry / "game.json") || entry.parent_path().filename() == L"Library");
+    GameLock lock(managed ? entry : fs::path{}, false);
     auto ext = path.extension().wstring();
     std::transform(ext.begin(), ext.end(), ext.begin(), towlower);
     if (ext != L".gb" && ext != L".gbc" && ext != L".gba")
@@ -20,7 +31,7 @@ void play(const fs::path& path, bool test, int profile) {
     std::vector<char> rom(static_cast<size_t>(size));
     if (!input.seekg(0).read(rom.data(), size)) throw std::runtime_error("ROM read failed");
 
-    check(SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMEPAD));
+    if (!inspect) check(SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMEPAD));
     fs::path root = fs::u8path(SDL_GetBasePath());
     Player player;
     player.config = root / "Config/player.json";
@@ -28,7 +39,21 @@ void play(const fs::path& path, bool test, int profile) {
     auto core = std::make_unique<Core>(dll, player);
     auto timing = core->load(rom);
     const size_t capacity = core->saveRam().size();
-    auto game = Save::gameFolder(root, rom);
+    if (inspect) {
+        std::cout << capacity << '\n';
+        return;
+    }
+    auto game = Save::gameFolder(managed ? version : root, rom);
+    if (!managed) fs::create_directories(game);
+    GameLock progress(managed ? fs::path{} : game, false);
+    if (managed) {
+        std::ifstream manifest(entry / "game.json");
+        auto meta = nlohmann::json::parse(manifest);
+        if (meta.at("revision") != version.filename().string() ||
+            meta.at("sha256") != game.filename().string() ||
+            fs::u8path(meta.at("rom").get<std::string>()) != path.filename())
+            throw std::runtime_error("This version is inactive or changed. Open the current ROM from the library.");
+    }
     auto save = std::make_unique<Save>(game, profile ? profile : Save::selected(game), core->version());
     try {
         save->restore(core->saveRam());
@@ -96,19 +121,20 @@ void play(const fs::path& path, bool test, int profile) {
 int wmain(int argc, wchar_t** argv) {
     SDL_SetMainReady();
     bool test = argc >= 3 && std::wstring_view(argv[argc-1]) == L"--smoke";
+    bool inspect = argc == 3 && std::wstring_view(argv[2]) == L"--inspect";
     int result = 0;
     try {
-        int count = argc - int(test);
+        int count = argc - int(test || inspect);
         int profile = 0;
         if (count == 4 && std::wstring_view(argv[2]) == L"--profile" &&
             std::wstring_view(argv[3]).size() == 1 && argv[3][0] >= L'1' && argv[3][0] <= L'9')
             profile = argv[3][0] - L'0';
         else if (count != 2)
             throw std::runtime_error("Drop a ROM onto ROMGarden.Player.exe or use ROM [--profile 1-9]");
-        play(argv[1], test, profile);
+        play(argv[1], test, profile, inspect);
     } catch (const std::exception& e) {
         std::cerr << "ROMGarden: " << e.what() << '\n';
-        if (!test) SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "ROMGarden Player", e.what(), nullptr);
+        if (!test && !inspect) SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "ROMGarden Player", e.what(), nullptr);
         result = 1;
     }
     SDL_Quit();

@@ -1,3 +1,4 @@
+#include "../shared/save_size.hpp"
 #include "save.hpp"
 #define NOMINMAX
 #include <windows.h>
@@ -58,9 +59,7 @@ std::string stamp() {
 }
 
 void validateSize(size_t size, size_t capacity) {
-    // mGBA initially reports 128 KiB while detecting the GBA cartridge's save chip.
-    if (size == capacity && size) return;
-    if (capacity == 131072 && (size == 512 || size == 8192 || size == 32768 || size == 65536)) return;
+    if (compatibleSave(size,capacity)) return;
     throw std::runtime_error("Incompatible save size. Original preserved.");
 }
 }
