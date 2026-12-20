@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(ROMGarden VERSION 0.4.1 LANGUAGES CXX)
+project(ROMGarden VERSION 0.5.0 LANGUAGES CXX)
 include(FetchContent)
 include(ExternalProject)
 
@@ -76,3 +76,36 @@ set_tests_properties(preferences PROPERTIES TIMEOUT 30
 add_test(NAME player COMMAND powershell -NoProfile -ExecutionPolicy Bypass
   -File "${CMAKE_CURRENT_SOURCE_DIR}/tests/smoke.ps1" "$<TARGET_FILE_DIR:ROMGarden.Player>")
 set_tests_properties(player PROPERTIES TIMEOUT 60)
+
+# Qt stays entirely on the launcher side of the process boundary.
+list(PREPEND CMAKE_PREFIX_PATH "${CMAKE_CURRENT_SOURCE_DIR}/build-qt/qt")
+find_package(Qt6 6.8.3 EXACT REQUIRED COMPONENTS Quick Sql)
+add_library(catalog STATIC src/launcher/catalog.cpp src/launcher/catalog.hpp)
+set_target_properties(catalog PROPERTIES AUTOMOC ON)
+target_compile_features(catalog PUBLIC cxx_std_20)
+target_include_directories(catalog PUBLIC src/launcher)
+target_link_libraries(catalog PUBLIC Qt6::Sql)
+add_executable(ROMGarden WIN32 src/launcher/main.cpp)
+target_include_directories(ROMGarden PRIVATE "${sdl_SOURCE_DIR}/include")
+target_link_libraries(ROMGarden PRIVATE catalog Qt6::Quick "${sdl_bin}/SDL3.lib")
+qt_add_resources(ROMGarden ui PREFIX "/" BASE src/launcher FILES src/launcher/Main.qml)
+add_custom_command(TARGET ROMGarden POST_BUILD
+  COMMAND ${CMAKE_COMMAND} -E copy_if_different "${sdl_bin}/SDL3.dll" "$<TARGET_FILE_DIR:ROMGarden>")
+install(TARGETS ROMGarden RUNTIME DESTINATION .)
+get_target_property(qt_core Qt6::Core IMPORTED_LOCATION_RELEASE)
+get_filename_component(qt_bin "${qt_core}" DIRECTORY)
+configure_file(src/launcher/deploy.cmake.in deploy.cmake @ONLY)
+install(SCRIPT "${CMAKE_CURRENT_BINARY_DIR}/deploy.cmake")
+set(CMAKE_INSTALL_SYSTEM_RUNTIME_DESTINATION .)
+include(InstallRequiredSystemLibraries)
+add_executable(catalog_tests tests/catalog.cpp)
+target_link_libraries(catalog_tests PRIVATE catalog)
+add_test(NAME catalog COMMAND catalog_tests)
+add_test(NAME launcher COMMAND ROMGarden --smoke)
+set_tests_properties(catalog launcher PROPERTIES TIMEOUT 45
+  ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:${qt_bin}"
+  ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
+install(FILES licenses/GPL-3.0-only.txt licenses/LGPL-3.0-only.txt DESTINATION Licenses)
+foreach(module qtbase qtdeclarative qtsvg)
+  install(FILES "${qt_bin}/../sbom/${module}-6.8.3.spdx" DESTINATION Licenses)
+endforeach()
