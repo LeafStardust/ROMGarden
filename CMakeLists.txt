@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(ROMGarden VERSION 0.4.0 LANGUAGES CXX)
+project(ROMGarden VERSION 0.4.1 LANGUAGES CXX)
 include(FetchContent)
 include(ExternalProject)
 
@@ -38,7 +38,7 @@ target_include_directories(ROMGarden.Player PRIVATE "${sdl_SOURCE_DIR}/include"
   "${json_SOURCE_DIR}/single_include"
   "${mgba_SOURCE_DIR}/src/platform/libretro")
 set(sdl_bin "${sdl_SOURCE_DIR}/lib/x64")
-target_link_libraries(ROMGarden.Player PRIVATE "${sdl_bin}/SDL3.lib" bcrypt ole32 shell32 uuid)
+target_link_libraries(ROMGarden.Player PRIVATE "${sdl_bin}/SDL3.lib" bcrypt ole32 shell32 uuid gdiplus)
 set(core_file "${CMAKE_BINARY_DIR}/core/$<CONFIG>/mgba_libretro.dll")
 add_dependencies(ROMGarden.Player core)
 add_custom_command(TARGET ROMGarden.Player POST_BUILD
@@ -68,7 +68,7 @@ target_compile_features(player_tests PRIVATE cxx_std_20)
 target_include_directories(player_tests PRIVATE src/player "${sdl_SOURCE_DIR}/include"
   "${mgba_SOURCE_DIR}/src/platform/libretro"
   "${json_SOURCE_DIR}/single_include")
-target_link_libraries(player_tests PRIVATE "${sdl_bin}/SDL3.lib" bcrypt ole32 shell32 uuid)
+target_link_libraries(player_tests PRIVATE "${sdl_bin}/SDL3.lib" bcrypt ole32 shell32 uuid gdiplus)
 add_dependencies(player_tests ROMGarden.Player)
 add_test(NAME preferences COMMAND player_tests)
 set_tests_properties(preferences PROPERTIES TIMEOUT 30

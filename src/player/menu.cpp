@@ -1,3 +1,4 @@
+#include "menu_canvas.hpp"
 #include "menu.hpp"
 #include <algorithm>
 #include <cctype>
@@ -426,28 +427,24 @@ bool Menu::handle(const SDL_Event& e) {
 }
 
 namespace {
-void badge(SDL_Renderer* r, int x, int y, std::string label) {
-    SDL_FRect box{float(x), float(y - 3), float(label.size() * 8 + 12), 14};
-    SDL_SetRenderDrawColor(r, 133, 224, 178, 255);
-    SDL_RenderRect(r, &box);
-    SDL_RenderDebugText(r, float(x + 6), float(y), label.c_str());
+void badge(ui::Canvas& r, int x, int y, std::string label) {
+    SDL_FRect box{float(x), float(y - 2), float(label.size() * 8 + 12), 12};
+    r.color(133, 224, 178);
+    r.outline(box);
+    r.text(float(x + 6), float(y), label);
 }
 
-void glyph(SDL_Renderer* r, SDL_GamepadType type, SDL_GamepadButton button, int x, int y) {
+void glyph(ui::Canvas& r, SDL_GamepadType type, SDL_GamepadButton button, int x, int y) {
     auto label = SDL_GetGamepadButtonLabelForType(type, button);
-    SDL_SetRenderDrawColor(r, 241, 245, 249, 255);
+    r.color(241, 245, 249);
     auto line = [&](int a, int b, int c, int d) {
-        SDL_RenderLine(r, float(x + a), float(y + b), float(x + c), float(y + d));
+        r.line(float(x + a), float(y + b), float(x + c), float(y + d));
     };
     switch (label) {
     case SDL_GAMEPAD_BUTTON_LABEL_CROSS:
         line(2,-1,12,9); line(12,-1,2,9); return;
     case SDL_GAMEPAD_BUTTON_LABEL_CIRCLE:
-        for (int i = -6; i <= 6; ++i) {
-            int j = SDL_lroundf(SDL_sqrtf(float(36 - i*i)));
-            line(7+i,4+j,7+i,4+j); line(7+i,4-j,7+i,4-j);
-            line(7+j,4+i,7+j,4+i); line(7-j,4+i,7-j,4+i);
-        }
+        r.circle(float(x+1),float(y-2));
         return;
     case SDL_GAMEPAD_BUTTON_LABEL_TRIANGLE:
         line(7,-2,0,9); line(0,9,14,9); line(14,9,7,-2); return;
@@ -463,11 +460,11 @@ void glyph(SDL_Renderer* r, SDL_GamepadType type, SDL_GamepadButton button, int 
         auto arm = [&](SDL_GamepadButton direction, int dx, int dy) {
             SDL_FRect rect{float(x + 5 + dx * 4), float(y + 2 + dy * 4), 5, 5};
             if (button == direction) {
-                SDL_SetRenderDrawColor(r, 133, 224, 178, 255);
-                SDL_RenderFillRect(r, &rect);
+                r.color(133, 224, 178);
+                r.fill(rect);
             } else {
-                SDL_SetRenderDrawColor(r, 100, 118, 141, 255);
-                SDL_RenderFillRect(r, &rect);
+                r.color(100, 118, 141);
+                r.fill(rect);
             }
         };
         arm(SDL_GAMEPAD_BUTTON_DPAD_UP, 0, -1);
@@ -475,8 +472,8 @@ void glyph(SDL_Renderer* r, SDL_GamepadType type, SDL_GamepadButton button, int 
         arm(SDL_GAMEPAD_BUTTON_DPAD_LEFT, -1, 0);
         arm(SDL_GAMEPAD_BUTTON_DPAD_RIGHT, 1, 0);
         SDL_FRect center{float(x + 5), float(y + 2), 5, 5};
-        SDL_SetRenderDrawColor(r, 70, 84, 105, 255);
-        SDL_RenderFillRect(r, &center);
+        r.color(70, 84, 105);
+        r.fill(center);
         return;
     }
     bool ps = SDL_GetGamepadButtonLabelForType(type, SDL_GAMEPAD_BUTTON_SOUTH) == SDL_GAMEPAD_BUTTON_LABEL_CROSS;
@@ -526,30 +523,33 @@ bool StartupHint::draw(SDL_Renderer* r, const Settings& settings, SDL_Gamepad* p
     int height = showSpeed ? 66 : 46;
     float scale = std::min({std::max(1.f, SDL_floorf(area.h / 300.f)), area.w / (width + 16), area.h / (height + 16)});
     if (scale <= 0) return true;
-    if (!panel || controller != cachedPad || type != cachedType) {
+    const int pixelWidth = std::max(1, int(SDL_roundf(width * scale)));
+    const int pixelHeight = std::max(1, int(SDL_roundf(height * scale)));
+    if (!panel || controller != cachedPad || type != cachedType ||
+        panel->w != pixelWidth || panel->h != pixelHeight) {
         SDL_DestroyTexture(panel);
-        panel = SDL_CreateTexture(r, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_TARGET, width, height);
-        if (!panel || !SDL_SetRenderTarget(r, panel)) return false;
+        panel = SDL_CreateTexture(r, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, pixelWidth, pixelHeight);
+        if (!panel) return false;
         cachedPad = controller;
         cachedType = type;
-        SDL_SetRenderDrawColor(r, 16, 21, 31, 255);
-        SDL_RenderClear(r);
-        badge(r, 8, 9, open);
-        if (exit.empty()) glyph(r, type, static_cast<SDL_GamepadButton>(settings.exitPad), 8, 29);
-        else badge(r, 8, 29, exit);
-        SDL_SetRenderDrawColor(r, 241, 245, 249, 255);
-        SDL_RenderDebugText(r, float(label), 9, "Settings");
-        SDL_RenderDebugText(r, float(label), 29, controller ? "Exit (hold)" : "Exit");
-        if (showSpeed) {
-            if (speed.empty()) glyph(r,type,static_cast<SDL_GamepadButton>(settings.speedPad),8,49);
-            else badge(r,8,49,speed);
-            SDL_SetRenderDrawColor(r,241,245,249,255);
-            SDL_RenderDebugText(r,float(label),49,"Fast-forward");
-        }
-        if (!SDL_SetRenderTarget(r, nullptr)) return false;
+        if (!ui::paint(panel, scale, [&](ui::Canvas& canvas) {
+            badge(canvas, 8, 9, open);
+            if (exit.empty()) glyph(canvas, type, static_cast<SDL_GamepadButton>(settings.exitPad), 8, 29);
+            else badge(canvas, 8, 29, exit);
+            canvas.color(241, 245, 249);
+            canvas.text(float(label), 9, "Settings");
+            canvas.text(float(label), 29, controller ? "Exit (hold)" : "Exit");
+            if (showSpeed) {
+                if (speed.empty()) glyph(canvas,type,static_cast<SDL_GamepadButton>(settings.speedPad),8,49);
+                else badge(canvas,8,49,speed);
+                canvas.color(241, 245, 249);
+                canvas.text(float(label),49,"Fast-forward");
+            }
+        })) return false;
     }
-    SDL_FRect dest{area.x + area.w - (width + 8) * scale, area.y + area.h - (height + 8) * scale,
-        width * scale, height * scale};
+    SDL_FRect dest{SDL_roundf(area.x + area.w - 8 * scale) - pixelWidth,
+                   SDL_roundf(area.y + area.h - 8 * scale) - pixelHeight,
+                   float(pixelWidth), float(pixelHeight)};
     int w, h;
     SDL_RendererLogicalPresentation mode;
     if (!SDL_GetRenderLogicalPresentation(r, &w, &h, &mode)) return false;
@@ -561,16 +561,41 @@ bool StartupHint::draw(SDL_Renderer* r, const Settings& settings, SDL_Gamepad* p
     return SDL_SetRenderLogicalPresentation(r, w, h, mode) && ok;
 }
 
-bool Menu::draw(SDL_Renderer* r, SDL_Gamepad* pad, bool present) const {
+bool Menu::draw(SDL_Renderer* r, SDL_Gamepad* pad, SDL_Texture** cache) const {
+    int w, h;
+    if (!SDL_SetRenderLogicalPresentation(r, 0, 0, SDL_LOGICAL_PRESENTATION_DISABLED) ||
+        !SDL_GetCurrentRenderOutputSize(r, &w, &h)) return false;
+    if (w <= 0 || h <= 0) return true;
+    float scale = cache ? std::min(w/510.f,h/370.f) : std::min(w/480.f,h/344.f);
+    int width = std::max(1, int(SDL_roundf(480*scale)));
+    int height = std::max(1, int(SDL_roundf(344*scale)));
+    SDL_Texture* local = nullptr;
+    auto& panel = cache ? *cache : local;
+    if (!panel || panel->w != width || panel->h != height) {
+        SDL_DestroyTexture(panel);
+        panel = SDL_CreateTexture(r, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, width, height);
+        if (!panel) return false;
+    }
+    SDL_FRect dest{float((w-width)/2),float((h-height)/2),float(width),float(height)};
+    bool ok = ui::paint(panel, scale, [&](ui::Canvas& canvas) {
+        paint(canvas, pad);
+    });
+    if (!cache) ok = ok && SDL_SetRenderDrawColor(r,16,21,31,255) && SDL_RenderClear(r);
+    ok = ok && SDL_SetTextureBlendMode(panel, SDL_BLENDMODE_BLEND) &&
+        SDL_SetTextureAlphaMod(panel, cache ? 244 : 255) &&
+        SDL_RenderTexture(r, panel, nullptr, &dest) && SDL_RenderPresent(r);
+    if (local) SDL_DestroyTexture(local);
+    return ok;
+}
+
+void Menu::paint(ui::Canvas& r, SDL_Gamepad* pad) const {
+    auto type = pad ? SDL_GetGamepadType(pad) : SDL_GAMEPAD_TYPE_PS5;
     const int rows = page ? int(Count) : int(std::size(options));
     const int resetRow = rows + (page ? 2 : 1);
-    auto type = pad ? SDL_GetGamepadType(pad) : SDL_GAMEPAD_TYPE_PS5;
-    if (!SDL_SetRenderLogicalPresentation(r, 480, 344, SDL_LOGICAL_PRESENTATION_LETTERBOX) ||
-        !SDL_SetRenderDrawColor(r, 16, 21, 31, 255) || !SDL_RenderClear(r)) return false;
-    auto text = [r](int x, int y, std::string line, bool mint = false) {
-        if (mint) SDL_SetRenderDrawColor(r, 133, 224, 178, 255);
-        else SDL_SetRenderDrawColor(r, 241, 245, 249, 255);
-        SDL_RenderDebugText(r, float(x), float(y), line.c_str());
+    auto text = [&r](int x, int y, std::string line, bool mint = false) {
+        if (mint) r.color(133, 224, 178);
+        else r.color(241, 245, 249);
+        r.text(float(x), float(y), line);
     };
     if (speedMenu) {
         text(24,20,"Playback   /   Fast-forward",true);
@@ -578,8 +603,8 @@ bool Menu::draw(SDL_Renderer* r, SDL_Gamepad* pad, bool present) const {
             int y = 62 + i * 28;
             if (i == speedRow) {
                 SDL_FRect bar{18.f,float(y-5),444.f,18.f};
-                SDL_SetRenderDrawColor(r,35,52,65,255);
-                SDL_RenderFillRect(r,&bar);
+                r.color(35, 52, 65);
+                r.fill(bar);
                 text(24,y,">",true);
             }
             text(44,y,speedRows[i],i == speedRow);
@@ -609,7 +634,7 @@ bool Menu::draw(SDL_Renderer* r, SDL_Gamepad* pad, bool present) const {
         }
         text(88,313,"Select");
         text(392,313,"Back");
-        return !present || SDL_RenderPresent(r);
+        return;
     }
     text(24, 16, "ROMGARDEN    /    PAUSED", true);
     text(392, 16, gamepad ? "Gamepad" : "Keyboard");
@@ -625,7 +650,7 @@ bool Menu::draw(SDL_Renderer* r, SDL_Gamepad* pad, bool present) const {
         int i = (position + 3) % 4; // Saves, Playback, Keyboard, Gamepad
         int width = int(SDL_strlen(pages[i])) * 8;
         text(tabX, 42, pages[i], page == i);
-        if (page == i) SDL_RenderLine(r, float(tabX), 53, float(tabX + width), 53);
+        if (page == i) r.line(float(tabX), 53, float(tabX + width), 53);
         tabX += width + 20;
     }
     if (page == 3) {
@@ -634,8 +659,8 @@ bool Menu::draw(SDL_Renderer* r, SDL_Gamepad* pad, bool present) const {
             int y = 94 + i * 16;
             if (row == i) {
                 SDL_FRect bar{18.f, float(y - 4), 444.f, 16.f};
-                SDL_SetRenderDrawColor(r, 35, 52, 65, 255);
-                SDL_RenderFillRect(r, &bar);
+                r.color(35, 52, 65);
+                r.fill(bar);
                 text(24, y, ">", true);
             }
             text(42, y, saveRows[i], row == i);
@@ -646,8 +671,8 @@ bool Menu::draw(SDL_Renderer* r, SDL_Gamepad* pad, bool present) const {
         int y = 64 + i * (page ? 15 : 14);
         if (row == i) {
             SDL_FRect bar{18.f, float(y - 4), 444.f, 16.f};
-            SDL_SetRenderDrawColor(r, 35, 52, 65, 255);
-            SDL_RenderFillRect(r, &bar);
+            r.color(35, 52, 65);
+            r.fill(bar);
             text(24, y, ">", true);
         }
         if (page && i == rows + 1) {
@@ -678,21 +703,21 @@ bool Menu::draw(SDL_Renderer* r, SDL_Gamepad* pad, bool present) const {
         if (!page && i == 1) {
             float level = 120.f * draft.volume / 100.f;
             SDL_FRect track{280, float(y + 2), 120, 4};
-            SDL_SetRenderDrawColor(r, 78, 96, 114, 255);
-            SDL_RenderFillRect(r, &track);
+            r.color(78, 96, 114);
+            r.fill(track);
             track.w = level;
-            if (draft.muted) SDL_SetRenderDrawColor(r, 145, 156, 171, 255);
-            else SDL_SetRenderDrawColor(r, 133, 224, 178, 255);
-            SDL_RenderFillRect(r, &track);
+            if (draft.muted) r.color(145, 156, 171);
+            else r.color(133, 224, 178);
+            r.fill(track);
             SDL_FRect thumb{278 + level, float(y - 1), 4, 10};
-            SDL_SetRenderDrawColor(r, 241, 245, 249, 255);
-            SDL_RenderFillRect(r, &thumb);
+            r.color(241, 245, 249);
+            r.fill(thumb);
             text(448 - int(value.size()) * 8, y, value, row == i);
         } else text(280, y, value.substr(0, 22), row == i);
     }
     if (pending != SaveAction::None) {
-        SDL_SetRenderDrawColor(r, 16, 21, 31, 255);
-        SDL_RenderClear(r);
+        r.color(16, 21, 31);
+        r.clear();
         auto prompt = [&](int x, int y, SDL_GamepadButton button, const char* key, const char* label) {
             if (gamepad) glyph(r,type,button,x,y);
             else badge(r,x,y,key);
@@ -707,7 +732,7 @@ bool Menu::draw(SDL_Renderer* r, SDL_Gamepad* pad, bool present) const {
             text(32, 208, "Unsaved progress will be lost.");
             prompt(32,262,SDL_GAMEPAD_BUTTON_SOUTH,"Enter","Confirm");
             prompt(300,262,SDL_GAMEPAD_BUTTON_EAST,"Esc","Cancel");
-            return !present || SDL_RenderPresent(r);
+            return;
         }
         if (renaming) {
             text(24, 22, "Rename profile " + std::to_string(target), true);
@@ -717,8 +742,8 @@ bool Menu::draw(SDL_Renderer* r, SDL_Gamepad* pad, bool present) const {
                 int x = 44 + (i % 10) * 43, y = 100 + (i / 10) * 32;
                 if (i == character) {
                     SDL_FRect box{float(x - 12),float(y - 8),32,24};
-                    SDL_SetRenderDrawColor(r, 39, 71, 78, 255);
-                    SDL_RenderFillRect(r,&box);
+                    r.color(39, 71, 78);
+                    r.fill(box);
                 }
                 if (i == 36) text(x - 8,y,"SPC",i == character);
                 else text(x,y,std::string(1,characterAt(i,lowercase)),i == character);
@@ -736,7 +761,7 @@ bool Menu::draw(SDL_Renderer* r, SDL_Gamepad* pad, bool present) const {
             }
             text(24,278,notice.empty() ? "Use up to 22 characters." : notice,true);
             prompt(316,314,SDL_GAMEPAD_BUTTON_EAST,"Esc","Cancel");
-            return !present || SDL_RenderPresent(r);
+            return;
         }
         bool profiles = pending == SaveAction::Switch;
         bool restore = pending == SaveAction::Recover;
@@ -753,8 +778,8 @@ bool Menu::draw(SDL_Renderer* r, SDL_Gamepad* pad, bool present) const {
             bool highlight = selected == i;
             if (highlight) {
                 SDL_FRect bar{18.f,float(y-5),444.f,18.f};
-                SDL_SetRenderDrawColor(r,35,52,65,255);
-                SDL_RenderFillRect(r,&bar);
+                r.color(35, 52, 65);
+                r.fill(bar);
                 text(24,y,">",true);
             }
             if (profiles) {
@@ -778,11 +803,11 @@ bool Menu::draw(SDL_Renderer* r, SDL_Gamepad* pad, bool present) const {
         text(24,267,notice.empty() ? help : notice.substr(0,53),true);
         prompt(24,313,SDL_GAMEPAD_BUTTON_SOUTH,"Enter",profiles ? "Select" : "Confirm");
         prompt(315,313,SDL_GAMEPAD_BUTTON_EAST,"Esc","Cancel");
-        return !present || SDL_RenderPresent(r);
+        return;
     }
     if (confirmExit || confirmRestart || confirmShortcut) {
-        SDL_SetRenderDrawColor(r, 16, 21, 31, 255);
-        SDL_RenderClear(r);
+        r.color(16, 21, 31);
+        r.clear();
         text(48,122,confirmRestart ? "Restart this game?" :
             confirmShortcut ? "Create a desktop shortcut?" : "Exit game?",true);
         text(48,148,confirmShortcut ? "Launch this game with profile " + std::to_string(profile) + "." :
@@ -796,7 +821,7 @@ bool Menu::draw(SDL_Renderer* r, SDL_Gamepad* pad, bool present) const {
         }
         text(114,186,confirmShortcut ? "Create" : confirmRestart ? "Restart" : "Exit game");
         text(332,186,"Cancel");
-        return !present || SDL_RenderPresent(r);
+        return;
     }
     if (!notice.empty()) text(24, 282, notice.substr(0,53), true);
     else if (disconnected) text(24, 282, pad ? "Reconnected. Resume when ready." :
@@ -829,5 +854,5 @@ bool Menu::draw(SDL_Renderer* r, SDL_Gamepad* pad, bool present) const {
         badge(r, 306, 317, "Esc");
         text(350, 317, "Save and exit");
     }
-    return !present || SDL_RenderPresent(r);
+    return;
 }

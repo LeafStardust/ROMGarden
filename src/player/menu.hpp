@@ -19,6 +19,8 @@ struct StartupHint {
     bool draw(SDL_Renderer* renderer, const Settings& settings, SDL_Gamepad* pad, Uint64 now);
 };
 
+namespace ui { class Canvas; }
+
 struct Menu {
     int profile = 1, target = 1, slot = 0, backupIndex = 0;
     std::vector<std::string> backups;
@@ -48,5 +50,6 @@ struct Menu {
     void open(const Settings& settings, bool lostPad = false);
     // Returns true when the user chooses Save and resume.
     bool handle(const SDL_Event& event);
-    bool draw(SDL_Renderer* renderer, SDL_Gamepad* pad, bool present = true) const;
+    void paint(ui::Canvas& canvas, SDL_Gamepad* pad) const;
+    bool draw(SDL_Renderer* renderer, SDL_Gamepad* pad, SDL_Texture** cache = nullptr) const;
 };
