@@ -34,11 +34,16 @@ public:
             SDL_free(ids);
         }
         if (!pad || !view.isActive()) { held = true; return; }
-        auto down = [&](SDL_GamepadButton b) { return SDL_GetGamepadButton(pad,b); };
-        int x = SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_LEFTX);
-        int y = SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_LEFTY);
+        dispatch(view, pad);
+    }
+    void dispatch(QQuickView& view, SDL_Gamepad* device) {
+        auto down = [&](SDL_GamepadButton b) { return SDL_GetGamepadButton(device,b); };
+        int x = SDL_GetGamepadAxis(device, SDL_GAMEPAD_AXIS_LEFTX);
+        int y = SDL_GetGamepadAxis(device, SDL_GAMEPAD_AXIS_LEFTY);
         int key = 0;
-        if (down(SDL_GAMEPAD_BUTTON_DPAD_LEFT) || x < -20000) key = Qt::Key_Left;
+        if (SDL_GetGamepadAxis(device, SDL_GAMEPAD_AXIS_LEFT_TRIGGER) > 16000) key = Qt::Key_PageUp;
+        else if (SDL_GetGamepadAxis(device, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) > 16000) key = Qt::Key_PageDown;
+        else if (down(SDL_GAMEPAD_BUTTON_DPAD_LEFT) || x < -20000) key = Qt::Key_Left;
         else if (down(SDL_GAMEPAD_BUTTON_DPAD_RIGHT) || x > 20000) key = Qt::Key_Right;
         else if (down(SDL_GAMEPAD_BUTTON_DPAD_UP) || y < -20000) key = Qt::Key_Up;
         else if (down(SDL_GAMEPAD_BUTTON_DPAD_DOWN) || y > 20000) key = Qt::Key_Down;
@@ -51,6 +56,7 @@ public:
         else if (down(SDL_GAMEPAD_BUTTON_BACK)) key = Qt::Key_P;
         else if (down(SDL_GAMEPAD_BUTTON_START)) key = Qt::Key_F5;
         if (key && !held) {
+            view.rootObject()->forceActiveFocus();
             view.rootObject()->setProperty("controller", true);
             QKeyEvent press(QEvent::KeyPress, key, Qt::NoModifier);
             QCoreApplication::sendEvent(&view, &press);
@@ -84,7 +90,7 @@ int main(int argc, char** argv) {
     Controller controller;
     QTimer poll;
     QObject::connect(&poll, &QTimer::timeout, [&] { controller.poll(view); });
-    poll.start(30);
+    if (!smoke) poll.start(30);
     if (smoke) QTimer::singleShot(700, [&] {
         auto image = view.grabWindow();
         const bool preview = app.arguments().contains("--preview");
@@ -133,6 +139,34 @@ int main(int argc, char** argv) {
         key(Qt::Key_Return);
         ok &= !view.rootObject()->property("platformOpen").toBool();
         ok &= catalog.games().size() == 1 && catalog.games().first().toMap()["platform"] == "GB";
+        SDL_VirtualJoystickDesc desc;
+        SDL_INIT_INTERFACE(&desc);
+        desc.type = SDL_JOYSTICK_TYPE_GAMEPAD;
+        desc.nbuttons = SDL_GAMEPAD_BUTTON_COUNT;
+        desc.naxes = SDL_GAMEPAD_AXIS_COUNT;
+        auto id = SDL_AttachVirtualJoystick(&desc);
+        auto pad = SDL_OpenGamepad(id);
+        if (!pad) { app.exit(6); return; }
+        auto joystick = SDL_GetGamepadJoystick(pad);
+        auto sample = [&] { SDL_UpdateGamepads(); controller.dispatch(view, pad); };
+        auto trigger = [&](SDL_GamepadAxis axis, int expected) {
+            sample();
+            SDL_SetJoystickVirtualAxis(joystick, axis, 32767);
+            sample();
+            sample();
+            ok &= view.rootObject()->property("platform").toInt() == expected;
+            SDL_SetJoystickVirtualAxis(joystick, axis, -32768);
+            sample();
+        };
+        trigger(SDL_GAMEPAD_AXIS_LEFT_TRIGGER, 0);
+        trigger(SDL_GAMEPAD_AXIS_LEFT_TRIGGER, 3);
+        trigger(SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, 0);
+        SDL_SetJoystickVirtualButton(joystick, SDL_GAMEPAD_BUTTON_BACK, true);
+        sample();
+        ok &= view.rootObject()->property("platformOpen").toBool();
+        if (preview) view.grabWindow().save("controller.png");
+        SDL_CloseGamepad(pad);
+        SDL_DetachVirtualJoystick(id);
         app.exit(ok ? 0 : 5);
     });
     return app.exec();

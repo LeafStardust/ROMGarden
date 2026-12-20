@@ -11,6 +11,7 @@ Open **ROMGarden.exe** in the extracted folder. The browser finds loose GB, GBC 
 | Navigate and inspect | Arrows, Enter, Esc | D-pad or left stick, Cross, Circle |
 | All games, Favourites, Recently played | Q / E | L1 / R1 |
 | Favourite, grid/list | F, V | Square, Triangle |
+| Previous / next platform | Page Up / Page Down | L2 / R2 |
 | Open platform dropdown, refresh | P, F5 | Create, Options |
 | Search titles | / then type, Enter to finish | Use a keyboard |
 

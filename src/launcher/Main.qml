@@ -37,8 +37,8 @@ Rectangle {
         if (event.nativeScanCode) controller = false
         if (platformOpen) {
             switch (event.key) {
-            case Qt.Key_Up: highlighted = (highlighted+systems.length-1)%systems.length; break
-            case Qt.Key_Down: highlighted = (highlighted+1)%systems.length; break
+            case Qt.Key_PageUp: case Qt.Key_Up: highlighted = (highlighted+systems.length-1)%systems.length; break
+            case Qt.Key_PageDown: case Qt.Key_Down: highlighted = (highlighted+1)%systems.length; break
             case Qt.Key_Return: case Qt.Key_Enter: selectPlatform(highlighted); break
             case Qt.Key_Escape: case Qt.Key_P: platformOpen = false; break
             }
@@ -61,6 +61,8 @@ Rectangle {
         case Qt.Key_Q: choose((section+2)%3); break
         case Qt.Key_E: choose((section+1)%3); break
         case Qt.Key_P: openPlatforms(); break
+        case Qt.Key_PageUp: selectPlatform((platform+systems.length-1)%systems.length); break
+        case Qt.Key_PageDown: selectPlatform((platform+1)%systems.length); break
         case Qt.Key_Slash: search.forceActiveFocus(); break
         case Qt.Key_Down: grid.moveCurrentIndexDown(); break
         case Qt.Key_Up: grid.moveCurrentIndexUp(); break
@@ -192,8 +194,14 @@ Rectangle {
     }
     Row {
         id: tools
+        Label {
+            visible: root.controller
+            height: 36; verticalAlignment: Text.AlignVCenter
+            text: "L2 / R2  "; color: root.mint; font.weight: Font.DemiBold
+        }
         anchors.right: parent.right; anchors.rightMargin: 32; y: 112; spacing: 6; z: 1
         Button {
+            id: platformButton
             width: 158; caption: root.systems[root.platform] + "     "
             selected: root.platformOpen || root.platform !== 0
             Label {
@@ -209,7 +217,7 @@ Rectangle {
         visible: root.platformOpen; anchors.fill: parent; z: 4
         MouseArea { anchors.fill: parent; onClicked: root.platformOpen = false }
         Rectangle {
-            x: tools.x; y: tools.y+42; width: 158; height: options.height+12
+            x: tools.x+platformButton.x; y: tools.y+42; width: 158; height: options.height+12
             radius: 10; color: "#1b2533"; border.color: "#40516a"
             Column {
                 id: options
@@ -344,7 +352,10 @@ Rectangle {
     Label { x: 32; y: parent.height-48; text: catalog.status; color: root.mint; width: parent.width-495 }
     Label {
         anchors.right: parent.right; anchors.rightMargin: 32; y: parent.height-48
-        color: root.quiet; text: root.controller ? "L1 / R1   Tabs      □   Favourite      △   View      ×   Details" : "Q / E   Tabs      P   Platform      F   Favourite      Enter   Details"
+        color: root.quiet
+        text: root.platformOpen ? (root.controller ? "D-pad   Choose      ×   Apply      ○   Cancel" : "↑ / ↓   Choose      Enter   Apply      Esc   Cancel") :
+              root.controller ? "L1 / R1   Tabs      Create   Platform      □   Favourite      △   View      ×   Details" :
+              "Q / E   Tabs      P   Platform      F   Favourite      Enter   Details"
     }
     Rectangle {
         z: 5
