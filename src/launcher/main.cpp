@@ -87,7 +87,19 @@ int main(int argc, char** argv) {
     poll.start(30);
     if (smoke) QTimer::singleShot(700, [&] {
         auto image = view.grabWindow();
-        if (app.arguments().contains("--preview")) image.save("library.png");
+        if (app.arguments().contains("--preview")) {
+            image.save("library.png");
+            auto grid = view.rootObject()->findChild<QQuickItem*>("libraryGrid");
+            auto card = grid ? grid->property("currentItem").value<QQuickItem*>() : nullptr;
+            auto star = card ? card->findChild<QQuickItem*>("favouriteButton") : nullptr;
+            if (star) {
+                auto point = star->mapToScene(star->boundingRect().center());
+                QMouseEvent move(QEvent::MouseMove, point, view.mapToGlobal(point.toPoint()),
+                                 Qt::NoButton, Qt::NoButton, Qt::NoModifier);
+                QCoreApplication::sendEvent(&view, &move);
+                view.grabWindow().save("hover.png");
+            }
+        }
         auto key = [&](int code) {
             QKeyEvent press(QEvent::KeyPress, code, Qt::NoModifier);
             QCoreApplication::sendEvent(&view, &press);

@@ -123,13 +123,13 @@ Rectangle {
         onClicked: root.list = rows
         Grid {
             anchors.centerIn: parent
-            columns: 2; spacing: 3
+            columns: 2; columnSpacing: 4; rowSpacing: viewButton.rows ? 2 : 4
             Repeater {
                 model: viewButton.rows ? 6 : 4
                 Rectangle {
                     required property int index
-                    width: viewButton.rows ? (index%2 ? 11 : 3) : 7
-                    height: viewButton.rows ? 3 : 7
+                    width: viewButton.rows ? (index%2 ? 10 : 4) : 7
+                    height: viewButton.rows ? 4 : 7
                     radius: 1
                     color: viewButton.selected ? root.mint : "#dce6f2"
                 }
@@ -236,6 +236,7 @@ Rectangle {
     }
     GridView {
         id: grid
+        objectName: "libraryGrid"
         x: 24; y: 168; width: parent.width-48; height: parent.height-242
         clip: true; boundsBehavior: Flickable.StopAtBounds
         cellWidth: root.list ? width : Math.floor(width / Math.max(1,Math.floor(width/205)))
@@ -284,12 +285,21 @@ Rectangle {
                     anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                     onClicked: { root.forceActiveFocus(); grid.currentIndex = card.index; root.details = true }
                 }
-                Label {
-                    x: parent.width-38; y: root.list ? 10 : 164
-                    text: card.modelData.starred ? "★" : "☆"; font.pixelSize: 24
-                    color: card.modelData.starred ? "#ffdb8c" : root.quiet
+                Rectangle {
+                    objectName: "favouriteButton"
+                    width: 36; height: 36; radius: 8
+                    anchors.right: parent.right; anchors.rightMargin: 8
+                    y: root.list ? (parent.height-height)/2 : 164
+                    color: starArea.pressed ? "#59482d" : starArea.containsMouse ? "#393630" : "transparent"
+                    border.color: starArea.containsMouse ? "#ffdb8c" : "transparent"
+                    Label {
+                        anchors.centerIn: parent
+                        text: card.modelData.starred ? "★" : "☆"; font.pixelSize: 24
+                        color: card.modelData.starred || starArea.containsMouse ? "#ffdb8c" : root.quiet
+                    }
                     MouseArea {
-                        anchors.fill: parent; anchors.margins: -5; cursorShape: Qt.PointingHandCursor
+                        id: starArea
+                        anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                         onClicked: { root.forceActiveFocus(); grid.currentIndex = card.index; root.star() }
                     }
                 }
@@ -298,7 +308,7 @@ Rectangle {
         Label {
             anchors.centerIn: parent; visible: !grid.count
             text: search.text || root.platform ? "No matching games" : root.section === 1 ? "Star a game to add it here" :
-                root.section === 2 ? "No recent games" : "Place .gb, .gbc or .gba files beside ROMGarden.exe, then rebuild the index."
+                root.section === 2 ? "No recent games" : "Place .gb, .gbc or .gba files beside ROMGarden.exe, then refresh the library."
             color: root.quiet
         }
     }
