@@ -36,7 +36,7 @@ bool simple(const QString& name) {
 }
 
 void plain(const QString& path) {
-    DWORD flags = GetFileAttributesW(QDir::toNativeSeparators(path).toStdWString().c_str());
+    DWORD flags = GetFileAttributesW(storagePath(path.toStdWString()).c_str());
     check(flags != INVALID_FILE_ATTRIBUTES && !(flags & FILE_ATTRIBUTE_REPARSE_POINT),
           "Missing file or unsupported link in managed storage.");
 }
@@ -79,10 +79,11 @@ QString fileHash(const QString& path) {
 QJsonObject inventory(const QDir& dir, const QDir* copy = nullptr) {
     plain(dir.absolutePath());
     QJsonObject hashes;
-    for (const auto& item : fs::recursive_directory_iterator(dir.filesystemAbsolutePath())) {
-        auto file = QString::fromStdWString(item.path().wstring());
+    auto base = storagePath(dir.filesystemAbsolutePath());
+    for (const auto& item : fs::recursive_directory_iterator(base)) {
+        auto relative = QString::fromStdWString(item.path().lexically_relative(base).generic_wstring());
+        auto file = dir.filePath(relative);
         plain(file);
-        auto relative = dir.relativeFilePath(QDir::fromNativeSeparators(file));
         check(!relative.startsWith("../") && !QDir::isAbsolutePath(relative));
         if (relative == "game.lock") continue;
         if (item.is_directory()) {

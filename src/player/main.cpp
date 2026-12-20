@@ -24,7 +24,7 @@ void play(const fs::path& inputPath, bool test, int profile, bool inspect) {
     std::transform(ext.begin(), ext.end(), ext.begin(), towlower);
     if (ext != L".gb" && ext != L".gbc" && ext != L".gba")
         throw std::runtime_error("Choose a .gb, .gbc or .gba file");
-    std::ifstream input(path, std::ios::binary | std::ios::ate);
+    std::ifstream input(storagePath(path), std::ios::binary | std::ios::ate);
     auto size = input.tellg();
     if (size < 0x150 || size > 32 * 1024 * 1024)
         throw std::runtime_error("ROM missing, unreadable or outside supported size range");
@@ -44,10 +44,11 @@ void play(const fs::path& inputPath, bool test, int profile, bool inspect) {
         return;
     }
     auto game = Save::gameFolder(managed ? version : root, rom);
-    if (!managed) fs::create_directories(game);
+    if (managed) game = storagePath(game);
+    else fs::create_directories(game);
     GameLock progress(managed ? fs::path{} : game, false);
     if (managed) {
-        std::ifstream manifest(entry / "game.json");
+        std::ifstream manifest(storagePath(entry / "game.json"));
         auto meta = nlohmann::json::parse(manifest);
         if (meta.at("revision") != version.filename().string() ||
             meta.at("sha256") != game.filename().string() ||

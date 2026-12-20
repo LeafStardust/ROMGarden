@@ -62,7 +62,9 @@ void versions() {
     using namespace library;
     QTemporaryDir tmp;
     CHECK(tmp.isValid());
-    QDir root(tmp.path());
+    // Force nested profile and backup paths beyond the legacy Windows limit.
+    QDir root(tmp.filePath("portable-library-with-long-paths-" + QString(40,'x')));
+    CHECK(QDir().mkpath(root.absolutePath()));
     QByteArray gb(32768,0);
     gb.replace(256,8,QByteArray::fromHex("c3500100ceed6666"));
     gb[0x147] = 3;
