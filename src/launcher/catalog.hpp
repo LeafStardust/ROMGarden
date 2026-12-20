@@ -16,10 +16,13 @@ public:
     Q_INVOKABLE void filter(QString text, QString platform, int section);
     Q_INVOKABLE void rebuild();
     Q_INVOKABLE void favourite(const QString& id);
+    QString path(const QString& id) const { return paths.value(id); }
+    QString duplicate(const QString& title, const QString& hash, const QString& ignore = {}) const;
 signals:
     void changed();
 private:
     QDir root;
+    QHash<QString,QString> paths, hashes;
     QSqlDatabase db;
     QString queryText, system, message;
     int section = 0;

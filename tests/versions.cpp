@@ -1,0 +1,149 @@
+#include "catalog.hpp"
+#include "library.hpp"
+#include "patch.hpp"
+#include "../src/shared/game_lock.hpp"
+#include <QCoreApplication>
+#include <QProcess>
+#include <QTemporaryDir>
+#include <QJsonArray>
+#include <QtEndian>
+#include <iostream>
+
+#define CHECK(x) do { if (!(x)) throw std::runtime_error("Failed " #x); } while(false)
+
+template<class F> void fails(F f) {
+    try { f(); } catch (const std::exception&) { return; }
+    throw std::runtime_error("Expected rejection");
+}
+
+void put(QString file, QByteArray data) {
+    CHECK(QDir().mkpath(QFileInfo(file).absolutePath()));
+    QFile out(file);
+    CHECK(out.open(QIODevice::WriteOnly) && out.write(data) == data.size());
+}
+
+QByteArray get(QString file) {
+    QFile in(file);
+    CHECK(in.open(QIODevice::ReadOnly));
+    return in.readAll();
+}
+
+QByteArray checksums(QByteArray patch, QByteArray source, QByteArray target) {
+    auto append = [&](quint32 n) {
+        n = qToLittleEndian(n);
+        patch.append(reinterpret_cast<const char*>(&n),4);
+    };
+    append(patch::crc(source));
+    append(patch::crc(target));
+    append(patch::crc(patch));
+    return patch;
+}
+
+void patches() {
+    CHECK(patch::crc("123456789") == 0xcbf43926);
+    auto ips = QByteArray("PATCH") + QByteArray::fromHex("0000010000000258") + "EOF";
+    CHECK(patch::apply("abcd",ips) == "aXXd");
+    CHECK(patch::apply("abcd",ips+QByteArray::fromHex("000003")) == "aXX");
+    // Source read, literal, relative source copy and overlapping target copy.
+    auto bps = checksums("BPS1"+QByteArray::fromHex("83888080")+
+                         QByteArray::fromHex("815886828f80"),"abc","aXbcaXbc");
+    CHECK(patch::apply("abc",bps) == "aXbcaXbc");
+    auto ups = checksums("UPS1"+QByteArray::fromHex("8383812000"),"abc","aBc");
+    CHECK(patch::apply("abc",ups) == "aBc");
+    CHECK(patch::apply("aBc",ups) == "abc");
+    for (const auto& p : {bps,ups}) {
+        fails([&]{ patch::apply("bad",p); });
+        fails([&]{ patch::apply("abc",p+"!"); });
+    }
+    fails([&]{ patch::apply("abc","PATCH"); });
+}
+
+void versions() {
+    using namespace library;
+    QTemporaryDir tmp;
+    CHECK(tmp.isValid());
+    QDir root(tmp.path());
+    QByteArray gb(32768,0);
+    gb.replace(256,8,QByteArray::fromHex("c3500100ceed6666"));
+    gb[0x147] = 3;
+    gb[0x149] = 2;
+    gb.replace(336,10,QByteArray::fromHex("3e0aea00002100a03418"));
+    gb[346] = char(0xfe);
+    QString file = root.filePath("Test.gb");
+    put(file,gb);
+    auto rom = inspect(file);
+    CHECK(rom.capacity == 8192);
+    QString ips = root.filePath("update.ips");
+    put(ips,"PATCH"+QByteArray::fromHex("000200000101")+"EOF");
+    auto changed = inspect(file,ips);
+    CHECK(changed.sha != rom.sha && get(file) == gb);
+    auto sourceData = root.filePath("Data/"+rom.sha);
+    auto originalSave = sourceData+"/Profiles/default/Saves/game.sav";
+    put(originalSave,QByteArray(8192,'o'));
+    {
+        GameLock playing(std::filesystem::path(sourceData.toStdWString()),false);
+        fails([&]{ importRom(root,rom,"Busy",{},true); });
+    }
+    auto game = importRom(root,rom,"Test",{},true);
+    CHECK(get(game.dataPath()+"/Profiles/default/Saves/game.sav") == get(originalSave));
+    auto copy = importRom(root,rom,"Test",{},false);
+    CHECK(game.dir != copy.dir && game.meta["id"] != copy.meta["id"]);
+    Catalog catalog(root.path());
+    CHECK(catalog.games().size() == 3 && catalog.duplicate("test",rom.sha).contains("Identical"));
+    QProcess player;
+    player.start(QCoreApplication::applicationDirPath()+"/ROMGarden.Player.exe",{game.romPath(),"--smoke"});
+    CHECK(player.waitForFinished(15000) && player.exitCode() == 0);
+    QString save = "/Profiles/default/Saves/game.sav";
+    QString state = "/Profiles/default/States/quick.state";
+    CHECK(get(game.dataPath()+save).size() == 8192);
+    CHECK(!QFile::exists(copy.dataPath()+save));
+    put(game.dataPath()+state,"old state");
+    put(game.dataPath()+save,QByteArray(8192,'a'));
+    put(game.dataPath()+"/Profiles/2/Saves/game.sav",QByteArray(8192,'b'));
+    auto unchanged = [&] { CHECK(load(game.dir).meta == game.meta && get(game.romPath()) == gb); };
+    {
+        GameLock playing(game.dir.filesystemAbsolutePath(),false);
+        fails([&]{ update(game,changed); });
+    }
+    fails([&]{ update(game,rom); });
+    auto incompatible = changed;
+    incompatible.capacity = 512;
+    fails([&]{ update(game,incompatible); });
+    incompatible = changed;
+    incompatible.platform = "GBA";
+    fails([&]{ update(game,incompatible); });
+    unchanged();
+    put(game.dir.filePath("Backups"),"blocked");
+    fails([&]{ update(game,changed); });
+    unchanged();
+    CHECK(QFile::remove(game.dir.filePath("Backups")));
+    auto next = update(game,changed);
+    CHECK(next.meta["id"] == game.meta["id"] && get(next.romPath()) == changed.data);
+    CHECK(get(next.dataPath()+save) == QByteArray(8192,'a'));
+    CHECK(get(next.dataPath()+"/Profiles/2/Saves/game.sav") == QByteArray(8192,'b'));
+    CHECK(!QFile::exists(next.dataPath()+state));
+    put(next.dataPath()+save,QByteArray(8192,'z'));
+    auto previous = [](const Entry& e) {
+        return e.meta["history"].toArray().first().toObject()["backup"].toString();
+    };
+    auto restored = rollback(next,previous(next));
+    CHECK(get(restored.romPath()) == gb && get(restored.dataPath()+state) == "old state");
+    CHECK(get(restored.dataPath()+save) == QByteArray(8192,'a'));
+    auto redo = rollback(restored,previous(restored));
+    CHECK(get(redo.dataPath()+save) == QByteArray(8192,'z'));
+    put(redo.dir.filePath("Backups/"+previous(redo)+"/version/Test.gb"),"damaged");
+    fails([&]{ rollback(redo,previous(redo)); });
+    CHECK(load(redo.dir).meta == redo.meta && get(redo.dataPath()+save) == QByteArray(8192,'z'));
+    CHECK(get(file) == gb && get(originalSave) == QByteArray(8192,'o'));
+    player.start(QCoreApplication::applicationDirPath()+"/ROMGarden.Player.exe",{game.romPath(),"--smoke"});
+    CHECK(player.waitForFinished(15000) && player.exitCode() != 0);
+    player.start(QCoreApplication::applicationDirPath()+"/ROMGarden.Player.exe",{redo.romPath(),"--smoke"});
+    CHECK(player.waitForFinished(15000) && player.exitCode() == 0);
+}
+
+int main(int argc,char** argv) {
+    QCoreApplication app(argc,argv);
+    try { patches(); versions(); }
+    catch (const std::exception& error) { std::cerr << error.what() << '\n'; return 1; }
+    return 0;
+}

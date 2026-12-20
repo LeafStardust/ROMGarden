@@ -1,4 +1,5 @@
 #include "catalog.hpp"
+#include "library.hpp"
 #include <QCryptographicHash>
 #include <QDateTime>
 #include <QJsonArray>
@@ -70,6 +71,7 @@ bool Catalog::scan() {
         !q.exec("CREATE TABLE games(id TEXT PRIMARY KEY,title TEXT,search TEXT,platform TEXT,"
                 "cover TEXT,played INTEGER,favourite INTEGER,source TEXT,available INTEGER)")) return false;
 
+    QHash<QString,QString> files, keys;
     QSet<QString> stars, ids;
     auto prefs = read(root.filePath("Config/favourites.json"));
     for (auto id : prefs.array()) stars.insert(id.toString());
@@ -98,6 +100,7 @@ bool Catalog::scan() {
     QHash<QString,int> occurrences;
     for (const auto& folder : library.entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot | QDir::NoSymLinks, QDir::Name)) {
         QDir dir(folder.absoluteFilePath());
+        if (folder.isJunction()) { ++skipped; continue; }
         auto path = localFile(dir, "game.json");
         if (path.isEmpty()) { ++skipped; continue; }
         auto game = read(path).object();
@@ -116,9 +119,26 @@ bool Catalog::scan() {
         QString art;
         if (ext == "png" || ext == "jpg" || ext == "jpeg") art = localFile(dir,cover);
         auto stamp = QDateTime::fromString(game["lastPlayed"].toString(), Qt::ISODate);
+        QString file = localFile(dir,rom);
+        QString source = "Library";
+        if (game.contains("revision")) {
+            source = "Managed";
+            try {
+                auto entry = library::load(dir);
+                file = entry.romPath();
+                QFileInfo active(entry.dataPath()+"/active.json");
+                if (active.exists()) stamp = active.lastModified();
+            } catch (const std::exception&) { file.clear(); }
+        }
+        files.insert("game:"+id,file);
+        if (!file.isEmpty()) {
+            QFile src(file);
+            if (src.size() <= 32*1024*1024 && src.open(QIODevice::ReadOnly))
+                keys.insert("game:"+id,library::digest(src.readAll()));
+        }
         if (!add("game:" + id, game["title"].toString().trimmed(),
                  platform(QFileInfo(rom)), art.isEmpty() ? QString{} : root.relativeFilePath(art),
-                 stamp.isValid() ? stamp.toMSecsSinceEpoch() : 0, "Library", !localFile(dir, rom).isEmpty()))
+                 stamp.isValid() ? stamp.toMSecsSinceEpoch() : 0, source, !file.isEmpty()))
             return false;
     }
     // Direct Player files are discovered in place. Content keys match the Player's save folders.
@@ -132,6 +152,8 @@ bool Catalog::scan() {
             continue;
         }
         auto key = QString::fromLatin1(hash.result().toHex());
+        files.insert("file:"+file.fileName(), file.absoluteFilePath());
+        keys.insert("file:"+file.fileName(), key);
         auto active = QFileInfo(root.filePath("Data/" + key + "/active.json"));
         QString art;
         for (auto suffix : {".png", ".jpg", ".jpeg"}) {
@@ -146,6 +168,8 @@ bool Catalog::scan() {
             return false;
     }
     if (!db.commit()) return false;
+    paths = std::move(files);
+    hashes = std::move(keys);
     message = QString("%1 indexed").arg(ids.size());
     if (skipped) message += QString("   /   %1 skipped").arg(skipped);
     if (!prefs.isArray() && root.exists("Config/favourites.json")) message += "   /   Invalid favourites file";
@@ -216,4 +240,20 @@ void Catalog::favourite(const QString& id) {
     q.addBindValue(id);
     if (q.exec()) refresh();
     else rebuild();
+}
+
+QString Catalog::duplicate(const QString& title, const QString& hash, const QString& ignore) const {
+    bool sameTitle = false, sameContent = false;
+    QSqlQuery q(db);
+    if (!q.exec("SELECT id,search FROM games")) throw std::runtime_error("Cannot check duplicates. Refresh first.");
+    while (q.next()) {
+        auto id = q.value(0).toString();
+        if (id == ignore) continue;
+        sameTitle |= q.value(1).toString() == folded(title.trimmed());
+        sameContent |= !hash.isEmpty() && hashes.value(id) == hash;
+    }
+    QString note;
+    if (sameTitle) note += "Another entry has this title. ";
+    if (sameContent) note += "Identical ROM content already exists. ";
+    return note;
 }
