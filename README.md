@@ -17,12 +17,12 @@ Open **ROMGarden.exe** in the extracted folder. Opening it again restores and fo
 
 ## Import and manage a game
 
-Choose **+ Import** (I or R3), then **Import ROM**, **Apply patch to a base ROM** or **Scan folder**. You can also drop one local file or folder on the library. Folder scans review supported files at the top level individually. Use the keyboard or mouse in file and confirmation dialogs. Cancel stops the remaining scan.
+Choose **Import** (I or R3), then **Import ROM**, **Apply patch to a base ROM** or **Scan folder**. You can also drop one local file or folder on the library. Folder scans review supported files at the top level individually. Use the keyboard or mouse in file and confirmation dialogs. Cancel stops the remaining scan.
 
 - Import copies the game into a new folder with a permanent ID. It leaves the source untouched. A loose file beside the launcher will still appear as a separate card. Confirm duplicate titles or identical files only when you want another entry. If the Player has matching progress, you can copy it or start fresh. Close the game first.
 - Select the **Managed** card and choose **Show active ROM**. Drag that file onto **ROMGarden.Player.exe**. The managed game has independent profiles, saves and screenshots. Playing the original file still uses the original progress.
 - **Rename** edits the library title. **Change cover** copies a PNG or JPEG. These changes preserve the game ID.
-- **Apply patch** on a managed card uses its current ROM. To use another base, choose **+ Import** instead. IPS, BPS and UPS are supported. BPS and UPS verify checksums. IPS cannot identify the correct base. Use a trusted patch and match the required base version yourself.
+- **Apply patch** on a managed card uses its current ROM. To use another base, choose **Import** instead. IPS, BPS and UPS are supported. BPS and UPS verify checksums. IPS cannot identify the correct base. Use a trusted patch and match the required base version yourself.
 - **Update ROM** accepts a replacement of the same platform. Compare the filename, size and hash before confirming. A matching save size cannot guarantee that a different game revision understands your progress. Keep a separate copy of important files.
 - Updates and patches preserve a verified snapshot before switching. Native saves and profile names carry forward, while states remain with their original ROM. An incompatible save size blocks the switch. **Roll back** lets you choose a snapshot by time and ROM hash. It backs up your current progress before restoring the selected version.
 - Allow disk space for complete copies. Previous revision directories and backups are retained. Use **Show active ROM** again after switching versions. Shortcuts to inactive versions need recreating. Keep the entire game folder together.

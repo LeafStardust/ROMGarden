@@ -194,8 +194,14 @@ Rectangle {
         Label { text: "ROMGarden"; font.pixelSize: 24; font.weight: Font.DemiBold }
     }
     Button {
-        x: 238; y: 25; selected: true; caption: root.controller ? "+ Import   R3" : "+ Import"
+        id: importButton
+        x: 238; y: 25; width: 90; selected: true; caption: "Import"
         onClicked: root.importing = true
+    }
+    Label {
+        anchors.left: importButton.right; anchors.leftMargin: 8
+        anchors.verticalCenter: importButton.verticalCenter
+        visible: root.controller; text: "R3"; color: root.mint
     }
     Rectangle {
         x: parent.width-width-200; y: 24; width: 260; height: 38
@@ -378,7 +384,7 @@ Rectangle {
         Label {
             anchors.centerIn: parent; visible: !grid.count
             text: search.text || root.platform ? "No matching games" : root.section === 1 ? "Star a game to add it here" :
-                root.section === 2 ? "No recent games" : "Choose + Import or drop a ROM, patch or folder here."
+                root.section === 2 ? "No recent games" : "Choose Import or drop a ROM, patch or folder here."
             color: root.quiet
         }
     }
