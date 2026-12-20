@@ -4,14 +4,14 @@ An offline, single-player Windows x64 ROM player. The v0.5.0 draft runs GB, GBC 
 
 ## Browse the library
 
-Open **ROMGarden.exe** in the extracted folder. The browser finds loose GB, GBC and GBA files beside it. Use **Rebuild index** after adding or moving files. The browser reads files locally without moving ROMs or changing saves. Click a card for details or its star to toggle a favourite. Play through the separate Player below. Managed imports and launching from cards are later milestones.
+Open **ROMGarden.exe** in the extracted folder. The browser finds loose GB, GBC and GBA files beside it. Use **Refresh library** after adding or moving files. This rescans the local files and rebuilds the search database. For a cover, place a matching PNG or JPEG beside the ROM, such as `Orchard.png` beside `Orchard.gba`. The sprout appears when artwork is missing or unreadable. Use the adjacent grid and list icons to change views. The browser reads files locally without moving ROMs or changing saves. Click a card for details or its star to toggle a favourite. Play through the separate Player below. Managed imports and launching from cards are later milestones.
 
 | Library action | Keyboard | DualSense |
 | --- | --- | --- |
 | Navigate and inspect | Arrows, Enter, Esc | D-pad or left stick, Cross, Circle |
 | All games, Favourites, Recently played | Q / E | L1 / R1 |
 | Favourite, grid/list | F, V | Square, Triangle |
-| Cycle platform, rebuild | P, F5 | Create, Options |
+| Open platform dropdown, refresh | P, F5 | Create, Options |
 | Search titles | / then type, Enter to finish | Use a keyboard |
 
 For an optional library entry, create a subfolder like `Library/Orchard` with a `game.json` and files named in it. This example uses fictional names.

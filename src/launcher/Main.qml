@@ -11,6 +11,10 @@ Rectangle {
     property int platform: 0
     property bool controller: false
     property bool list: false
+    property bool platformOpen: false
+    property int highlighted: 0
+    function openPlatforms() { highlighted = platform; platformOpen = true }
+    function selectPlatform(i) { platformOpen = false; platform = i; update() }
     property bool details: false
     property var systems: ["All platforms", "GB", "GBC", "GBA"]
     property var game: grid.currentItem ? grid.currentItem.modelData : null
@@ -31,6 +35,16 @@ Rectangle {
     function rebuild() { catalog.rebuild(); update() }
     Keys.onPressed: event => {
         if (event.nativeScanCode) controller = false
+        if (platformOpen) {
+            switch (event.key) {
+            case Qt.Key_Up: highlighted = (highlighted+systems.length-1)%systems.length; break
+            case Qt.Key_Down: highlighted = (highlighted+1)%systems.length; break
+            case Qt.Key_Return: case Qt.Key_Enter: selectPlatform(highlighted); break
+            case Qt.Key_Escape: case Qt.Key_P: platformOpen = false; break
+            }
+            event.accepted = true
+            return
+        }
         if (details && ![Qt.Key_Escape,Qt.Key_Return,Qt.Key_Enter,Qt.Key_F].includes(event.key)) {
             event.accepted = true
             return
@@ -46,7 +60,7 @@ Rectangle {
         case Qt.Key_F5: rebuild(); break
         case Qt.Key_Q: choose((section+2)%3); break
         case Qt.Key_E: choose((section+1)%3); break
-        case Qt.Key_P: platform = (platform+1)%4; update(); break
+        case Qt.Key_P: openPlatforms(); break
         case Qt.Key_Slash: search.forceActiveFocus(); break
         case Qt.Key_Down: grid.moveCurrentIndexDown(); break
         case Qt.Key_Up: grid.moveCurrentIndexUp(); break
@@ -66,6 +80,22 @@ Rectangle {
     component Button: Rectangle {
         id: btn
         property string caption
+        property string tip: ""
+        Accessible.role: Accessible.Button
+        Accessible.name: caption || tip
+        Timer {
+            id: delay
+            interval: 350
+            running: area.containsMouse && btn.tip.length > 0 && !area.pressed
+            onTriggered: hint.visible = true
+        }
+        Rectangle {
+            id: hint
+            anchors.right: parent.right; y: parent.height+7
+            visible: false; color: "#34465c"; radius: 6
+            width: helpText.implicitWidth+22; height: 32
+            Label { id: helpText; anchors.centerIn: parent; text: btn.tip; font.pixelSize: 14 }
+        }
         property bool selected: false
         signal clicked()
         width: captionText.implicitWidth + 30; height: 36; radius: 8
@@ -78,8 +108,32 @@ Rectangle {
         }
         MouseArea {
             id: area
+            onExited: hint.visible = false
+            onPressed: hint.visible = false
             anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
             onClicked: { root.controller = false; root.forceActiveFocus(); btn.clicked() }
+        }
+    }
+    component ViewButton: Button {
+        id: viewButton
+        required property bool rows
+        width: 40
+        selected: root.list === rows
+        tip: rows ? "List view" : "Grid view"
+        onClicked: root.list = rows
+        Grid {
+            anchors.centerIn: parent
+            columns: 2; spacing: 3
+            Repeater {
+                model: viewButton.rows ? 6 : 4
+                Rectangle {
+                    required property int index
+                    width: viewButton.rows ? (index%2 ? 11 : 3) : 7
+                    height: viewButton.rows ? 3 : 7
+                    radius: 1
+                    color: viewButton.selected ? root.mint : "#dce6f2"
+                }
+            }
         }
     }
     component Sprout: Item {
@@ -122,7 +176,7 @@ Rectangle {
             Keys.onEscapePressed: { clear(); root.forceActiveFocus() }
         }
     }
-    Button { x: parent.width-width-32; y: 25; caption: "Rebuild index"; onClicked: root.rebuild() }
+    Button { x: parent.width-width-32; y: 25; z: 2; caption: "Refresh library"; tip: "Rescan local games and artwork. Saves and favourites stay intact."; onClicked: root.rebuild() }
     Rectangle { y: 86; width: parent.width; height: 1; color: "#273244" }
     Row {
         x: 32; y: 112; spacing: 8
@@ -137,9 +191,48 @@ Rectangle {
         }
     }
     Row {
-        anchors.right: parent.right; anchors.rightMargin: 32; y: 112; spacing: 8
-        Button { caption: root.systems[root.platform] + "   ›"; onClicked: { root.platform = (root.platform+1)%4; root.update() } }
-        Button { caption: root.list ? "Grid view" : "List view"; onClicked: root.list = !root.list }
+        id: tools
+        anchors.right: parent.right; anchors.rightMargin: 32; y: 112; spacing: 6; z: 1
+        Button {
+            width: 158; caption: root.systems[root.platform] + "     "
+            selected: root.platformOpen || root.platform !== 0
+            Label {
+                anchors.right: parent.right; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter
+                text: root.platformOpen ? "▴" : "▾"; color: root.mint
+            }
+            onClicked: root.openPlatforms()
+        }
+        ViewButton { rows: false }
+        ViewButton { rows: true }
+    }
+    Item {
+        visible: root.platformOpen; anchors.fill: parent; z: 4
+        MouseArea { anchors.fill: parent; onClicked: root.platformOpen = false }
+        Rectangle {
+            x: tools.x; y: tools.y+42; width: 158; height: options.height+12
+            radius: 10; color: "#1b2533"; border.color: "#40516a"
+            Column {
+                id: options
+                x: 6; y: 6
+                Repeater {
+                    model: root.systems
+                    Rectangle {
+                        id: option
+                        required property int index
+                        required property string modelData
+                        width: 146; height: 36; radius: 6
+                        color: root.highlighted === index ? "#30465a" : "transparent"
+                        Label { x: 10; anchors.verticalCenter: parent.verticalCenter; text: option.modelData }
+                        Label { x: 120; anchors.verticalCenter: parent.verticalCenter; text: "✓"; color: root.mint; visible: root.platform === option.index }
+                        MouseArea {
+                            anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                            onPositionChanged: root.highlighted = option.index
+                            onClicked: root.selectPlatform(option.index)
+                        }
+                    }
+                }
+            }
+        }
     }
     GridView {
         id: grid
@@ -215,6 +308,7 @@ Rectangle {
         color: root.quiet; text: root.controller ? "L1 / R1   Tabs      □   Favourite      △   View      ×   Details" : "Q / E   Tabs      P   Platform      F   Favourite      Enter   Details"
     }
     Rectangle {
+        z: 5
         visible: root.details && !!root.game
         anchors.fill: parent; color: "#bb080c14"
         MouseArea { anchors.fill: parent; onClicked: root.details = false }

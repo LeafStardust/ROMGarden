@@ -103,6 +103,15 @@ int main(int argc, char** argv) {
         ok &= view.rootObject()->property("list").toBool();
         key(Qt::Key_Escape);
         key(Qt::Key_P);
+        ok &= view.rootObject()->property("platformOpen").toBool();
+        key(Qt::Key_Down);
+        key(Qt::Key_Escape);
+        ok &= catalog.games().size() == 4;
+        key(Qt::Key_P);
+        key(Qt::Key_Down);
+        if (app.arguments().contains("--preview")) view.grabWindow().save("platform.png");
+        key(Qt::Key_Return);
+        ok &= !view.rootObject()->property("platformOpen").toBool();
         ok &= catalog.games().size() == 1 && catalog.games().first().toMap()["platform"] == "GB";
         app.exit(ok ? 0 : 5);
     });
