@@ -24,7 +24,7 @@ public:
         if (windowState() == Qt::WindowMinimized) showNormal();
         else show();
         raise();
-        requestActivate();
+        if (!SetForegroundWindow(reinterpret_cast<HWND>(winId()))) requestActivate();
     }
     bool nativeEvent(const QByteArray& type, void* data, qintptr* result) override {
         if (static_cast<MSG*>(data)->message == WM_APP + 71) {
@@ -138,6 +138,7 @@ public:
             env.insert("SDL_VIDEODRIVER","dummy");
         }
         env.insert("ROMGARDEN_READY",key);
+        env.insert("ROMGARDEN_LIBRARY_PID",QString::number(QCoreApplication::applicationPid()));
         player.setProcessEnvironment(env);
         qint64 pid = 0;
         // Detached ownership keeps games alive when the library exits.

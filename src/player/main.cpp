@@ -122,6 +122,15 @@ void play(const fs::path& inputPath, bool test, int profile, bool inspect) {
         player.pace(next, interval);
     }
     session.save->flush(session.core->saveRam());
+    // Grant activation while the game still owns the foreground. Once its
+    // window is destroyed Windows can give focus to an unrelated application.
+    if (!test && !readyEvent.empty() && SDL_GetKeyboardFocus() == player.window) {
+        if (const auto value = _wgetenv(L"ROMGARDEN_LIBRARY_PID")) {
+            wchar_t* end = nullptr;
+            const auto pid = std::wcstoul(value, &end, 10);
+            if (pid && pid != ASFW_ANY && !*end) AllowSetForegroundWindow(pid);
+        }
+    }
     if (test) {
         if (!player.texture || !player.heard || frames != 30)
             throw std::runtime_error("Incomplete video or audio smoke test");
