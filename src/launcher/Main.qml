@@ -285,17 +285,46 @@ Rectangle {
                     anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                     onClicked: { root.forceActiveFocus(); grid.currentIndex = card.index; root.details = true }
                 }
-                Rectangle {
+                Item {
                     objectName: "favouriteButton"
-                    width: 36; height: 36; radius: 8
+                    width: 36; height: 36
                     anchors.right: parent.right; anchors.rightMargin: 8
                     y: root.list ? (parent.height-height)/2 : 164
-                    color: starArea.pressed ? "#59482d" : starArea.containsMouse ? "#393630" : "transparent"
-                    border.color: starArea.containsMouse ? "#ffdb8c" : "transparent"
-                    Label {
+                    Rectangle {
                         anchors.centerIn: parent
-                        text: card.modelData.starred ? "★" : "☆"; font.pixelSize: 24
-                        color: card.modelData.starred || starArea.containsMouse ? "#ffdb8c" : root.quiet
+                        width: 26; height: 26; radius: 6
+                        visible: starArea.containsMouse
+                        color: starArea.pressed ? "#59482d" : "#393630"
+                        border.color: "#ffdb8c"
+                    }
+                    Canvas {
+                        anchors.centerIn: parent
+                        width: 20; height: 20
+                        property bool filled: card.modelData.starred
+                        property color ink: filled || starArea.containsMouse ? "#ffdb8c" : root.quiet
+                        onFilledChanged: requestPaint()
+                        onInkChanged: requestPaint()
+                        onPaint: {
+                            const ctx = getContext("2d")
+                            ctx.clearRect(0, 0, width, height)
+                            ctx.beginPath()
+                            ctx.moveTo(10, 2)
+                            ctx.lineTo(12.5, 7.5)
+                            ctx.lineTo(18.5, 8)
+                            ctx.lineTo(14, 12)
+                            ctx.lineTo(15.25, 18)
+                            ctx.lineTo(10, 15)
+                            ctx.lineTo(4.75, 18)
+                            ctx.lineTo(6, 12)
+                            ctx.lineTo(1.5, 8)
+                            ctx.lineTo(7.5, 7.5)
+                            ctx.closePath()
+                            ctx.lineJoin = "round"
+                            ctx.lineWidth = 1.5
+                            ctx.strokeStyle = ink
+                            ctx.stroke()
+                            if (filled) { ctx.fillStyle = ink; ctx.fill() }
+                        }
                     }
                     MouseArea {
                         id: starArea

@@ -87,8 +87,10 @@ int main(int argc, char** argv) {
     poll.start(30);
     if (smoke) QTimer::singleShot(700, [&] {
         auto image = view.grabWindow();
-        if (app.arguments().contains("--preview")) {
-            image.save("library.png");
+        const bool preview = app.arguments().contains("--preview");
+        if (preview) image.save("library.png");
+        auto previewHover = [&](const char* path) {
+            if (!preview) return;
             auto grid = view.rootObject()->findChild<QQuickItem*>("libraryGrid");
             auto card = grid ? grid->property("currentItem").value<QQuickItem*>() : nullptr;
             auto star = card ? card->findChild<QQuickItem*>("favouriteButton") : nullptr;
@@ -97,9 +99,14 @@ int main(int argc, char** argv) {
                 QMouseEvent move(QEvent::MouseMove, point, view.mapToGlobal(point.toPoint()),
                                  Qt::NoButton, Qt::NoButton, Qt::NoModifier);
                 QCoreApplication::sendEvent(&view, &move);
-                view.grabWindow().save("hover.png");
+                // Let newly created QML canvases paint after the model changes.
+                QEventLoop frame;
+                QTimer::singleShot(100, &frame, &QEventLoop::quit);
+                frame.exec();
+                view.grabWindow().save(path);
             }
-        }
+        };
+        previewHover("hover.png");
         auto key = [&](int code) {
             QKeyEvent press(QEvent::KeyPress, code, Qt::NoModifier);
             QCoreApplication::sendEvent(&view, &press);
@@ -114,6 +121,7 @@ int main(int argc, char** argv) {
         key(Qt::Key_V);
         ok &= view.rootObject()->property("list").toBool();
         key(Qt::Key_Escape);
+        previewHover("list-hover.png");
         key(Qt::Key_P);
         ok &= view.rootObject()->property("platformOpen").toBool();
         key(Qt::Key_Down);
