@@ -6,3 +6,18 @@ Obtain the corresponding source, including third-party notices, at
 https://github.com/mgba-emu/mgba/tree/26b7884bc25a5933960f3cdcd98bac1ae14d42e2
 or download https://codeload.github.com/mgba-emu/mgba/zip/26b7884bc25a5933960f3cdcd98bac1ae14d42e2 .
 The core is built with LIBMGBA_ONLY and BUILD_LIBRETRO enabled.
+
+## Qt 6.8.3
+
+ROMGarden.exe dynamically links Qt 6.8.3, copyright The Qt Company Ltd. and other contributors.
+The distributed Qt libraries and plugins are provided under the GNU Lesser General Public License
+version 3. See LGPL-3.0-only.txt and GPL-3.0-only.txt. Users may replace the shared Qt libraries
+with compatible modified builds and reverse engineer the application to debug those modifications.
+Keep these notices with redistributed copies. The Qt SPDX inventories identify bundled components.
+
+Matching source archives from Qt, including module notices and build instructions, are available at
+https://download.qt.io/archive/qt/6.8/6.8.3/submodules/ (qtbase, qtdeclarative and qtsvg,
+version 6.8.3). The build uses the unmodified Windows x64 MSVC 2022 modules pinned in cmake/QtSdk.cmake.
+Qt Tools is used during packaging. The launcher uses Qt's SQLite plugin locally.
+
+The portable package also includes Microsoft Visual C++ runtime DLLs from the build toolchain.

@@ -1,10 +1,37 @@
 # ROMGarden
 
-An offline, single-player Windows x64 ROM player. The v0.4.1 draft runs GB, GBC and GBA games directly with SDL3 and mGBA. The library launcher is planned. See the [architecture and roadmap](ARCHITECTURE.md).
+An offline, single-player Windows x64 ROM player. The v0.5.0 draft runs GB, GBC and GBA games directly with SDL3 and mGBA. The separate Qt library browser is ready for testing. See the [architecture and roadmap](ARCHITECTURE.md).
+
+## Browse the library
+
+Open **ROMGarden.exe** in the extracted folder. Opening it again restores and focuses the existing library window for that folder. The browser finds loose GB, GBC and GBA files beside it. Use **Refresh library** after adding or moving files. This rescans the local files and rebuilds the search database. For a cover, place a matching PNG or JPEG beside the ROM, such as `Orchard.png` beside `Orchard.gba`. The sprout appears when artwork is missing or unreadable. Use the adjacent grid and list icons to change views. The browser reads files locally without moving ROMs or changing saves. Click a card for details or its star to toggle a favourite. Play through the separate Player below. Managed imports and launching from cards are later milestones.
+
+| Library action | Keyboard | DualSense |
+| --- | --- | --- |
+| Navigate and inspect | Arrows, Enter, Esc | D-pad or left stick, Cross, Circle |
+| All games, Favourites, Recently played | Q / E | L1 / R1 |
+| Favourite, grid/list | F, V | Square, Triangle |
+| Previous / next platform | Page Up / Page Down | L2 / R2 |
+| Open platform dropdown, refresh | P, F5 | Create, Options |
+| Search titles | / then type, Enter to finish | Use a keyboard |
+
+For an optional library entry, create a subfolder like `Library/Orchard` with a `game.json` and files named in it. This example uses fictional names.
+
+```json
+{
+  "id": "orchard-01",
+  "title": "Orchard",
+  "rom": "orchard.gba",
+  "cover": "cover.png",
+  "lastPlayed": "2026-01-01T10:30:00Z"
+}
+```
+
+Keep IDs unique and stable. Cover (PNG or JPEG) and ISO date are optional. Missing ROMs are flagged. Conflicting IDs are skipped. Loose files use their filename for favourites and the last Player profile selection as a recency estimate. The browser rebuilds `Data/library.db` from local files and `Config/favourites.json` on startup.
 
 ## Play a local game
 
-1. Download **ROMGarden-Windows-x64** from a successful [Windows workflow](https://github.com/LeafStardust/ROMGarden/actions/workflows/windows.yml) on version/v0.4.1. Extract the entire ZIP to a writable folder.
+1. Download **ROMGarden-Windows-x64** from a successful [Windows workflow](https://github.com/LeafStardust/ROMGarden/actions/workflows/windows.yml) on version/v0.5.0. Extract the entire ZIP to a writable folder.
 2. Drop a local, uncompressed .gb, .gbc or .gba file onto **ROMGarden.Player.exe**, or pass the file path as its only argument. No games or external firmware are included.
 3. Save through the game, then press Esc or close the game window normally. Reopen the same game and choose Continue.
 
@@ -64,14 +91,16 @@ Byte-identical files share profiles. Renames preserve progress and changed ROM c
 
 ## Build and test
 
-Use Windows x64, Visual Studio 2022 or 2026 C++ tools with the Windows SDK and a compatible CMake (3.24 minimum). Run from a Developer PowerShell with CMake on PATH. Configuration downloads checksum-pinned SDL 3.2.28, mGBA 0.10.5 and nlohmann/json 3.11.3 archives into the build tree. Gameplay needs no network connection.
+Use Windows x64, Visual Studio 2022 or 2026 C++ tools with the Windows SDK and a compatible CMake (3.24 minimum). Run from a Developer PowerShell with CMake on PATH. The SDK script downloads and verifies Qt 6.8.3 into build-qt. Run it once per checkout. Configuration downloads checksum-pinned SDL 3.2.28, mGBA 0.10.5 and nlohmann/json 3.11.3 archives into the build tree. Gameplay needs no network connection.
 
 ```powershell
+cmake -P cmake/QtSdk.cmake
 cmake -S . -B build -A x64
 cmake --build build --config Release
 ctest --test-dir build -C Release --output-on-failure
 cmake --install build --config Release --prefix dist
 powershell -NoProfile -File tests/smoke.ps1 dist
+.\dist\ROMGarden.exe --smoke | Out-Host
 ```
 
 Use a clean install destination for packaging. Never distribute your personal Data folder. The smoke suite copies the Player and DLLs to a temporary directory, generates small original programs for each platform, checks video and audio delivery with dummy drivers and tests SRAM across separate processes. It also checks missing cores, invalid content, profile locking and incompatible saves. Add `-Desktop` to the last command to use local SDL drivers with hidden windows.

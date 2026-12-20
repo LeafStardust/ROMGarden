@@ -7,6 +7,7 @@ jobs:
     runs-on: windows-2022
     steps:
       - uses: actions/checkout@v4
+      - run: cmake -P cmake/QtSdk.cmake
       - run: cmake -S . -B build -A x64
       - run: cmake --build build --config Release
       - run: ctest --test-dir build -C Release --output-on-failure
@@ -14,6 +15,13 @@ jobs:
       - name: Exercise packaged Player with generated fixtures
         shell: powershell
         run: .\tests\smoke.ps1 dist
+      - name: Exercise packaged library with temporary data
+        shell: powershell
+        run: |
+          $env:QT_QPA_PLATFORM = "offscreen"
+          $env:QT_QUICK_BACKEND = "software"
+          .\dist\ROMGarden.exe --smoke | Out-Host
+          exit $LASTEXITCODE
       - uses: actions/upload-artifact@v4
         with:
           name: ROMGarden-Windows-x64

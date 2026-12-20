@@ -2,7 +2,7 @@
 
 ROMGarden is a strictly offline Windows library for single-player ROMs. Its first audience is a player who wants Pokémon ROM hacks to feel like standalone PC fangames. The test is simple. Double-click a game, see its own title screen, choose Continue and play with a controller without touching an emulator menu.
 
-This is a design record. The v0.4.0 branch adds fast-forward, a gameplay overlay and direct Windows shortcuts to the standalone SDL3 Player. See the README for current functionality. The remaining launcher, library and profile designs describe future work.
+The v0.5.0 draft adds an independent Qt Quick library browser to the SDL3 Player. The README describes the current build. Import, managed launch and tray behaviour remain future work.
 
 The v0.4.0 overlay opens on Saves with F1, the touchpad or an unassigned L3. F12 and R3 capture a screenshot during gameplay. Esc retains exit confirmation. The Player creates local Windows shell links with an absolute ROM path and profile number until managed imports provide stable game IDs. Game-specific sprout icons are generated locally. Native-resolution screenshots exclude the overlay. Space and R2 default to 2× hold. Fast-forward supports muted or accelerated sound. Pitch preservation is deferred pending audio quality testing.
 
@@ -44,9 +44,11 @@ Palette, logo, typography, navigation placement, card layout and detailed screen
 | ROMGarden.Player.exe | Independent SDL3 process per game for video, audio, gameplay input, overlay, core loading, saves and session records |
 | Shared C++ code | Configuration, stable IDs, profile locking, paths, backups, recovery and logging. Proposed static library linked into both executables |
 
-Use C++20, CMake and GitHub Actions on Windows x64. Qt/QML is provisional. Keep SDL and Qt out of each other's rendering loops. Organize source under src/launcher, src/player and src/shared with tests, assets, docs and build workflows kept separate.
+Use C++20, CMake and GitHub Actions on Windows x64. The library uses Qt 6.8.3 Quick/QML and the Qt SQLite driver. Keep SDL and Qt out of each other's rendering loops. Organize source under src/launcher, src/player and src/shared with tests, assets, docs and build workflows kept separate.
 
 ### Launch and exit
+
+In v0.5.0 each portable directory has one library window per Windows session. Reopening the launcher restores and focuses that window. Player processes remain independent.
 
 1. Resolve a game ID and profile. Play boots the original title screen by default. Resume explicitly loads a compatible previous state. Allow a configurable preference. Create a default profile on first play and remember the last selection.
 2. Pass stable IDs and launch mode to Player. A desktop shortcut invokes Player directly with a game-specific name and icon. Player uses the same settings and saves without needing the launcher open. Moving a portable install may require regenerating shortcuts.
@@ -77,6 +79,8 @@ Use SDL3 gamepad mapping and separate gameplay inputs from player hotkeys. Allow
 Offer label and position presets. Verify touchpad availability and provide a fallback. On focus loss ignore keyboard and controller input and clear held actions. Proposed defaults keep gameplay and audio running when unfocused and pause/mute when minimized. Make these configurable. On active controller disconnect pause by default, notify, recognize reconnection and wait for manual resume. Allow keyboard takeover.
 
 ## Portable storage
+
+In v0.5.0 the browser scans Library/<folder>/game.json and loose ROMs beside the executables. Manifest IDs survive folder changes. Skip all collisions so a rename cannot reassign favourites. Loose files are a read-only bridge to the standalone Player. They use filename-based favourites and the content-keyed active.json timestamp as a recency estimate. Store favourite IDs atomically in Config/favourites.json. The launcher rebuilds Data/library.db on startup or explicit refresh. A corrupt index is set aside before recovery. Library browsing never starts the Player or updates save data.
 
 Start with a ZIP. Keep Config, Library, Data, Cores, Assets, Logs and Licenses beside the executables. Use relative paths for portability and allow a custom library root. Add an installer later with opt-in Start menu and desktop shortcuts. Leave startup and file associations off by default.
 
