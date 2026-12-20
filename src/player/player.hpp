@@ -150,29 +150,14 @@ struct Player : Host {
             check(menu.draw(renderer, pad));
             return;
         }
-        if (!overlay) {
-            overlay = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_TARGET, 480, 344);
-            check(overlay != nullptr);
-            check(SDL_SetTextureBlendMode(overlay, SDL_BLENDMODE_BLEND));
-            check(SDL_SetTextureAlphaMod(overlay, 244));
-        }
-        check(SDL_SetRenderTarget(renderer, overlay));
-        bool drawn = menu.draw(renderer, pad, false);
-        check(SDL_SetRenderTarget(renderer, nullptr));
-        check(drawn);
         check(presentation());
         check(SDL_RenderClear(renderer));
         check(SDL_RenderTexture(renderer, texture, nullptr, nullptr));
         check(SDL_SetRenderLogicalPresentation(renderer, 0, 0, SDL_LOGICAL_PRESENTATION_DISABLED));
-        int w,h;
-        check(SDL_GetCurrentRenderOutputSize(renderer, &w, &h));
-        float scale = std::min(w/510.f,h/370.f);
-        SDL_FRect panel{(w-480*scale)/2,(h-344*scale)/2,480*scale,344*scale};
         check(SDL_SetRenderDrawBlendMode(renderer,SDL_BLENDMODE_BLEND));
         check(SDL_SetRenderDrawColor(renderer,6,10,18,150));
         check(SDL_RenderFillRect(renderer,nullptr));
-        check(SDL_RenderTexture(renderer,overlay,nullptr,&panel));
-        check(SDL_RenderPresent(renderer));
+        check(menu.draw(renderer, pad, &overlay));
         check(presentation());
     }
 

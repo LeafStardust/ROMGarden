@@ -396,7 +396,16 @@ void switchProfiles(const fs::path& root, bool benchmark) {
     session.processMenu();
     EXPECT(!menu.active && p.shotSaved && p.shotUntil > SDL_GetTicks());
     open();
-    p.drawOverlay();
+    for (auto size : {SDL_Point{960,640}, SDL_Point{640,720}, SDL_Point{1920,1080}}) {
+        check(SDL_SetWindowSize(p.window, size.x, size.y));
+        check(SDL_SyncWindow(p.window));
+        p.drawOverlay();
+        int outputW, outputH;
+        check(SDL_GetRenderOutputSize(p.renderer, &outputW, &outputH));
+        float scale = std::min(outputW / 510.f, outputH / 370.f);
+        EXPECT(p.overlay && p.overlay->w == SDL_roundf(480 * scale) && p.overlay->h == SDL_roundf(344 * scale));
+        EXPECT(p.width == 240 && p.height == 160);
+    }
     menu.row = 5;
     confirm();
     auto shot = fs::directory_iterator(game / "Screenshots")->path();

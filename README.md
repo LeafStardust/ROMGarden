@@ -1,10 +1,10 @@
 # ROMGarden
 
-An offline, single-player Windows x64 ROM player. The v0.4.0 draft runs GB, GBC and GBA games directly with SDL3 and mGBA. The library launcher is planned. See the [architecture and roadmap](ARCHITECTURE.md).
+An offline, single-player Windows x64 ROM player. The v0.4.1 draft runs GB, GBC and GBA games directly with SDL3 and mGBA. The library launcher is planned. See the [architecture and roadmap](ARCHITECTURE.md).
 
 ## Play a local game
 
-1. Download **ROMGarden-Windows-x64** from a successful [Windows workflow](https://github.com/LeafStardust/ROMGarden/actions/workflows/windows.yml) on version/v0.4.0. Extract the entire ZIP to a writable folder.
+1. Download **ROMGarden-Windows-x64** from a successful [Windows workflow](https://github.com/LeafStardust/ROMGarden/actions/workflows/windows.yml) on version/v0.4.1. Extract the entire ZIP to a writable folder.
 2. Drop a local, uncompressed .gb, .gbc or .gba file onto **ROMGarden.Player.exe**, or pass the file path as its only argument. No games or external firmware are included.
 3. Save through the game, then press Esc or close the game window normally. Reopen the same game and choose Continue.
 
@@ -30,6 +30,8 @@ The **Saves** tab opens over the paused game. **Take screenshot** saves the orig
 Choose **Create desktop shortcut** and confirm to make a Windows shortcut for the current game and profile. The shortcut opens the Player directly with its own generated game icon. Existing shortcuts are preserved. Moving the Player, ROM or Data folder can break links. Remove the stale shortcut and create it again. Keep shortcuts private because they contain local paths.
 
 ## Adjust settings
+
+The pause menu draws text and controller icons at the current panel resolution using Windows GDI+ and Consolas. Resizing the window or switching to borderless fullscreen resizes the panel. Gameplay and saved screenshots keep their original pixel dimensions.
 
 For four seconds at launch, a hint in the lower-right corner shows settings, exit and fast-forward shortcuts. It starts with controller prompts if a gamepad is connected, follows keyboard or gamepad button input and disappears on gameplay input. Disable **Show startup hints** on Playback to hide it on future launches.
 

@@ -24,6 +24,8 @@ In v0.3.0 settings opens on the leftmost Saves tab. A profile switch requires a 
 
 ## Visual direction
 
+For v0.4.1, keep the 480 × 344 menu layout in logical units. Rasterize the settings panel to its actual output pixels with Windows GDI+ and composite it over the paused frame without stretching. Keep this independent of gameplay scaling and screenshot capture.
+
 The Player briefly shows device-specific settings and exit shortcuts at launch. This optional hint fades out within four seconds and disappears on gameplay input without delaying boot.
 
 **Confirmed • Modern minimalism with subtle retro and Cosmic Garden details.** Keep the interface restrained and let individual games stand out.
@@ -111,6 +113,7 @@ Open a pull request to main. Build, test and package a portable Windows artifact
 | v0.2.0 | Configure keyboard, DualSense, audio, display, focus and disconnect behaviour. |
 | v0.3.0 | Switch profiles, test isolation and restore backups and states. |
 | v0.4.0 | Use the overlay, speedup and direct game shortcuts without opening the library. |
+| v0.4.1 | Check settings text and controller icons in windowed and borderless modes. |
 | v0.5.0 | Browse the Qt library and rebuild its index. |
 | v0.6.0 | Import, patch, update and roll back a game without losing saves. |
 | v0.7.0 | Launch from the library and verify tray, exit, failure and multiple-instance behaviour. |
