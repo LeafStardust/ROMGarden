@@ -523,13 +523,16 @@ bool StartupHint::draw(SDL_Renderer* r, const Settings& settings, SDL_Gamepad* p
     int height = showSpeed ? 66 : 46;
     float scale = std::min({std::max(1.f, SDL_floorf(area.h / 300.f)), area.w / (width + 16), area.h / (height + 16)});
     if (scale <= 0) return true;
-    if (!panel || controller != cachedPad || type != cachedType) {
+    const int pixelWidth = std::max(1, int(SDL_roundf(width * scale)));
+    const int pixelHeight = std::max(1, int(SDL_roundf(height * scale)));
+    if (!panel || controller != cachedPad || type != cachedType ||
+        panel->w != pixelWidth || panel->h != pixelHeight) {
         SDL_DestroyTexture(panel);
-        panel = SDL_CreateTexture(r, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, width, height);
+        panel = SDL_CreateTexture(r, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, pixelWidth, pixelHeight);
         if (!panel) return false;
         cachedPad = controller;
         cachedType = type;
-        if (!ui::paint(panel, 1.f, [&](ui::Canvas& canvas) {
+        if (!ui::paint(panel, scale, [&](ui::Canvas& canvas) {
             badge(canvas, 8, 9, open);
             if (exit.empty()) glyph(canvas, type, static_cast<SDL_GamepadButton>(settings.exitPad), 8, 29);
             else badge(canvas, 8, 29, exit);
@@ -544,8 +547,9 @@ bool StartupHint::draw(SDL_Renderer* r, const Settings& settings, SDL_Gamepad* p
             }
         })) return false;
     }
-    SDL_FRect dest{area.x + area.w - (width + 8) * scale, area.y + area.h - (height + 8) * scale,
-        width * scale, height * scale};
+    SDL_FRect dest{SDL_roundf(area.x + area.w - 8 * scale) - pixelWidth,
+                   SDL_roundf(area.y + area.h - 8 * scale) - pixelHeight,
+                   float(pixelWidth), float(pixelHeight)};
     int w, h;
     SDL_RendererLogicalPresentation mode;
     if (!SDL_GetRenderLogicalPresentation(r, &w, &h, &mode)) return false;

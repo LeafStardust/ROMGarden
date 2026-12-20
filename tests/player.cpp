@@ -282,6 +282,9 @@ void exercise(const fs::path& file) {
     p.hint.gamepad = false;
     check(p.hint.draw(p.renderer, p.settings, p.pad, 200));
     EXPECT(!p.hint.cachedPad);
+    SDL_FRect area;
+    check(SDL_GetRenderLogicalPresentationRect(p.renderer, &area));
+    EXPECT(p.hint.panel->h == 66 * SDL_floorf(area.h / 300.f));
     check(p.hint.draw(p.renderer, p.settings, p.pad, 4100));
     EXPECT(p.hint.dismissed);
     p.hint.dismissed = false;
