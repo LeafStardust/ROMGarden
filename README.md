@@ -31,7 +31,7 @@ Choose **Create desktop shortcut** and confirm to make a Windows shortcut for th
 
 ## Adjust settings
 
-The pause menu draws text and controller icons at the current panel resolution using Windows GDI+ and Consolas. Resizing the window or switching to borderless fullscreen resizes the panel. Gameplay and saved screenshots keep their original pixel dimensions.
+The pause menu and startup popup use SDL’s original pixel lettering. Windows GDI+ draws the lettering and controller icons at the panel’s current resolution. Resizing the window or switching to borderless fullscreen resizes the panel. Gameplay and saved screenshots keep their original pixel dimensions.
 
 For four seconds at launch, a hint in the lower-right corner shows settings, exit and fast-forward shortcuts. It starts with controller prompts if a gamepad is connected, follows keyboard or gamepad button input and disappears on gameplay input. Disable **Show startup hints** on Playback to hide it on future launches.
 

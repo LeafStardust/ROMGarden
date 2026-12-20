@@ -428,7 +428,7 @@ bool Menu::handle(const SDL_Event& e) {
 
 namespace {
 void badge(ui::Canvas& r, int x, int y, std::string label) {
-    SDL_FRect box{float(x), float(y - 2), float(label.size() * 7 + 12), 12};
+    SDL_FRect box{float(x), float(y - 2), float(label.size() * 8 + 12), 12};
     r.color(133, 224, 178);
     r.outline(box);
     r.text(float(x + 6), float(y), label);
@@ -648,10 +648,10 @@ void Menu::paint(ui::Canvas& r, SDL_Gamepad* pad) const {
     int tabX = 119;
     for (int position = 0; position < 4; ++position) {
         int i = (position + 3) % 4; // Saves, Playback, Keyboard, Gamepad
-        int width = int(SDL_strlen(pages[i])) * 7;
+        int width = int(SDL_strlen(pages[i])) * 8;
         text(tabX, 42, pages[i], page == i);
         if (page == i) r.line(float(tabX), 53, float(tabX + width), 53);
-        tabX += width + 29;
+        tabX += width + 20;
     }
     if (page == 3) {
         text(24, 72, "Playing   " + std::to_string(profile) + " / " + names[profile], true);
