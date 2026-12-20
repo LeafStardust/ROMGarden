@@ -133,7 +133,15 @@ bool Catalog::scan() {
         }
         auto key = QString::fromLatin1(hash.result().toHex());
         auto active = QFileInfo(root.filePath("Data/" + key + "/active.json"));
-        if (!add("file:" + file.fileName(), file.completeBaseName(), type, {},
+        QString art;
+        for (auto suffix : {".png", ".jpg", ".jpeg"}) {
+            auto path = localFile(root, file.completeBaseName() + suffix);
+            if (!path.isEmpty()) {
+                art = root.relativeFilePath(path);
+                break;
+            }
+        }
+        if (!add("file:" + file.fileName(), file.completeBaseName(), type, art,
                  active.exists() ? active.lastModified().toMSecsSinceEpoch() : 0, "Local file", true))
             return false;
     }

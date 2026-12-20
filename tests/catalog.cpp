@@ -48,8 +48,11 @@ int main(int argc, char** argv) {
         CHECK(!item["available"].toBool() && item["cover"].toUrl().isEmpty());
         library.filter("%","",0);
         CHECK(library.games().size() == 1);
+        CHECK(library.games().first().toMap()["cover"].toUrl().isEmpty());
+        CHECK(write("Wild%flower.png","fixture"));
         library.rebuild();
         CHECK(library.games().size() == 1);
+        CHECK(library.games().first().toMap()["cover"].toUrl().fileName() == "Wild%flower.png");
     }
     CHECK(root.rename("Library/A","Library/Renamed"));
     CHECK(write("Data/library.db","corrupt index"));
