@@ -1,4 +1,5 @@
 #include "catalog.hpp"
+#include "instance.hpp"
 #include <QGuiApplication>
 #include <QQmlContext>
 #include <QQuickView>
@@ -68,6 +69,12 @@ public:
 int main(int argc, char** argv) {
     QGuiApplication app(argc, argv);
     bool smoke = app.arguments().contains("--smoke");
+    LibraryInstance instance;
+    if (!smoke) {
+        auto result = instance.acquire(app.applicationDirPath());
+        if (result == LibraryInstance::Activated) return 0;
+        if (result == LibraryInstance::Failed) return 7;
+    }
     std::unique_ptr<QTemporaryDir> temp;
     if (smoke) {
         temp = std::make_unique<QTemporaryDir>();
@@ -87,6 +94,7 @@ int main(int argc, char** argv) {
     if (view.status() != QQuickView::Ready) return 4;
     view.resize(1100,710);
     view.show();
+    if (!smoke && !instance.publish(reinterpret_cast<HWND>(view.winId()))) return 7;
     Controller controller;
     QTimer poll;
     QObject::connect(&poll, &QTimer::timeout, [&] { controller.poll(view); });

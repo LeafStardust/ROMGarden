@@ -48,6 +48,8 @@ Use C++20, CMake and GitHub Actions on Windows x64. The library uses Qt 6.8.3 Qu
 
 ### Launch and exit
 
+In v0.5.0 each portable directory has one library window per Windows session. Reopening the launcher restores and focuses that window. Player processes remain independent.
+
 1. Resolve a game ID and profile. Play boots the original title screen by default. Resume explicitly loads a compatible previous state. Allow a configurable preference. Create a default profile on first play and remember the last selection.
 2. Pass stable IDs and launch mode to Player. A desktop shortcut invokes Player directly with a game-specific name and icon. Player uses the same settings and saves without needing the launcher open. Moving a portable install may require regenerating shortcuts.
 3. Player locks the profile, loads the core and opens a game-named window with its own icon. Signal readiness only after the game loads. Keep the library visible if startup fails.
