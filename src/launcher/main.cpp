@@ -1,6 +1,8 @@
 #include "catalog.hpp"
 #include "instance.hpp"
-#include <QGuiApplication>
+#include "actions.hpp"
+#include "library.hpp"
+#include <QApplication>
 #include <QQmlContext>
 #include <QQuickView>
 #include <QQuickItem>
@@ -55,6 +57,7 @@ public:
         else if (down(SDL_GAMEPAD_BUTTON_LEFT_SHOULDER)) key = Qt::Key_Q;
         else if (down(SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER)) key = Qt::Key_E;
         else if (down(SDL_GAMEPAD_BUTTON_BACK)) key = Qt::Key_P;
+        else if (down(SDL_GAMEPAD_BUTTON_RIGHT_STICK)) key = Qt::Key_I;
         else if (down(SDL_GAMEPAD_BUTTON_START)) key = Qt::Key_F5;
         if (key && !held) {
             view.rootObject()->forceActiveFocus();
@@ -67,7 +70,7 @@ public:
 };
 
 int main(int argc, char** argv) {
-    QGuiApplication app(argc, argv);
+    QApplication app(argc, argv);
     bool smoke = app.arguments().contains("--smoke");
     LibraryInstance instance;
     if (!smoke) {
@@ -79,13 +82,32 @@ int main(int argc, char** argv) {
     if (smoke) {
         temp = std::make_unique<QTemporaryDir>();
         if (!temp->isValid()) return 2;
-        for (auto name : {"Cloud Orchard.gba", "Lunar Post.gb", "Starlight Trail.gbc", "Wildflower.gba"}) {
+        // Exercise the packaged Player probe and a managed entry without using personal data.
+        try {
+            QTemporaryDir source;
+            if (!source.isValid()) return 2;
+            QFile file(source.filePath("Cloud Orchard.gba"));
+            QByteArray bytes(32768,0);
+            bytes.replace(0,4,QByteArray::fromHex("2e0000ea"));
+            bytes[0xb2] = char(0x96);
+            bytes.replace(192,4,QByteArray::fromHex("feffffea"));
+            if (!file.open(QIODevice::WriteOnly) || file.write(bytes) != bytes.size()) return 3;
+            file.close();
+            auto rom = library::inspect(file.fileName());
+            library::importRom(QDir(temp->path()),rom,"Cloud Orchard",{},false);
+        } catch (const std::exception& error) {
+            qWarning("%s",error.what());
+            return 8;
+        }
+        for (auto name : {"Lunar Post.gb", "Starlight Trail.gbc", "Wildflower.gba"}) {
             QFile file(temp->filePath(name));
             if (!file.open(QIODevice::WriteOnly)) return 3;
         }
     }
     Catalog catalog(smoke ? temp->path() : app.applicationDirPath());
+    Actions actions(catalog, smoke ? temp->path() : app.applicationDirPath());
     QQuickView view;
+    view.rootContext()->setContextProperty("actions", &actions);
     view.rootContext()->setContextProperty("catalog", &catalog);
     view.setTitle("ROMGarden");
     view.setResizeMode(QQuickView::SizeRootObjectToView);
@@ -126,8 +148,14 @@ int main(int argc, char** argv) {
             QCoreApplication::sendEvent(&view, &press);
         };
         bool ok = !image.isNull() && catalog.games().size() == 4;
+        key(Qt::Key_I);
+        ok &= view.rootObject()->property("importing").toBool();
+        if (preview) view.grabWindow().save("import.png");
+        key(Qt::Key_Escape);
         key(Qt::Key_Return);
         ok &= view.rootObject()->property("details").toBool();
+        ok &= view.rootObject()->property("managed").toBool();
+        if (preview) view.grabWindow().save("managed.png");
         key(Qt::Key_Escape);
         key(Qt::Key_F);
         key(Qt::Key_E);

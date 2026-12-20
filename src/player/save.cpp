@@ -1,3 +1,4 @@
+#include "../shared/save_size.hpp"
 #include "save.hpp"
 #define NOMINMAX
 #include <windows.h>
@@ -58,9 +59,7 @@ std::string stamp() {
 }
 
 void validateSize(size_t size, size_t capacity) {
-    // mGBA initially reports 128 KiB while detecting the GBA cartridge's save chip.
-    if (size == capacity && size) return;
-    if (capacity == 131072 && (size == 512 || size == 8192 || size == 32768 || size == 65536)) return;
+    if (compatibleSave(size,capacity)) return;
     throw std::runtime_error("Incompatible save size. Original preserved.");
 }
 }
@@ -82,7 +81,7 @@ Save::Save(const fs::path& game, int id, std::string coreVersion)
     : profile(id), game(game), version(std::move(coreVersion)) {
     if (id < 1 || id > 9) throw std::runtime_error("Invalid profile");
     folder = game / "Profiles" / (id == 1 ? "default" : std::to_string(id));
-    file = folder / "Saves/game.sav";
+    file = folder / "Saves" / "game.sav";
     fs::create_directories(file.parent_path());
     lock = CreateFileW((file.parent_path() / "profile.lock").c_str(), GENERIC_WRITE, 0,
         nullptr, OPEN_ALWAYS, FILE_FLAG_DELETE_ON_CLOSE, nullptr);
@@ -110,7 +109,7 @@ std::string Save::profileName(int id) const {
     if (id < 1 || id > 9) throw std::runtime_error("Invalid profile");
     auto dir = game / "Profiles" / (id == 1 ? "default" : std::to_string(id));
     auto path = dir / "profile.json";
-    if (!fs::exists(path) && !fs::exists(dir / "Saves/game.sav")) return {};
+    if (!fs::exists(path) && !fs::exists(dir / "Saves" / "game.sav")) return {};
     if (fs::exists(path)) {
         auto meta = Json::parse(readBytes(path, 16384), nullptr, false);
         if (meta.is_object() && meta.contains("name") && meta["name"].is_string())

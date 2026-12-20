@@ -2,7 +2,7 @@
 
 ROMGarden is a strictly offline Windows library for single-player ROMs. Its first audience is a player who wants Pokémon ROM hacks to feel like standalone PC fangames. The test is simple. Double-click a game, see its own title screen, choose Continue and play with a controller without touching an emulator menu.
 
-The v0.5.0 draft adds an independent Qt Quick library browser to the SDL3 Player. The README describes the current build. Import, managed launch and tray behaviour remain future work.
+The v0.6.0 draft adds managed ROM imports, patching, verified updates and rollback. The README describes the current build. Launch from library cards and tray behaviour remain future work.
 
 The v0.4.0 overlay opens on Saves with F1, the touchpad or an unassigned L3. F12 and R3 capture a screenshot during gameplay. Esc retains exit confirmation. The Player creates local Windows shell links with an absolute ROM path and profile number until managed imports provide stable game IDs. Game-specific sprout icons are generated locally. Native-resolution screenshots exclude the overlay. Space and R2 default to 2× hold. Fast-forward supports muted or accelerated sound. Pitch preservation is deferred pending audio quality testing.
 
@@ -90,6 +90,10 @@ Start with a ZIP. Keep Config, Library, Data, Cores, Assets, Logs and Licenses b
 - Each game folder contains Game, Artwork, Screenshots, Backups and Profiles. Each profile has Saves, States and Backups. Copying the game directory and rescanning should preserve progress. Detect duplicate IDs on import and assign new IDs to intentional copies.
 
 ### Import, patch and update
+
+For v0.6.0, game.json is the atomic commit point. Each managed Library folder owns a UUID, the active revision UUID, ROM filename, SHA-256, optional cover and backup history. Game/<revision>/ contains the ROM and a private Data/<hash>/ tree using the Player profile layout. Shared Windows handles allow separate profiles and exclude updates during play. The Player verifies the active manifest and rejects inactive versions. Loose files retain their existing content-based storage.
+
+The launcher probes a staged copy using the installed Player and mGBA without gameplay or save writes. IPS, BPS and UPS run locally. Replacements stage a new revision with size-compatible native saves. Backups/<id>/ holds a verified copy of the previous revision, game.json and a checksum inventory. The manifest records the inventory hash. Rollback verifies that snapshot, stages a fresh revision and backs up current progress before publishing. Previous revision folders remain intact. Automatic pruning, backup removal UI, and redirecting old shortcuts are deferred.
 
 - Support file picker, folder scan and drag-and-drop. Detect platform, hash contents, suggest a filename-derived title and allow local artwork and edits. Warn on matching titles or identical content, including renamed files. Always allow an intentional duplicate without overwriting another entry.
 - Accept ready-to-play ROMs. Plan local IPS, BPS and UPS patching if practical. Apply to a copy of a user-selected base, verify available checksums and install the result. Preserve the source. Consider xdelta later.
