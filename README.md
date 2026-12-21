@@ -1,6 +1,6 @@
 # ROMGarden
 
-An offline, single-player Windows x64 ROM player. The v0.7.1 draft runs GB, GBC and GBA games directly with SDL3 and mGBA. The Qt library manages local copies, patches, version backups and the Recycle Bin. See the [architecture and roadmap](ARCHITECTURE.md).
+An offline, single-player Windows x64 ROM player. The v0.8.0 draft runs GB, GBC and GBA games directly with SDL3 and mGBA. The Qt library manages local copies, patches, version backups and the Recycle Bin. See the [architecture and roadmap](ARCHITECTURE.md).
 
 ## Browse the library
 
@@ -17,9 +17,11 @@ Open **ROMGarden.exe** in the extracted folder. Opening it again restores and fo
 | Exit library | Alt+F4 | Hold L2 for two seconds until the ring fills. Release early to cancel. |
 | Search titles | / then type, Enter to finish | Use a keyboard |
 
+Hold the D-pad or left stick to scroll. Direction changes take effect without returning the stick to centre. Release held inputs after switching back to the library. Refresh keeps the selected game when it is still listed.
+
 ## Playing from the library
 
-Look for the sprout and gold star on **ROMGarden.exe** and in the tray. **ROMGarden.Player.exe** has a cartridge icon. Running games and their desktop shortcuts use a coloured sprout based on the ROM.
+Look for the sprout and gold star on **ROMGarden.exe** and in the tray. **ROMGarden.Player.exe** has a cartridge icon. Running games and new desktop shortcuts use the custom game icon, then the cover, then a coloured sprout based on the ROM.
 
 Once the first frame arrives, the library hides to the Windows notification area. Click its tray icon or open ROMGarden.exe again to bring it back. You can then start another game. The library returns automatically after the last game it started closes. Games opened directly or through desktop shortcuts run independently.
 
@@ -50,7 +52,7 @@ Choose **Import** (I or R3), then **Import ROM**, **Apply patch to a base ROM** 
 
 - Import copies the game into a new folder with a permanent ID. It leaves the source untouched. A loose file beside the launcher will still appear as a separate card. Confirm duplicate titles or identical files only when you want another entry. If the Player has matching progress, you can copy it or start fresh. Close the game first.
 - Select the **Managed** card and choose **Play**. Use **Show active ROM** to locate the file for direct startup. The managed game has independent profiles, saves and screenshots. Playing the original file still uses the original progress.
-- **Rename** edits the library title. **Change cover** copies a PNG or JPEG. These changes preserve the game ID.
+- **Rename** edits the library title. **Artwork** manages the cover and game icon. These changes preserve the game ID.
 - **Apply patch** on a managed card uses its current ROM. To use another base, choose **Import** instead. IPS, BPS and UPS are supported. BPS and UPS verify checksums. IPS cannot identify the correct base. Use a trusted patch and match the required base version yourself.
 - **Update ROM** accepts a replacement of the same platform. Compare the filename, size and hash before confirming. A matching save size cannot guarantee that a different game revision understands your progress. Keep a separate copy of important files.
 - Updates and patches preserve a verified snapshot before switching. Native saves and profile names carry forward, while states remain with their original ROM. An incompatible save size blocks the switch. **Roll back** lets you choose a snapshot by time and ROM hash. It backs up your current progress before restoring the selected version.
@@ -72,9 +74,17 @@ For an optional library entry, create a subfolder like `Library/Orchard` with a 
 
 Keep IDs unique and stable. Cover (PNG or JPEG) and ISO date are optional. Missing ROMs are flagged. Conflicting IDs are skipped. Loose files use their filename for favourites and the last Player profile selection as a recency estimate. The browser rebuilds `Data/library.db` from local files and `Config/favourites.json` on startup.
 
+## Local artwork
+
+For a managed game, close the Player and open **Artwork** in game details. Choose a PNG or JPEG up to 16 MiB and 32 megapixels. **Choose cover** changes the main grid image. **Choose game icon** sets a separate image for list view, the running game and new shortcuts. **Use automatic icon** returns to the cover or sprout. **Clear cover** leaves any custom icon in place. File selection uses the native Windows dialog. Earlier image copies remain in the game folder.
+
+For a loose file called `Orchard.gba`, place `Orchard.icon.png` and an optional `Orchard.png`, `Orchard.jpg` or `Orchard.jpeg` beside it. Refresh the library after changing files. Import copies matching images into the managed folder. Patched imports use the patch filename for matching. No artwork is downloaded.
+
+Existing desktop shortcuts keep their previous icons. To update one, remove only the old shortcut and create it again from the Player.
+
 ## Play a local game
 
-1. Download **ROMGarden-Windows-x64** from a successful [Windows workflow](https://github.com/LeafStardust/ROMGarden/actions/workflows/windows.yml) on version/v0.7.1. Extract the entire ZIP to a writable folder.
+1. Download **ROMGarden-Windows-x64** from a successful [Windows workflow](https://github.com/LeafStardust/ROMGarden/actions/workflows/windows.yml) on version/v0.8.0. Extract the entire ZIP to a writable folder.
 2. Drop a local, uncompressed .gb, .gbc or .gba file onto **ROMGarden.Player.exe**, or pass the file path as its only argument. No games or external firmware are included.
 3. Save through the game, then press Esc or close the game window normally. Reopen the same game and choose Continue.
 
