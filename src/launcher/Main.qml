@@ -182,24 +182,76 @@ Rectangle {
             width: 12; height: 12; color: "transparent"; border.color: root.mint
         }
     }
+    component Keycap: Rectangle {
+        required property string keyName
+        height: 24; width: Math.max(24, keyText.implicitWidth + 14)
+        radius: 5; color: "#29394e"; border.color: "#556c88"
+        Label {
+            id: keyText; anchors.centerIn: parent; text: keyName
+            font.pixelSize: 14; font.weight: Font.DemiBold
+        }
+    }
+    component Prompt: Row {
+        id: prompt
+        required property string action
+        required property string keys
+        property string pad: ""
+        spacing: 8; height: 24
+        Row {
+            visible: !root.controller; spacing: 4
+            Repeater {
+                model: prompt.keys.split(" ")
+                Keycap { required property string modelData; keyName: modelData }
+            }
+        }
+        Item {
+            visible: root.controller && (prompt.pad === "vertical" || prompt.pad === "horizontal")
+            width: 24; height: 24
+            Accessible.name: prompt.pad === "vertical" ? "D-pad up and down" : "D-pad left and right"
+            Repeater {
+                model: 5
+                Rectangle {
+                    required property int index
+                    width: 7; height: 7; radius: 1
+                    x: index === 1 ? 0 : index === 2 ? 16 : 8
+                    y: index === 3 ? 0 : index === 4 ? 16 : 8
+                    color: index && ((index > 2) === (prompt.pad === "vertical")) ? root.mint : "#52637a"
+                }
+            }
+        }
+        Label {
+            visible: root.controller && prompt.pad !== "vertical" && prompt.pad !== "horizontal"
+            height: 24; verticalAlignment: Text.AlignVCenter
+            text: prompt.pad; color: root.quiet; font.pixelSize: prompt.pad.length === 1 ? 21 : 15
+        }
+        Label { text: prompt.action; height: 24; verticalAlignment: Text.AlignVCenter; color: root.quiet }
+    }
     component Button: Rectangle {
         id: btn
         property string caption
         property string tip: ""
+        property string shortcut: ""
         Accessible.role: Accessible.Button
         Accessible.name: caption || tip
         Timer {
             id: delay
             interval: 350
-            running: area.containsMouse && btn.tip.length > 0 && !area.pressed
+            property bool eligible: area.containsMouse && btn.tip.length > 0 && !area.pressed &&
+                !root.controller && !root.details && !root.importing && !root.platformOpen && !bin.visible
+            running: eligible
+            onEligibleChanged: if (!eligible) hint.visible = false
             onTriggered: hint.visible = true
         }
         Rectangle {
             id: hint
             anchors.right: parent.right; y: parent.height+7
             visible: false; color: "#34465c"; radius: 6
-            width: helpText.implicitWidth+22; height: 32
-            Label { id: helpText; anchors.centerIn: parent; text: btn.tip; font.pixelSize: 14 }
+            width: helpText.implicitWidth+22; height: 36; z: 5
+            Row {
+                id: helpText; anchors.centerIn: parent; spacing: 10
+                Keycap { keyName: btn.shortcut; visible: !!btn.shortcut }
+                Label { text: btn.tip; font.pixelSize: 14; height: 24; verticalAlignment: Text.AlignVCenter }
+            }
         }
         property bool selected: false
         property bool removal: false
@@ -225,7 +277,11 @@ Rectangle {
     component ViewButton: Button {
         id: viewButton
         required property bool rows
-        width: 40
+        width: 40; height: 34; radius: 7
+        topLeftRadius: rows ? 0 : 7
+        bottomLeftRadius: topLeftRadius
+        topRightRadius: rows ? 7 : 0
+        bottomRightRadius: topRightRadius
         selected: root.list === rows
         tip: rows ? "List view" : "Grid view"
         onClicked: root.list = rows
@@ -272,6 +328,7 @@ Rectangle {
     }
     Button {
         id: importButton
+        tip: "Import"; shortcut: "I"; z: 2
         PadHint { symbol: "L2" }
         x: 238; y: 25; width: 90; selected: true; caption: "Import"
         onClicked: root.importing = true
@@ -281,7 +338,7 @@ Rectangle {
         PadHint { symbol: "R3" }
         enabled: !!root.game && root.game.available
         opacity: enabled ? 1 : 0.45
-        tip: "Open screenshots (S)"
+        tip: "Open screenshots"; shortcut: "S"
         onClicked: actions.run("screenshots",root.game.id,"")
         Rectangle {
             anchors.centerIn: parent; anchors.verticalCenterOffset: 1; width: 22; height: 16; radius: 3
@@ -311,7 +368,7 @@ Rectangle {
         PadHint { symbol: "L3" }
         anchors.right: refreshButton.left; anchors.rightMargin: 12
         y: 25; z: 2; width: 40
-        tip: "Recycle Bin (B)"
+        tip: "Recycle Bin"; shortcut: "B"
         onClicked: bin.open()
         Item {
             anchors.centerIn: parent; width: 18; height: 20
@@ -332,7 +389,7 @@ Rectangle {
         width: 130
         caption: root.refreshText || "Refresh library"
         selected: root.refreshText !== ""
-        tip: "Rescan local games and artwork (F5)"
+        tip: "Rescan local games and artwork"; shortcut: "F5"
         onClicked: root.rebuild()
     }
     Rectangle { y: 86; width: parent.width; height: 1; color: "#273244" }
@@ -354,7 +411,7 @@ Rectangle {
         Button {
             id: platformButton
             PadHint { symbol: "□" }
-            tip: "Filter by platform (P)"
+            tip: "Filter by platform"; shortcut: "P"
             width: 158; caption: root.systems[root.platform] + "     "
             selected: root.platformOpen || root.platform !== 0
             Label {
@@ -363,8 +420,16 @@ Rectangle {
             }
             onClicked: root.openPlatforms()
         }
-        ViewButton { rows: false; PadHint { symbol: "△"; visible: root.controller && root.list } }
-        ViewButton { rows: true; PadHint { symbol: "△"; visible: root.controller && !root.list } }
+        Rectangle {
+            width: 82; height: 36; radius: 8; color: "#40516a"
+            Row {
+                x: 1; y: 1
+                ViewButton { rows: false }
+                ViewButton { rows: true }
+            }
+            Rectangle { x: 40; y: 1; width: 1; height: 34; color: "#40516a" }
+            PadHint { symbol: "△" }
+        }
     }
     Item {
         visible: root.platformOpen; anchors.fill: parent; z: 4
@@ -517,39 +582,55 @@ Rectangle {
         id: prompts
         visible: root.exitProgress === 0
         anchors.right: parent.right; anchors.rightMargin: 32; y: parent.height-48
-        spacing: 10
-        Label {
-            color: root.quiet
-            text: root.platformOpen ? (root.controller ? "D-pad   Choose      ×   Apply      ○   Cancel" : "↑ / ↓   Choose      Enter   Apply      Esc   Cancel") :
-                  root.controller ? "L1 / R1   Tabs  " :
-                  "Q / E   Tabs      P   Platform      F   Favourite      Enter   Details"
+        spacing: 26
+        Row {
+            visible: root.platformOpen; spacing: 26
+            Prompt { keys: "↑ ↓"; pad: "vertical"; action: "Choose" }
+            Prompt { keys: "Enter"; pad: "×"; action: "Apply" }
+            Prompt { keys: "Esc"; pad: "○"; action: "Cancel" }
         }
-        Item {
+        Prompt { visible: !root.platformOpen; keys: "Q E"; pad: "L1 / R1"; action: "Tabs" }
+        Row {
+            visible: !root.controller && !root.platformOpen; spacing: 26
+            Prompt { keys: "P"; action: "Platform" }
+            Prompt { keys: "F"; action: "Favourite" }
+        }
+        Row {
             visible: root.controller && !root.platformOpen
-            width: 20; height: 20
-            Accessible.name: "Create"
-            Repeater {
-                model: 3
+            spacing: 8
+            Item {
+                width: 20; height: 24
+                Accessible.name: "Create"
+                Repeater {
+                    model: 3
+                    Rectangle {
+                        required property int index
+                        x: 9; y: 2; width: 2; height: 9; radius: 1
+                        color: root.quiet
+                        transform: Rotation { origin.x: 1; origin.y: 13; angle: (index-1)*40 }
+                    }
+                }
+                HoverHandler { id: createHover }
                 Rectangle {
-                    required property int index
-                    x: 9; y: 2; width: 2; height: 9; radius: 1
-                    color: root.quiet
-                    transform: Rotation { origin.x: 1; origin.y: 13; angle: (index-1)*40 }
+                    visible: createHover.hovered && !bin.visible && !root.details && !root.importing
+                    anchors.bottom: parent.top; anchors.bottomMargin: 6
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    color: "#34465c"; radius: 6; width: 174; height: 32
+                    Row {
+                        anchors.centerIn: parent; spacing: 8
+                        Keycap { keyName: "F" }
+                        Label { text: "Favourite"; height: 24; verticalAlignment: Text.AlignVCenter }
+                    }
                 }
             }
-            HoverHandler { id: createHover }
-            Rectangle {
-                visible: createHover.hovered
-                anchors.bottom: parent.top; anchors.bottomMargin: 6
-                anchors.horizontalCenter: parent.horizontalCenter
-                color: "#34465c"; radius: 6; width: 174; height: 32
-                Label { anchors.centerIn: parent; text: "Favourite (F / Create)"; font.pixelSize: 14 }
-            }
+            Label { text: "Favourite"; height: 24; verticalAlignment: Text.AlignVCenter; color: root.quiet }
         }
+        Prompt { visible: !root.platformOpen; keys: "Enter"; pad: "×"; action: "Details" }
         Label {
             visible: root.controller && !root.platformOpen
             color: root.quiet
-            text: "Favourite     ×   Details     Hold " + (root.hasTouchpad ? "touchpad" : "RT") + "   Exit"
+            height: 24; verticalAlignment: Text.AlignVCenter
+            text: "Hold " + (root.hasTouchpad ? "touchpad" : "RT") + "   Exit"
         }
     }
     Rectangle {
@@ -659,9 +740,15 @@ Rectangle {
             Label {
                 x: 26; y: 62; width: 608; color: root.quiet
                 text: bin.pending === "empty" ? "All listed games" : bin.pending && bin.entry ? bin.entry.title :
-                    bin.dataSet.error || (bin.dataSet.skipped ? bin.dataSet.skipped+" unverified entries excluded. Check Removed." :
-                    root.controller ? "D-pad up/down   Game      Left/right   Action      ×   Select      ○   Back" :
-                    "Up/down   Game      Left/right   Action      Enter   Select      Esc   Back")
+                    bin.dataSet.error || (bin.dataSet.skipped ? bin.dataSet.skipped+" unverified entries excluded. Check Removed." : "")
+            }
+            Row {
+                visible: !bin.pending && !bin.dataSet.error && !bin.dataSet.skipped
+                x: 26; y: 60; spacing: 32
+                Prompt { keys: "↑ ↓"; pad: "vertical"; action: "Game" }
+                Prompt { keys: "← →"; pad: "horizontal"; action: "Action" }
+                Prompt { keys: "Enter"; pad: "×"; action: "Select" }
+                Prompt { keys: "Esc"; pad: "○"; action: "Back" }
             }
             Label {
                 visible: !!bin.pending; x: 26; y: 102; width: 608; height: 90; wrapMode: Text.WordWrap

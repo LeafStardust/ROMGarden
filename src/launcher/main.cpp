@@ -438,7 +438,12 @@ int main(int argc, char** argv) {
         sample();
         auto bin = view.rootObject()->findChild<QQuickItem*>("recycleBin");
         if (!bin || !bin->isVisible()) { app.exit(13); return; }
-        if (preview) view.grabWindow().save("bin.png");
+        if (preview) {
+            view.grabWindow().save("bin.png");
+            view.rootObject()->setProperty("controller",false);
+            view.grabWindow().save("bin-keyboard.png");
+            view.rootObject()->setProperty("controller",true);
+        }
         key(Qt::Key_Right);
         key(Qt::Key_Return);
         ok &= bin->property("pending").toString() == "delete";
