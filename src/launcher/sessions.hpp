@@ -3,6 +3,8 @@
 #include <QApplication>
 #include <QCloseEvent>
 #include <QMenu>
+#include <QQuickItem>
+#include <QMouseEvent>
 #include <QMessageBox>
 #include <QProcess>
 #include <QQuickView>
@@ -14,7 +16,16 @@
 #include <list>
 
 class LibraryView : public QQuickView {
+    QPointF lastPointer = {-1,-1};
 public:
+    bool event(QEvent* event) override {
+        if (event->type() == QEvent::MouseMove) {
+            auto position = static_cast<QMouseEvent*>(event)->globalPosition();
+            if (lastPointer != position && rootObject()) rootObject()->setProperty("controller",false);
+            lastPointer = position;
+        }
+        return QQuickView::event(event);
+    }
     void closeEvent(QCloseEvent* event) override {
         QQuickView::closeEvent(event);
         if (event->isAccepted()) QCoreApplication::quit();

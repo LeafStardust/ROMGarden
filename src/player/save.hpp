@@ -10,6 +10,8 @@ public:
     Save(const std::filesystem::path& game, int profile, std::string coreVersion);
     const int profile;
     void remember() const;
+    std::string cheatCodes() const;
+    void saveCheats(const std::string& codes) const;
     std::string profileName(int id) const;
     void renameProfile(int id, const std::string& name) const;
     Save(const Save&) = delete;

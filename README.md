@@ -1,6 +1,6 @@
 # ROMGarden
 
-An offline, single-player Windows x64 ROM player. The v0.7.1 draft runs GB, GBC and GBA games directly with SDL3 and mGBA. The Qt library manages local copies, patches, version backups and the Recycle Bin. See the [architecture and roadmap](ARCHITECTURE.md).
+An offline, single-player Windows x64 ROM player. The v0.8.0 draft runs GB, GBC and GBA games directly with SDL3 and mGBA. The Qt library manages local copies, patches, version backups and the Recycle Bin. See the [architecture and roadmap](ARCHITECTURE.md).
 
 ## Browse the library
 
@@ -13,13 +13,19 @@ Open **ROMGarden.exe** in the extracted folder. Opening it again restores and fo
 | Favourite, grid/list | F, V | Create, Triangle |
 | Previous / next platform | Page Up / Page Down | Square, then D-pad and Cross |
 | Open platform dropdown, refresh | P, F5 | Square, Options |
+| Import | I | L2 |
+| Selected game screenshots | S | R3 |
 | Open Recycle Bin | B | L3 |
-| Exit library | Alt+F4 | Hold L2 for two seconds until the ring fills. Release early to cancel. |
+| Exit library | Alt+F4 | Hold the touchpad (RT without a touchpad) for two seconds until the ring fills. Release early to cancel. |
 | Search titles | / then type, Enter to finish | Use a keyboard |
+
+Hold the D-pad or left stick to scroll. Direction changes take effect without returning the stick to centre. Release held inputs after switching back to the library. Refresh keeps the selected game when it is still listed.
 
 ## Playing from the library
 
-Look for the sprout and gold star on **ROMGarden.exe** and in the tray. **ROMGarden.Player.exe** has a cartridge icon. Running games and their desktop shortcuts use a coloured sprout based on the ROM.
+Use the camera button beside **Import** to open the selected game's Screenshots folder. The first click creates the folder if necessary.
+
+Look for the sprout and gold star on **ROMGarden.exe** and in the tray. **ROMGarden.Player.exe** has a cartridge icon. Running games and new desktop shortcuts use the custom game icon or a coloured sprout based on the ROM.
 
 Once the first frame arrives, the library hides to the Windows notification area. Click its tray icon or open ROMGarden.exe again to bring it back. You can then start another game. The library returns automatically after the last game it started closes. Games opened directly or through desktop shortcuts run independently.
 
@@ -46,11 +52,11 @@ Both deletion actions start with Cancel selected. Confirmed deletion bypasses th
 
 ## Import and manage a game
 
-Choose **Import** (I or R3), then **Import ROM**, **Apply patch to a base ROM** or **Scan folder**. You can also drop one local file or folder on the library. Folder scans review supported files at the top level individually. Use the keyboard or mouse in file and confirmation dialogs. Cancel stops the remaining scan.
+Choose **Import** (I or L2), then **Import ROM**, **Apply patch to a base ROM** or **Scan folder**. You can also drop one local file or folder on the library. Folder scans review supported files at the top level individually. Use the keyboard or mouse in file and confirmation dialogs. Cancel stops the remaining scan.
 
 - Import copies the game into a new folder with a permanent ID. It leaves the source untouched. A loose file beside the launcher will still appear as a separate card. Confirm duplicate titles or identical files only when you want another entry. If the Player has matching progress, you can copy it or start fresh. Close the game first.
 - Select the **Managed** card and choose **Play**. Use **Show active ROM** to locate the file for direct startup. The managed game has independent profiles, saves and screenshots. Playing the original file still uses the original progress.
-- **Rename** edits the library title. **Change cover** copies a PNG or JPEG. These changes preserve the game ID.
+- **Rename** edits the library title. **Artwork** manages the cover and game icon. These changes preserve the game ID.
 - **Apply patch** on a managed card uses its current ROM. To use another base, choose **Import** instead. IPS, BPS and UPS are supported. BPS and UPS verify checksums. IPS cannot identify the correct base. Use a trusted patch and match the required base version yourself.
 - **Update ROM** accepts a replacement of the same platform. Compare the filename, size and hash before confirming. A matching save size cannot guarantee that a different game revision understands your progress. Keep a separate copy of important files.
 - Updates and patches preserve a verified snapshot before switching. Native saves and profile names carry forward, while states remain with their original ROM. An incompatible save size blocks the switch. **Roll back** lets you choose a snapshot by time and ROM hash. It backs up your current progress before restoring the selected version.
@@ -72,9 +78,19 @@ For an optional library entry, create a subfolder like `Library/Orchard` with a 
 
 Keep IDs unique and stable. Cover (PNG or JPEG) and ISO date are optional. Missing ROMs are flagged. Conflicting IDs are skipped. Loose files use their filename for favourites and the last Player profile selection as a recency estimate. The browser rebuilds `Data/library.db` from local files and `Config/favourites.json` on startup.
 
+## Local artwork
+
+For a managed game, close the Player and open **Artwork** in game details. Click **Cover** on the left or **Icon** on the right. You can also select a preview with Left or Right and open it with Enter or Cross. Choose **Change cover** or **Change icon** to pick a PNG or JPEG up to 16 MiB and 32 megapixels in the Windows file dialog.
+
+**Use default** appears on a custom image. Confirm to reset only that preview. Cancel is selected first. The cover appears in grid view. The icon appears in list view, gameplay and new shortcuts. Each defaults independently to a sprout. Resetting keeps the original file and earlier image copies.
+
+For a loose file called `Orchard.gba`, place `Orchard.icon.png` and an optional `Orchard.png`, `Orchard.jpg` or `Orchard.jpeg` beside it. Refresh the library after changing files. Import copies matching images into the managed folder. Patched imports use the patch filename for matching. No artwork is downloaded.
+
+Existing desktop shortcuts keep their previous icons. To update one, remove only the old shortcut and create it again from the Player.
+
 ## Play a local game
 
-1. Download **ROMGarden-Windows-x64** from a successful [Windows workflow](https://github.com/LeafStardust/ROMGarden/actions/workflows/windows.yml) on version/v0.7.1. Extract the entire ZIP to a writable folder.
+1. Download **ROMGarden-Windows-x64** from a successful [Windows workflow](https://github.com/LeafStardust/ROMGarden/actions/workflows/windows.yml) on version/v0.8.0. Extract the entire ZIP to a writable folder.
 2. Drop a local, uncompressed .gb, .gbc or .gba file onto **ROMGarden.Player.exe**, or pass the file path as its only argument. No games or external firmware are included.
 3. Save through the game, then press Esc or close the game window normally. Reopen the same game and choose Continue.
 
@@ -84,14 +100,16 @@ Keep IDs unique and stable. Cover (PNG or JPEG) and ISO date are optional. Missi
 | A / B | Z / X | Cross / Circle (south / east) |
 | L / R | A / S | L1 / R1 |
 | Start / Select | Enter / Backspace | Options / Create |
-| Pause and configure | F1 | Touchpad click or unassigned left-stick click (L3) |
+| Pause and configure | F1 | Touchpad click or unassigned RT on controllers without a touchpad |
 | Take screenshot | F12 | Right-stick click (R3) |
-| Fast-forward | Hold Space | Hold R2 |
-| Exit during gameplay | Esc | Hold L2 for one second |
+| Fast-forward | Hold Space | Hold L3 (left stick click) |
+| Exit during gameplay | Esc | Hold the touchpad for one second (free RT without a touchpad) |
 
 ## Fast-forward and direct shortcuts
 
-Hold Space or R2 for 2× speed. Open **Playback → Fast-forward** to select Hold or Toggle, change bindings, hide the indicator or adjust speed in 0.5× steps from 1.5× to 8×. One step above 8× selects Unlimited. Speed depends on the PC and game. Fast-forward uses accelerated audio by default, which raises pitch. Choose Muted for silence. Unlimited always mutes. Pausing, disconnecting the controller or switching windows cancels acceleration. If an existing binding uses Space or R2, choose a free input in Fast-forward.
+Hold Space or L3 for 2× speed. Open **Playback → Fast-forward** to select Hold or Toggle, change bindings, hide the indicator or adjust speed in 0.5× steps from 1.5× to 8×. One step above 8× selects Unlimited. Speed depends on the PC and game. Fast-forward uses accelerated audio by default, which raises pitch. Choose Muted for silence. Unlimited always mutes. Toggle mode keeps your selection through Settings, Alt+Tab and minimization. Background pause still applies. Disconnecting the controller cancels fast-forward. In Hold mode, release and press the binding again after using settings.
+
+Change the speed only in **Playback → Fast-forward → Speed**. L1 and R1 keep their game bindings even while L3 is held. Older settings move fast-forward from R2 to L3 if L3 is free. You can reassign R2 afterward.
 
 The **Saves** tab opens over the paused game. **Take screenshot** saves the original game image without the menu in `Data/<ROM SHA-256>/Screenshots`. Choose **Open screenshots folder** to view the files in Explorer. F12 and R3 capture during gameplay without pausing. Remap them in **Keyboard** and **Gamepad**. Existing bindings take priority.
 
@@ -107,7 +125,7 @@ For four seconds at launch, a hint in the lower-right corner shows settings, exi
 
 Press **F1** during gameplay. The game pauses. Prompts follow the last input. Switch pages with Shift+Tab and Tab or L1 and R1. Use arrows, the D-pad or the left stick to move and adjust. Enter or × selects a row. **Save and exit** (Esc or ○) closes settings and resumes gameplay. Closing the window discards unapplied settings.
 
-**Exit game** on Playback and both gameplay shortcuts ask for confirmation. Press Enter or × to close the Player. Esc or ○ cancels back to the game or the settings page you came from. On Keyboard and Gamepad, remap the shortcut to an unused key, button or trigger. **Exit game (hold)** requires a one-second hold on the controller. Reset the page to restore Esc or L2. Save in-game first, as closing only writes existing save RAM.
+A progress ring fills during the one-second controller exit hold. Tap and release within 350 ms to open Settings. Release after that but before the ring fills to cancel. **Exit game** and both gameplay shortcuts ask for confirmation. Press Enter or × to close the Player. Esc or ○ cancels back to the game or the settings page you came from. On Keyboard and Gamepad, remap the shortcut to an unused key, button or trigger. **Exit game (hold)** requires a one-second hold on the controller. Reset the page to restore Esc or touchpad hold. The default Player layout leaves L2 free. Older L2 exit bindings move to the touchpad once. Gameplay remaps are preserved. Save in-game first, as closing only writes existing save RAM.
 
 - **Playback** starts at 70% volume. Adjust in 5% steps or mute. Choose a resizable window or borderless fullscreen at desktop resolution. Earlier borderless and fullscreen preferences both open in borderless fullscreen. Integer scaling uses whole pixels. Background play and sound continue by default. Minimizing pauses playback. You can change these behaviors independently.
 - **Keyboard** and **Gamepad** each map one input per action. Select an action, then press its new key or button. Reusing a binding swaps the two actions. Esc or a settings shortcut cancels capture. Menu controls stay fixed. Adjust left-stick movement and deadzone on Playback.
@@ -123,7 +141,7 @@ Save through the game before switching profiles or restoring progress. Press F1 
 
 - **Switch profile** opens a list of nine profiles. Select a different profile, review the current and destination names, then confirm to restart. Cancel returns to the list without switching. The Player remembers the last profile. An explicit launch such as `ROMGarden.Player.exe "game.gba" --profile 2` lets you open another profile alongside the first. One profile can only have one writer.
 - **Rename** the highlighted profile with F2 or Square. Type up to 22 printable ASCII characters and press Enter. On a controller, choose characters with ×, use Triangle to delete, R1 to change case and Options to save the name. Renaming keeps the same profile ID and does not switch games.
-- **Save state** and **Load state** each open a slot list with Quick and 1–9. Confirm to capture the current session or resume a saved moment. Load checks game, profile, core name/version and checksum. The game boots normally on the next launch. Native in-game saves remain separate.
+- **Save state** and **Load state** each open a slot list with Quick and 1–9. Select a slot, then confirm to save, overwrite or load. Cancel returns to the slot list. Load checks game, profile, core name/version and checksum. The game boots normally on the next launch. Native in-game saves remain separate.
 - **Back up in-game save** creates a timestamped, verified copy of the playing profile's native save. Open **Restore backup**, select a timestamp and confirm to restart. The Player protects existing native progress before a restore or state load. Backups stay on disk until manually removed.
 
 Existing saves retain their path under `Data/<ROM SHA-256>/Profiles/default/Saves/game.sav`. Profile 1 uses this folder and makes a verified backup on first adoption. Other profiles use numbered folders. Keep Data and Config when upgrading. The Player checks save RAM every five seconds, on pause and on normal exit. Forced termination can lose recent changes.
@@ -131,6 +149,16 @@ Existing saves retain their path under `Data/<ROM SHA-256>/Profiles/default/Save
 If the Player cannot read a native save and a compatible backup exists, it offers startup recovery. Cancel leaves the original untouched. Restore requires preserving the current file first. Files with invalid sizes are kept as .damaged copies. Damage within an otherwise valid raw save may require manual selection of an older backup from the Saves tab.
 
 Byte-identical loose files share profiles. Managed imports have independent profiles. The Player accepts files up to 32 MiB. State thumbnails, profile import/export and independent RTC files are deferred. Test new builds with a spare profile.
+
+## Cheat codes
+
+**Manual testing pending.** Automated tests cover code entry, activation and profile separation. A real-game playtest is still needed to verify the effect of a compatible code.
+
+Open **Saves → Cheat codes** on a spare profile. Back up first. Codes can damage progress and turning them off cannot reverse changes already written to memory or a save.
+
+1. Choose **Edit codes**. Type hexadecimal codes or paste with Ctrl+V or Triangle. Separate lines with + or paste multiple lines together. Use Backspace to erase one character, Delete or Square to clear the field, and Esc or Circle to discard edits.
+2. Save with Enter or Cross. An empty field removes the saved group. Use 12 or 16 hex digits per GBA line, or 6, 8 or 9 per GB/GBC line. Up to 64 lines are stored together in the profile's cheats.json.
+3. Select **Enable for this session** to send the group to mGBA. The core cannot confirm a code works. Return here to disable the group. Editing, restarting, switching profiles or starting a new game leaves codes off. The Player never downloads codes.
 
 ## Build and test
 

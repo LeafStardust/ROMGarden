@@ -76,7 +76,21 @@ void exercise(const fs::path& file) {
     speed.handle(key(SDL_SCANCODE_F3));
     EXPECT(!speed.capturing && speed.draft.speedKey == SDL_SCANCODE_F3);
     check(speed.draw(p.renderer, nullptr));
-    EXPECT(p.settings.exitPad == Settings::leftTrigger);
+    EXPECT(p.settings.exitPad == SDL_GAMEPAD_BUTTON_TOUCHPAD);
+    EXPECT(p.settings.effectiveExit(false) == Settings::rightTrigger);
+    EXPECT(p.settings.buttons[Start] == SDL_GAMEPAD_BUTTON_START);
+    EXPECT(p.settings.buttons[Select] == SDL_GAMEPAD_BUTTON_BACK);
+    p.handleExitButton(false,0);
+    p.handleExitButton(true,10);
+    p.handleExitButton(false,110);
+    EXPECT(p.menu.active && p.menu.gamepad && !p.menu.confirmExit);
+    EXPECT(p.menu.handle(button(SDL_GAMEPAD_BUTTON_EAST)));
+    p.resume();
+    p.handleExitButton(false,120);
+    p.handleExitButton(true,130);
+    p.handleExitButton(false,630);
+    EXPECT(!p.menu.active);
+    p.exitArmed = false;
     EXPECT(!p.exitShortcut(true, 0));
     EXPECT(!p.exitShortcut(false, 1));
     EXPECT(!p.exitShortcut(true, 100));
@@ -119,6 +133,7 @@ void exercise(const fs::path& file) {
     EXPECT(saves.page == 2);
     saves.handle(button(SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER));
     EXPECT(saves.page == 3);
+    saves.row = 4;
     saves.handle(key(SDL_SCANCODE_RETURN));
     saves.handle(key(SDL_SCANCODE_DOWN));
     EXPECT(saves.pending == SaveAction::Switch && saves.target == 2 && saves.profile == 1);
@@ -144,10 +159,16 @@ void exercise(const fs::path& file) {
     saves.handle(button(SDL_GAMEPAD_BUTTON_SOUTH));
     EXPECT(saves.pending == SaveAction::None && saves.action == SaveAction::Switch);
     saves.action = SaveAction::None;
-    saves.handle(key(SDL_SCANCODE_DOWN));
+    saves.row = 0;
     saves.handle(key(SDL_SCANCODE_RETURN));
     saves.handle(key(SDL_SCANCODE_LEFT));
     EXPECT(saves.slot == 9 && saves.pending == SaveAction::Store);
+    saves.handle(button(SDL_GAMEPAD_BUTTON_SOUTH));
+    EXPECT(saves.confirmState && saves.action == SaveAction::None);
+    check(saves.draw(p.renderer,nullptr));
+    saves.handle(button(SDL_GAMEPAD_BUTTON_EAST));
+    EXPECT(!saves.confirmState && saves.pending == SaveAction::Store);
+    saves.handle(button(SDL_GAMEPAD_BUTTON_SOUTH));
     saves.handle(button(SDL_GAMEPAD_BUTTON_SOUTH));
     EXPECT(saves.action == SaveAction::Store);
     saves.action = SaveAction::None;
@@ -157,9 +178,11 @@ void exercise(const fs::path& file) {
     EXPECT(saves.action == SaveAction::None && saves.pending == SaveAction::Load);
     saves.stateTimes[9] = "Occupied";
     saves.handle(key(SDL_SCANCODE_RETURN));
+    EXPECT(saves.confirmState && saves.action == SaveAction::None);
+    saves.handle(key(SDL_SCANCODE_RETURN));
     EXPECT(saves.action == SaveAction::Load);
     saves.action = SaveAction::None;
-    saves.row = 4;
+    saves.row = 3;
     saves.handle(key(SDL_SCANCODE_RETURN));
     EXPECT(saves.pending == SaveAction::None);
     saves.backups = {"2026-01-01 12-00-01-000", "2026-01-01 12-00-00-000"};
@@ -225,6 +248,10 @@ void exercise(const fs::path& file) {
     menu.row = Count;
     menu.handle(button(SDL_GAMEPAD_BUTTON_SOUTH));
     EXPECT(!menu.bindExit(SDL_GAMEPAD_BUTTON_SOUTH));
+    EXPECT(menu.draft.speedPad == SDL_GAMEPAD_BUTTON_LEFT_STICK);
+    EXPECT(menu.draft.triggerSettings());
+    menu.draft.speedPad = Settings::rightTrigger;
+    menu.draft.exitPad = Settings::leftTrigger;
     EXPECT(menu.bindExit(Settings::rightTrigger));
     menu.page = 1;
     menu.handle(key(SDL_SCANCODE_RETURN));
@@ -274,6 +301,51 @@ void exercise(const fs::path& file) {
     EXPECT(p.speed.active && p.gain == 0);
     trigger(-32768);
     EXPECT(!p.speed.active && p.audioRate == 1.f);
+    p.settings.toggleSpeed = true;
+    trigger(32767);
+    trigger(-32768);
+    EXPECT(p.speed.active);
+    p.menu.open(p.settings);
+    p.updateInput(true,false);
+    EXPECT(p.paused && p.speed.active);
+    p.resume();
+    p.updateInput(true,false);
+    p.updateInput(true,false);
+    EXPECT(!p.paused && p.speed.active);
+    p.updateInput(false,true);
+    EXPECT(p.paused && p.speed.active);
+    p.updateInput(true,false);
+    EXPECT(!p.paused && p.speed.active);
+    trigger(32767);
+    trigger(-32768);
+    EXPECT(!p.speed.active);
+    const auto originalBindings = p.settings;
+    p.settings.speedPad = SDL_GAMEPAD_BUTTON_LEFT_STICK;
+    p.settings.exitPad = Settings::leftTrigger;
+    auto buttons = [&](bool l3, bool l1, bool r1) {
+        check(SDL_SetJoystickVirtualButton(joystick, SDL_GAMEPAD_BUTTON_LEFT_STICK,l3));
+        check(SDL_SetJoystickVirtualButton(joystick, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER,l1));
+        check(SDL_SetJoystickVirtualButton(joystick, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER,r1));
+        SDL_UpdateJoysticks();
+        p.updateInput(true,false);
+    };
+    for (bool toggle : {false,true}) {
+        p.settings.toggleSpeed = toggle;
+        buttons(true,false,false);
+        buttons(true,true,false);
+        EXPECT(p.speed.active && p.pressed[L] && !p.pressed[R]);
+        EXPECT(p.settings.speedSteps == originalBindings.speedSteps);
+        buttons(true,false,true);
+        EXPECT(p.speed.active && !p.pressed[L] && p.pressed[R]);
+        EXPECT(p.settings.speedSteps == originalBindings.speedSteps);
+        buttons(false,true,true);
+        EXPECT(p.speed.active == toggle && p.pressed[L] && p.pressed[R]);
+        if (toggle) buttons(true,false,false);
+        buttons(false,false,false);
+        EXPECT(!p.speed.active);
+    }
+    p.settings = originalBindings;
+    p.settings.toggleSpeed = false;
     p.hint.dismissed = false;
     p.hint.gamepad = true;
     p.settings.startupHints = true;
@@ -341,13 +413,27 @@ void exercise(const fs::path& file) {
     check(p.poll());
     EXPECT(!p.pad && !menu.active);
 
+    Settings legacy;
+    legacy.buttons[Select] = SDL_GAMEPAD_BUTTON_WEST;
+    legacy.buttons[Start] = SDL_GAMEPAD_BUTTON_NORTH;
+    legacy.exitPad = Settings::leftTrigger;
+    legacy.save(file);
+    EXPECT(Settings::load(file) == legacy);
+    std::ifstream input(file);
+    std::string json, line;
+    while (std::getline(input,line))
+        if (line.find("touchpadExitLayout") == std::string::npos) json += line + "\n";
+    input.close();
+    std::ofstream(file) << json;
+    legacy.exitPad = SDL_GAMEPAD_BUTTON_TOUCHPAD;
+    EXPECT(Settings::load(file) == legacy);
     std::ofstream(file) << "{broken";
     bool rejected = false;
     try { Settings::load(file); } catch (const std::runtime_error&) { rejected = true; }
     EXPECT(rejected && fs::file_size(file) == 7);
 }
 
-void verifyLink(const fs::path&, const fs::path&, const fs::path&, const fs::path&);
+void verifyLink(const fs::path&, const fs::path&, const fs::path&, const fs::path&, int profile = 2);
 
 void switchProfiles(const fs::path& root, bool benchmark) {
     // A tiny GBA program writes the first byte of SRAM once and loops.
@@ -370,9 +456,29 @@ void switchProfiles(const fs::path& root, bool benchmark) {
     try { shortcuts::create(root, fixture, game, 2); }
     catch (const std::runtime_error&) { duplicate = true; }
     EXPECT(duplicate);
+    // Generated solid red cover and green icon, both 32x32 PNG.
+    auto png = [](const fs::path& path, std::string hex) {
+        std::ofstream out(path,std::ios::binary);
+        for (size_t i=0;i<hex.size();i+=2) out.put(char(std::stoi(hex.substr(i,2),nullptr,16)));
+    };
+    auto art = root / L"Local test game.png";
+    auto custom = root / L"Local test game.icon.png";
+    png(art,"89504e470d0a1a0a0000000d4948445200000020000000200802000000fc18eda30000002849444154789cedcdb10d00000cc230fe7fba7d02364b99e35c326d7b07000000000000000000c51e32c3fc2e3cbe90900000000049454e44ae426082");
+    auto checkArt = [&](int profile, unsigned color) {
+        shortcuts::create(root,fixture,game,profile);
+        std::array<unsigned,1024> pixels;
+        pixels.fill(color);
+        auto name = "art-" + std::to_string(SDL_crc32(0,pixels.data(),sizeof pixels)) + ".ico";
+        EXPECT(fs::is_regular_file(game/name));
+    };
+    std::ofstream(custom) << "unreadable";
+    auto fallback = shortcuts::create(root,fixture,game,3);
+    verifyLink(fallback,fixture,game / "game.ico",fs::u8path(SDL_GetBasePath()) / "ROMGarden.Player.exe",3);
+    png(custom,"89504e470d0a1a0a0000000d4948445200000020000000200802000000fc18eda30000002649444154789cedcdb109000008c0b0feffb45ee12004b2a7a65b028140201008040281e04bb03687fc2e41abc5220000000049454e44ae426082");
+    checkArt(4,0xff00ff00);
     auto core = std::make_unique<Core>(dll, p);
     p.open("Switch test", core->load(rom), true);
-    shortcuts::setIcon(p.window, game);
+    shortcuts::setIcon(p.window, game, fixture);
     auto save = std::make_unique<Save>(game, 1, core->version());
     save->restore(core->saveRam());
     save->remember();
@@ -418,6 +524,29 @@ void switchProfiles(const fs::path& root, bool benchmark) {
     SDL_DestroySurface(image);
     menu.row = 8;
     confirm();
+    EXPECT(menu.cheats && !menu.codesEnabled);
+    EXPECT(cheatLines("12345678+abc-def-123",false).at(1) == "ABC-DEF-123");
+    EXPECT(cheatLines("0123456789abcdef",true).front() == "01234567 89ABCDEF");
+    confirm();
+    menu.typeCode("invalid!");
+    EXPECT(!menu.notice.empty() && menu.codeDraft.empty());
+    menu.typeCode("1234");
+    confirm();
+    EXPECT(menu.editingCodes && !menu.notice.empty() && session.save->cheatCodes().empty());
+    press(SDL_GAMEPAD_BUTTON_WEST);
+    menu.typeCode("82000000 0001\r\n82000002 0002");
+    confirm();
+    EXPECT(!menu.editingCodes && !menu.codesEnabled && session.save->cheatCodes()=="82000000 0001+82000002 0002");
+    press(SDL_GAMEPAD_BUTTON_DPAD_DOWN);
+    confirm();
+    EXPECT(menu.codesEnabled);
+    session.core->run();
+    EXPECT(!p.failed);
+    confirm();
+    EXPECT(!menu.codesEnabled);
+    press(SDL_GAMEPAD_BUTTON_EAST);
+    menu.row = 9;
+    confirm();
     EXPECT(menu.confirmRestart && menu.active);
     press(SDL_GAMEPAD_BUTTON_EAST);
     EXPECT(!menu.confirmRestart && menu.active);
@@ -425,6 +554,7 @@ void switchProfiles(const fs::path& root, bool benchmark) {
     confirm();
     EXPECT(!menu.active && session.core->saveRam()[17] == 31);
     open();
+    menu.row = 4;
     confirm();
     press(SDL_GAMEPAD_BUTTON_DPAD_DOWN);
     press(SDL_GAMEPAD_BUTTON_WEST);
@@ -438,20 +568,22 @@ void switchProfiles(const fs::path& root, bool benchmark) {
     confirm();
     confirm();
     EXPECT(!menu.active && menu.profile == 2 && Save::selected(game) == 2);
+    EXPECT(session.save->cheatCodes().empty() && !menu.codesEnabled);
     session.core->run();
     EXPECT(session.core->saveRam()[17] != 31);
     session.core->saveRam()[17] = 42;
     open();
-    menu.row = 3;
+    menu.row = 2;
     confirm();
     EXPECT(menu.backups.size() == 1);
     session.core->saveRam()[17] = 54;
     session.save->flush(session.core->saveRam());
-    menu.row = 4;
+    menu.row = 3;
     confirm();
     confirm();
     EXPECT(!menu.active && session.core->saveRam()[17] == 42);
     open();
+    menu.row = 4;
     confirm();
     press(SDL_GAMEPAD_BUTTON_DPAD_UP);
     confirm();
@@ -527,6 +659,17 @@ int main(int argc, char** argv) {
             preview.pending = SaveAction::Store;
             check(preview.draw(renderer, nullptr));
             check(SDL_SaveBMP(surface, "slots.bmp"));
+            preview.confirmState = true;
+            check(preview.draw(renderer,nullptr));
+            check(SDL_SaveBMP(surface,"save-confirm.bmp"));
+            preview.confirmState = false;
+            preview.pending = SaveAction::None;
+            preview.cheats = true;
+            check(preview.draw(renderer,nullptr));
+            check(SDL_SaveBMP(surface,"cheats.bmp"));
+            preview.editingCodes = true;
+            check(preview.draw(renderer,nullptr));
+            check(SDL_SaveBMP(surface,"edit-codes.bmp"));
             for (int w : {160, 240}) {
                 StartupHint hint;
                 check(SDL_SetRenderLogicalPresentation(renderer, w, w == 160 ? 144 : 160,

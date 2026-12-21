@@ -4,6 +4,7 @@
 #include "actions.hpp"
 #include "library.hpp"
 #include <QApplication>
+#include <QPainter>
 #include <QQmlContext>
 #include <QQuickView>
 #include <QQuickItem>
@@ -16,11 +17,14 @@
 class Controller {
     SDL_Gamepad* pad = nullptr;
     bool held = true;
+    int direction = 0;
+    Uint64 repeatAt = 0;
     bool exitBlocked = true;
     Uint64 exitStart = 0;
 public:
     void reset(QQuickView& view) {
         held = exitBlocked = true;
+        direction = 0;
         if (exitStart) view.rootObject()->setProperty("exitProgress",0.0);
         exitStart = 0;
     }
@@ -50,9 +54,12 @@ public:
     void dispatch(QQuickView& view, SDL_Gamepad* device, Uint64 now = SDL_GetTicks()) {
         auto down = [&](SDL_GamepadButton b) { return SDL_GetGamepadButton(device,b); };
         constexpr Uint64 duration = 2000;
-        const int l2 = SDL_GetGamepadAxis(device, SDL_GAMEPAD_AXIS_LEFT_TRIGGER);
-        if (l2 > (exitStart || exitBlocked ? 8000 : 16000)) {
+        const bool touch = SDL_GamepadHasButton(device, SDL_GAMEPAD_BUTTON_TOUCHPAD);
+        view.rootObject()->setProperty("hasTouchpad",touch);
+        if (touch ? down(SDL_GAMEPAD_BUTTON_TOUCHPAD) :
+            SDL_GetGamepadAxis(device,SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) > (exitStart || exitBlocked ? 8000 : 16000)) {
             held = true;
+            direction = 0;
             if (exitBlocked) return;
             if (!exitStart) {
                 exitStart = now;
@@ -73,7 +80,8 @@ public:
         int x = SDL_GetGamepadAxis(device, SDL_GAMEPAD_AXIS_LEFTX);
         int y = SDL_GetGamepadAxis(device, SDL_GAMEPAD_AXIS_LEFTY);
         int key = 0;
-        if (down(SDL_GAMEPAD_BUTTON_DPAD_LEFT) || x < -20000) key = Qt::Key_Left;
+        if (SDL_GetGamepadAxis(device, SDL_GAMEPAD_AXIS_LEFT_TRIGGER) > (held ? 8000 : 16000)) key = Qt::Key_I;
+        else if (down(SDL_GAMEPAD_BUTTON_DPAD_LEFT) || x < -20000) key = Qt::Key_Left;
         else if (down(SDL_GAMEPAD_BUTTON_DPAD_RIGHT) || x > 20000) key = Qt::Key_Right;
         else if (down(SDL_GAMEPAD_BUTTON_DPAD_UP) || y < -20000) key = Qt::Key_Up;
         else if (down(SDL_GAMEPAD_BUTTON_DPAD_DOWN) || y > 20000) key = Qt::Key_Down;
@@ -85,14 +93,22 @@ public:
         else if (down(SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER)) key = Qt::Key_E;
         else if (down(SDL_GAMEPAD_BUTTON_BACK)) key = Qt::Key_F;
         else if (down(SDL_GAMEPAD_BUTTON_LEFT_STICK)) key = Qt::Key_B;
-        else if (down(SDL_GAMEPAD_BUTTON_RIGHT_STICK)) key = Qt::Key_I;
+        else if (down(SDL_GAMEPAD_BUTTON_RIGHT_STICK)) key = Qt::Key_S;
         else if (down(SDL_GAMEPAD_BUTTON_START)) key = Qt::Key_F5;
-        if (key && !held) {
+        const bool arrow = key == Qt::Key_Left || key == Qt::Key_Right ||
+                           key == Qt::Key_Up || key == Qt::Key_Down;
+        // Allow a stick to change direction without crossing its dead zone.
+        // Never repeat action buttons or accept input held across focus changes.
+        const bool repeat = arrow && direction == key && now >= repeatAt;
+        if (key && (!held || (arrow && direction && direction != key) || repeat)) {
+            direction = arrow ? key : 0;
+            repeatAt = now + (repeat ? 115 : 400);
             view.rootObject()->forceActiveFocus();
             view.rootObject()->setProperty("controller", true);
             QKeyEvent press(QEvent::KeyPress, key, Qt::NoModifier);
             QCoreApplication::sendEvent(&view, &press);
         }
+        if (!arrow) direction = 0;
         held = key != 0;
     }
 };
@@ -123,7 +139,16 @@ int main(int argc, char** argv) {
             if (!file.open(QIODevice::WriteOnly) || file.write(bytes) != bytes.size()) return 3;
             file.close();
             auto rom = library::inspect(file.fileName());
-            library::importRom(QDir(temp->path()),rom,"Cloud Orchard",{},false);
+            auto cover = source.filePath("cover.png");
+            auto icon = source.filePath("icon.png");
+            QImage image(128,160,QImage::Format_RGB32);
+            image.fill(QColor("#343156"));
+            QPainter painter(&image);
+            painter.drawImage(16,32,app.windowIcon().pixmap(96).toImage());
+            painter.end();
+            if (!image.save(cover) || !app.windowIcon().pixmap(64).save(icon)) return 3;
+            auto entry = library::importRom(QDir(temp->path()),rom,"Cloud Orchard",cover,false);
+            library::changeArt(entry,"icon",icon);
         } catch (const std::exception& error) {
             qWarning("%s",error.what());
             return 8;
@@ -203,14 +228,82 @@ int main(int argc, char** argv) {
         }
         key(Qt::Key_Up);
         ok &= view.rootObject()->property("choice").toInt() == 0;
+        view.rootObject()->setProperty("controller",true);
+        QMouseEvent stationary(QEvent::MouseMove,point,view.mapToGlobal(point.toPoint()),
+                               Qt::NoButton,Qt::NoButton,Qt::NoModifier);
+        QCoreApplication::sendEvent(&view,&stationary);
+        if (view.rootObject()->property("choice").toInt() != 0 || !view.rootObject()->property("controller").toBool()) {
+            qWarning("Stationary pointer displaced controller navigation");
+            ok = false;
+        }
+        auto moved = point + QPointF(24,0);
+        QMouseEvent resumeHover(QEvent::MouseMove,moved,view.mapToGlobal(moved.toPoint()),
+                                Qt::NoButton, Qt::NoButton, Qt::NoModifier);
+        QCoreApplication::sendEvent(&view,&resumeHover);
+        if (view.rootObject()->property("choice").toInt() != 1) {
+            qWarning("Mouse navigation did not resume");
+            ok = false;
+        }
+        key(Qt::Key_Up);
         if (preview) view.grabWindow().save("import.png");
         key(Qt::Key_Escape);
         key(Qt::Key_Return);
         ok &= view.rootObject()->property("details").toBool();
         ok &= view.rootObject()->property("managed").toBool();
         if (preview) view.grabWindow().save("managed.png");
+        for (int i=0; i<6; ++i) key(Qt::Key_Down);
+        key(Qt::Key_Return);
+        ok &= view.rootObject()->property("artwork").toBool();
+        // Let Qt position the new delegates before hit-testing the two tiles.
+        const auto artworkFrame = view.grabWindow();
+        if (preview) artworkFrame.save("artwork.png");
+        auto panel = view.rootObject()->findChild<QQuickItem*>("artPanel");
+        if (!panel) { app.exit(15); return; }
+        for (int tile : {0,1}) {
+            const auto pos = panel->mapToScene(QPointF(149+tile*262,200));
+            for (auto type : {QEvent::MouseButtonPress,QEvent::MouseButtonRelease}) {
+                QMouseEvent click(type,pos,view.mapToGlobal(pos.toPoint()),Qt::LeftButton,
+                                  type == QEvent::MouseButtonPress ? Qt::LeftButton : Qt::NoButton,Qt::NoModifier);
+                QCoreApplication::sendEvent(&view,&click);
+            }
+            auto other = panel->mapToScene(QPointF(tile ? 45 : 515,200));
+            QMouseEvent crossTile(QEvent::MouseMove,other,view.mapToGlobal(other.toPoint()),
+                                  Qt::NoButton,Qt::NoButton,Qt::NoModifier);
+            QCoreApplication::sendEvent(&view,&crossTile);
+            if (panel->property("stage").toInt() != 1 || panel->property("tile").toInt() != tile) {
+                app.exit(18); return;
+            }
+            key(Qt::Key_Escape);
+            key(tile ? Qt::Key_Right : Qt::Key_Left);
+            key(Qt::Key_Return);
+            if (panel->property("stage").toInt() != 1 || !panel->property("custom").toBool()) {
+                app.exit(16); return;
+            }
+            if (preview) view.grabWindow().save(tile ? "icon-options.png" : "cover-options.png");
+            key(Qt::Key_Down);
+            key(Qt::Key_Return);
+            if (panel->property("stage").toInt() != 2 || panel->property("option").toInt() != 0) {
+                app.exit(17); return;
+            }
+            if (preview) view.grabWindow().save(tile ? "icon-reset.png" : "cover-reset.png");
+            key(Qt::Key_Return); // Cancel
+            ok &= panel->property("custom").toBool();
+            key(Qt::Key_Down);
+            key(Qt::Key_Return);
+            key(Qt::Key_Down);
+            key(Qt::Key_Return);
+            const auto row = catalog.games().first().toMap();
+            ok &= panel->property("stage").toInt() == 0 && row["cover"].toUrl().isEmpty()
+                && row["icon"].toUrl().isEmpty() == bool(tile);
+            if (preview) view.grabWindow().save(tile ? "defaults.png" : "default-cover.png");
+        }
+        key(Qt::Key_Escape);
+        ok &= view.rootObject()->property("details").toBool() && !view.rootObject()->property("artwork").toBool();
+        key(Qt::Key_Escape);
+        key(Qt::Key_Return);
         key(Qt::Key_Up); // Close
         key(Qt::Key_Up); // Remove from library
+        if (preview) view.grabWindow().save("remove-highlight.png");
         key(Qt::Key_Return);
         ok &= view.rootObject()->property("removing").toBool();
         if (preview) view.grabWindow().save("remove.png");
@@ -261,6 +354,12 @@ int main(int argc, char** argv) {
         for (auto axis : {SDL_GAMEPAD_AXIS_LEFT_TRIGGER, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER}) {
             SDL_SetJoystickVirtualAxis(joystick,axis,32767);
             sample();
+            if (axis == SDL_GAMEPAD_AXIS_LEFT_TRIGGER) {
+                ok &= view.rootObject()->property("importing").toBool();
+                key(Qt::Key_Escape);
+                sample();
+                ok &= !view.rootObject()->property("importing").toBool();
+            }
             SDL_SetJoystickVirtualAxis(joystick,axis,-32768);
             sample();
             ok &= view.rootObject()->property("platform").toInt() == 1;
@@ -276,10 +375,26 @@ int main(int argc, char** argv) {
         sample();
         ok &= view.rootObject()->property("platformOpen").toBool();
         if (preview) view.grabWindow().save("controller.png");
+        sample();
+        ok &= view.rootObject()->property("platformOpen").toBool();
         SDL_SetJoystickVirtualButton(joystick, SDL_GAMEPAD_BUTTON_WEST, false);
         sample();
-        auto holdL2 = [&](bool pressed, Uint64 time) {
-            SDL_SetJoystickVirtualAxis(joystick, SDL_GAMEPAD_AXIS_LEFT_TRIGGER, pressed ? 32767 : -32768);
+        auto move = [&](int axis, Uint64 time, int index) {
+            SDL_SetJoystickVirtualAxis(joystick,SDL_GAMEPAD_AXIS_LEFTY,axis);
+            SDL_UpdateGamepads();
+            controller.dispatch(view,pad,time);
+            ok &= view.rootObject()->property("highlighted").toInt() == index;
+        };
+        move(30000,100,2);
+        move(30000,499,2);
+        move(30000,500,3);
+        move(-30000,501,2);
+        move(-30000,901,1);
+        move(0,902,1);
+        auto holdExit = [&](bool pressed, Uint64 time) {
+            if (SDL_GamepadHasButton(pad,SDL_GAMEPAD_BUTTON_TOUCHPAD))
+                SDL_SetJoystickVirtualButton(joystick,SDL_GAMEPAD_BUTTON_TOUCHPAD,pressed);
+            else SDL_SetJoystickVirtualAxis(joystick, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, pressed ? 32767 : -32768);
             SDL_UpdateGamepads();
             controller.dispatch(view,pad,time);
         };
@@ -323,7 +438,12 @@ int main(int argc, char** argv) {
         sample();
         auto bin = view.rootObject()->findChild<QQuickItem*>("recycleBin");
         if (!bin || !bin->isVisible()) { app.exit(13); return; }
-        if (preview) view.grabWindow().save("bin.png");
+        if (preview) {
+            view.grabWindow().save("bin.png");
+            view.rootObject()->setProperty("controller",false);
+            view.grabWindow().save("bin-keyboard.png");
+            view.rootObject()->setProperty("controller",true);
+        }
         key(Qt::Key_Right);
         key(Qt::Key_Return);
         ok &= bin->property("pending").toString() == "delete";
@@ -354,21 +474,54 @@ int main(int argc, char** argv) {
         key(Qt::Key_Return);
         ok &= binCount() == 0 && catalog.games().size() == 1;
         key(Qt::Key_Escape);
-        holdL2(true,100);
-        holdL2(true,1100);
+        // Hold Down beyond one screen and insert a title before the selection.
+        // Refresh must preserve the selected ID even when its index changes.
+        auto addGame = [&](QString name) {
+            QFile file(temp->filePath(name+".gb"));
+            return file.open(QIODevice::WriteOnly | QIODevice::NewOnly);
+        };
+        for (int i=10; i<26; ++i) ok &= addGame("Test "+QString::number(i));
+        catalog.rebuild();
+        auto grid = view.rootObject()->findChild<QQuickItem*>("libraryGrid");
+        if (!grid || !view.rootObject()->property("list").toBool()) { app.exit(14); return; }
+        grid->setProperty("currentIndex",0);
+        auto scroll = [&](bool down, Uint64 time) {
+            SDL_SetJoystickVirtualButton(joystick,SDL_GAMEPAD_BUTTON_DPAD_DOWN,down);
+            SDL_UpdateGamepads();
+            controller.dispatch(view,pad,time);
+        };
+        scroll(true,100);
+        for (int i=0;i<9;++i) scroll(true,500+i*120);
+        scroll(false,1600);
+        auto index = [&] { return grid->property("currentIndex").toInt(); };
+        ok &= index() == 10;
+        auto selected = catalog.games().value(index()).toMap()["id"].toString();
+        ok &= addGame("Another");
+        key(Qt::Key_F5);
+        QTimer::singleShot(300,&refreshWait,&QEventLoop::quit);
+        refreshWait.exec();
+        ok &= index() == 11 && !selected.isEmpty() &&
+              catalog.games().value(index()).toMap()["id"].toString() == selected &&
+              grid->property("contentY").toDouble() > 0;
+        if (preview) view.grabWindow().save("scrolled.png");
+        holdExit(true,10);
+        holdExit(false,70);
+        ok &= !view.rootObject()->property("importing").toBool();
+        holdExit(true,100);
+        holdExit(true,1100);
         ok &= progress() == 0.5 && view.isVisible();
         if (preview) view.grabWindow().save("exit.png");
-        holdL2(false,1200);
+        holdExit(false,1200);
         ok &= progress() == 0 && view.rootObject()->property("platform").toInt() == 0;
-        holdL2(true,1300);
+        holdExit(true,1300);
         controller.reset(view);
-        holdL2(true,3500);
+        holdExit(true,3500);
         ok &= progress() == 0 && view.isVisible();
-        holdL2(false,3600);
-        holdL2(true,3700);
-        holdL2(true,5699);
+        holdExit(false,3600);
+        holdExit(true,3700);
+        holdExit(true,5699);
         ok &= view.isVisible();
-        holdL2(true,5700);
+        holdExit(true,5700);
         if (view.isVisible()) { qWarning("Exit did not close the window"); ok = false; }
         SDL_CloseGamepad(pad);
         SDL_DetachVirtualJoystick(id);

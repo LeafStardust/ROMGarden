@@ -32,9 +32,10 @@ QList<Removed> scanRemoved(const QDir& root, int& skipped);
 void restoreRemoved(const QDir& root, const Removed& item);
 void purgeRemoved(const QDir& root, const QList<Removed>& items);
 Entry importRom(const QDir& root, const Rom& rom, const QString& title,
-                const QString& cover, bool copyProgress);
+                const QString& cover, bool copyProgress, const QString& icon = {});
 Entry update(const Entry& game, const Rom& rom);
 Entry rollback(const Entry& game, const QString& backup);
-void edit(const Entry& game, const QString& title, const QString& cover);
+void renameGame(const Entry& game, const QString& title);
+void changeArt(const Entry& game, const QString& key, const QString& source);
 QString digest(QByteArrayView data);
 }

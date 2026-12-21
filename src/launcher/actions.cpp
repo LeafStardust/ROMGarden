@@ -2,6 +2,7 @@
 #include "library.hpp"
 #include <QApplication>
 #include <QDateTime>
+#include <QDesktopServices>
 #include <QFileDialog>
 #include <QInputDialog>
 #include <QJsonArray>
@@ -91,11 +92,16 @@ bool Actions::importOne(const QString& source, const QString& patch) {
     auto rom = library::inspect(source,patch);
     auto title = titleFor(QFileInfo(patch.isEmpty() ? source : patch).completeBaseName());
     if (title.isEmpty()) return false;
-    auto cover = coverFor(patch.isEmpty() ? source : patch);
+    const auto artworkSource = patch.isEmpty() ? source : patch;
+    auto cover = coverFor(artworkSource);
+    QFileInfo base(artworkSource);
+    auto icon = base.dir().filePath(base.completeBaseName()+".icon.png");
+    if (!QFileInfo(icon).isFile()) icon.clear();
     auto warning = catalog.duplicate(title,rom.sha);
     auto prompt = title + "\n" + summary(rom) + "\n\n";
     if (!patch.isEmpty()) prompt += "Patch applied to a copy. IPS has no built-in checksum.\n";
     if (!cover.isEmpty()) prompt += "Copy matching artwork: " + QFileInfo(cover).fileName() + "\n";
+    if (!icon.isEmpty()) prompt += "Copy game icon: " + QFileInfo(icon).fileName() + "\n";
     if (!warning.isEmpty()) prompt += warning + "\n";
     if (!confirm("Import game",prompt + "Create a separate library copy and keep the original files?")) return false;
     bool copy = false;
@@ -106,7 +112,7 @@ bool Actions::importOne(const QString& source, const QString& patch) {
         if (answer == QMessageBox::Cancel) return false;
         copy = answer == QMessageBox::Yes;
     }
-    library::importRom(root,rom,title,cover,copy);
+    library::importRom(root,rom,title,cover,copy,icon);
     catalog.rebuild();
     return true;
 }
@@ -119,6 +125,17 @@ bool Actions::manage(const QString& action, const QString& id) {
         return true;
     }
     if (action == "import") return importOne(file,{});
+    auto screenshots = [](const QString& data) {
+        const auto folder = QDir(data).filePath("Screenshots");
+        if (!QDir().mkpath(folder) || !QDesktopServices::openUrl(QUrl::fromLocalFile(folder)))
+            throw std::runtime_error("Cannot open the screenshots folder.");
+        return false;
+    };
+    if (action == "screenshots" && id.startsWith("file:")) {
+        auto hash = catalog.contentHash(id);
+        if (hash.size() != 64) throw std::runtime_error("Refresh the library.");
+        return screenshots(root.filePath("Data/"+hash));
+    }
     if (action == "show") {
         QProcess explorer;
         explorer.setProgram(qEnvironmentVariable("SystemRoot")+"/explorer.exe");
@@ -131,6 +148,7 @@ bool Actions::manage(const QString& action, const QString& id) {
     auto game = library::load(dir);
     if ("game:"+game.meta["id"].toString() != id || QDir::cleanPath(file) != QDir::cleanPath(game.romPath()))
         throw std::runtime_error("Game changed. Refresh the library.");
+    if (action == "screenshots") return screenshots(game.dataPath());
     auto title = game.meta["title"].toString();
     if (action == "rollback") {
         auto history = game.meta["history"].toArray();
@@ -152,11 +170,13 @@ bool Actions::manage(const QString& action, const QString& id) {
         if (next.isEmpty() || next == title) return false;
         auto warning = catalog.duplicate(next,{},id);
         if (!warning.isEmpty() && !confirm("Duplicate title",warning+"Continue?")) return false;
-        library::edit(game,next,{});
-    } else if (action == "cover") {
-        auto cover = QFileDialog::getOpenFileName(nullptr,"Choose local artwork",{},"Images (*.png *.jpg *.jpeg)");
-        if (cover.isEmpty()) return false;
-        library::edit(game,title,cover);
+        library::renameGame(game,next);
+    } else if (action == "cover" || action == "icon") {
+        auto image = QFileDialog::getOpenFileName(nullptr,"Choose game "+action,{},"Images (*.png *.jpg *.jpeg)");
+        if (image.isEmpty()) return false;
+        library::changeArt(game,action,image);
+    } else if (action == "clearIcon" || action == "clearCover") {
+        library::changeArt(game,action == "clearIcon" ? "icon" : "cover",{});
     } else if (action == "update" || action == "patch") {
         bool patch = action == "patch";
         auto input = QFileDialog::getOpenFileName(nullptr,patch ? "Patch current ROM" : "Choose replacement ROM",

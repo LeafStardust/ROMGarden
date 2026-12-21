@@ -48,6 +48,7 @@ struct Player : Host {
     bool previewing{};
     bool exitArmed{}, exitHeld{};
     Uint64 exitStart{};
+    static constexpr Uint64 exitDuration = 1000;
 
     Uint64 shotUntil{};
     bool shotSaved{};
@@ -60,7 +61,46 @@ struct Player : Host {
             exitHeld = true;
             exitStart = now;
         }
-        return exitArmed && exitHeld && now - exitStart >= 1000;
+        return exitArmed && exitHeld && now - exitStart >= exitDuration;
+    }
+
+    void handleExitButton(bool down, Uint64 now) {
+        const bool tap = settings.exitPad == SDL_GAMEPAD_BUTTON_TOUCHPAD &&
+            exitHeld && !down && now - exitStart < 350;
+        if (exitShortcut(down,now)) menu.requestExit(settings, true);
+        else if (tap) {
+            menu.open(settings);
+            menu.gamepad = true;
+        }
+    }
+
+    void drawExitHold(Uint64 now) {
+        if (!exitHeld || now < exitStart) return;
+        const float progress = std::min(1.f,float(now-exitStart)/exitDuration);
+        const bool touch = settings.exitPad == SDL_GAMEPAD_BUTTON_TOUCHPAD && pad &&
+            SDL_GamepadHasButton(pad,SDL_GAMEPAD_BUTTON_TOUCHPAD);
+        const float span = touch ? 142.f : 118.f;
+        SDL_FRect box{float(width-span)/2,float(height)-27,span,22};
+        SDL_SetRenderDrawColor(renderer,16,21,31,255);
+        SDL_RenderFillRect(renderer,&box);
+        SDL_SetRenderDrawColor(renderer,241,245,249,255);
+        if (touch) {
+            const float x = box.x+25, y = box.y+5;
+            SDL_FPoint outline[]{{x,y},{x+20,y},{x+18,y+12},{x+2,y+12},{x,y}};
+            SDL_RenderLines(renderer,outline,5);
+            SDL_RenderLine(renderer,x+10,y+2,x+10,y+8);
+            SDL_RenderLine(renderer,x+7,y+5,x+10,y+8);
+            SDL_RenderLine(renderer,x+13,y+5,x+10,y+8);
+        }
+        SDL_RenderDebugText(renderer,box.x+(touch ? 50 : 25),box.y+7,"(Hold) Exit");
+        for (int i=0; i<64; ++i) {
+            const float angle = i * 6.2831853f/64;
+            if (i < progress*64) SDL_SetRenderDrawColor(renderer,133,224,178,255);
+            else SDL_SetRenderDrawColor(renderer,70,84,105,255);
+            SDL_FRect dot{box.x+11+7*SDL_sinf(angle),box.y+10-7*SDL_cosf(angle),2,2};
+            SDL_RenderFillRect(renderer,&dot);
+        }
+        SDL_SetRenderDrawColor(renderer,0,0,0,255);
     }
 
     bool presentation() {
@@ -142,6 +182,7 @@ struct Player : Host {
             SDL_RenderDebugText(renderer, 4, bar.y + 4, shotSaved ? "Screenshot saved" : "Screenshot failed");
             SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
         }
+        if (exitHeld) drawExitHold(SDL_GetTicks());
         if (!SDL_RenderPresent(renderer)) failed = true;
     }
 
@@ -239,11 +280,15 @@ struct Player : Host {
                 if (!testing && settings.pauseDisconnect) menu.open(settings, true);
             }
             if (e.type == SDL_EVENT_WINDOW_FOCUS_LOST) {
-                speed.active = false;
+                if (!settings.toggleSpeed) speed.active = false;
                 suppress = true;
                 exitArmed = exitHeld = false;
             }
             if (SDL_GetKeyboardFocus() != window) continue;
+            if (menu.editingCodes && e.type == SDL_EVENT_TEXT_INPUT) {
+                menu.typeCode(e.text.text);
+                continue;
+            }
             if (menu.renaming && e.type == SDL_EVENT_TEXT_INPUT) {
                 menu.typeName(e.text.text);
                 continue;
@@ -271,6 +316,9 @@ struct Player : Host {
                 else if (volume != menu.draft.volume || muted != menu.draft.muted) previewVolume();
                 if (menu.quit) return false;
                 if (menu.action != SaveAction::None) break;
+            } else if (button && e.gbutton.button == SDL_GAMEPAD_BUTTON_TOUCHPAD &&
+                       settings.exitPad == SDL_GAMEPAD_BUTTON_TOUCHPAD) {
+                exitShortcut(true,SDL_GetTicks());
             } else if ((key && e.key.scancode == SDL_SCANCODE_F1) ||
                        (button && (reserved(static_cast<SDL_GamepadButton>(e.gbutton.button)) ||
                         (e.gbutton.button == SDL_GAMEPAD_BUTTON_LEFT_STICK && settings.leftStickFree())))) {
@@ -288,15 +336,16 @@ struct Player : Host {
         bool minimized = !testing && (SDL_GetWindowFlags(window) & SDL_WINDOW_MINIMIZED);
         bool focused = !minimized && (testing || SDL_GetKeyboardFocus() == window);
         if (pad && focused && !menu.active && !testing) {
-            bool down = settings.exitPad < 0 ?
-                SDL_GetGamepadAxis(pad, settings.exitPad == Settings::leftTrigger ?
+            const int binding = settings.effectiveExit(SDL_GamepadHasButton(pad,SDL_GAMEPAD_BUTTON_TOUCHPAD));
+            bool down = binding < 0 ?
+                SDL_GetGamepadAxis(pad, binding == Settings::leftTrigger ?
                     SDL_GAMEPAD_AXIS_LEFT_TRIGGER : SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) > 24000 :
-                SDL_GetGamepadButton(pad, static_cast<SDL_GamepadButton>(settings.exitPad));
-            if (exitShortcut(down, SDL_GetTicks())) menu.requestExit(settings, true);
+                SDL_GetGamepadButton(pad, static_cast<SDL_GamepadButton>(binding));
+            handleExitButton(down,SDL_GetTicks());
         } else exitArmed = exitHeld = false;
         updateInput(focused, minimized);
-        if (menu.renaming != SDL_TextInputActive(window)) {
-            if (menu.renaming) check(SDL_StartTextInput(window));
+        if ((menu.renaming || menu.editingCodes) != SDL_TextInputActive(window)) {
+            if (menu.renaming || menu.editingCodes) check(SDL_StartTextInput(window));
             else check(SDL_StopTextInput(window));
         }
         return true;
@@ -309,8 +358,17 @@ struct Player : Host {
             SDL_GAMEPAD_AXIS_LEFT_TRIGGER : SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) > 16000;
     }
 
+    bool triggerHeld = false;
     void updateInput(bool focused, bool minimized) {
         std::fill_n(pressed, Count, false);
+        bool rt = padDown(Settings::rightTrigger);
+        if (rt && !triggerHeld && focused && !minimized && !menu.active && !suppress &&
+            settings.exitPad != SDL_GAMEPAD_BUTTON_TOUCHPAD && settings.triggerSettings() &&
+            !SDL_GamepadHasButton(pad, SDL_GAMEPAD_BUTTON_TOUCHPAD)) {
+            menu.open(settings);
+            menu.gamepad = true;
+        }
+        triggerHeld = rt;
         if (menu.active) hint.dismissed = true;
         if (menu.active) {
             if (pad && focused && !minimized) {
@@ -326,10 +384,14 @@ struct Player : Host {
         auto keys = SDL_GetKeyboardState(nullptr);
         bool down = (settings.speedKey != SDL_SCANCODE_UNKNOWN && keys[settings.speedKey]) ||
             padDown(settings.speedPad);
-        speed.update(focused && !minimized && !paused && !testing && !suppress, down, settings.toggleSpeed);
+        // Pause the toggle with the menu. Track the button across resume so
+        // a held input cannot toggle again or leak into gameplay.
+        if (settings.toggleSpeed && (!focused || minimized || menu.active || suppress))
+            speed.held = down;
+        else speed.update(focused && !minimized && !paused && !testing && !suppress, down, settings.toggleSpeed);
         if (speed.active) hint.dismissed = true;
-        float rate = speed.active && settings.speedAudio && settings.speedSteps ? settings.speedSteps / 2.f : 1.f;
-        if (speed.active && rate == 1.f) state.gain = 0;
+        float rate = !paused && speed.active && settings.speedAudio && settings.speedSteps ? settings.speedSteps / 2.f : 1.f;
+        if (!paused && speed.active && rate == 1.f) state.gain = 0;
         if (stream && rate != audioRate) {
             check(SDL_ClearAudioStream(stream));
             check(SDL_SetAudioStreamFrequencyRatio(stream, rate));

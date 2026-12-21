@@ -26,7 +26,7 @@ In v0.3.0 settings opens on the leftmost Saves tab. A profile switch requires a 
 
 The library executable, window and tray share a mint pixel sprout with a gold star. The standalone Player executable uses a cartridge with the same sprout. The checked-in Windows icons can be regenerated with `python assets/icons.py`. Normal builds use the ICO files directly.
 
-Running games and their desktop shortcuts keep their own deterministic sprout icons. A future artwork pass should prefer a custom game icon, then an icon derived from local cover art, then the generated sprout.
+In v0.8.0 managed game.json stores optional relative cover and icon filenames. Loose ROMs can use a matching .icon.png and PNG or JPEG cover. Grid view uses the cover. List thumbnails, running games and new shortcuts use the icon. Each falls back independently to a sprout. The Player resolves local files independently with Windows GDI+ and caches shortcut icons by rendered pixels. Changing artwork leaves existing links and previous image copies intact.
 
 For v0.4.1, keep the 480 × 344 menu layout in logical units. Rasterize the settings panel to its actual output pixels with Windows GDI+ and composite it over the paused frame without stretching. Keep this independent of gameplay scaling and screenshot capture.
 
@@ -84,7 +84,9 @@ Use SDL3 gamepad mapping and separate gameplay inputs from player hotkeys. Allow
 | Movement | D-pad or left stick |
 | L / R | L1 / R1 |
 | Start / Select | Options / Create |
-| Speedup / Overlay | R2 / Touchpad click |
+| Speedup / Overlay | L3 / Touchpad tap (free RT on controllers without a touchpad) |
+| Exit Player | Hold touchpad for one second and confirm. L2 is free during gameplay. |
+| Library | L2 imports, R3 opens screenshots for the selected game, and holding the touchpad for two seconds exits. |
 
 Offer label and position presets. Verify touchpad availability and provide a fallback. On focus loss ignore keyboard and controller input and clear held actions. Proposed defaults keep gameplay and audio running when unfocused and pause/mute when minimized. Make these configurable. On active controller disconnect pause by default, notify, recognize reconnection and wait for manual resume. Allow keyboard takeover.
 
@@ -112,7 +114,7 @@ The launcher probes a staged copy using the installed Player and mGBA without ga
 
 ### Profiles and saves
 
-- Support multiple independent playthroughs per game without duplicating the ROM. Plan create, rename, duplicate, import/export and recoverable deletion. Keep cheats profile-specific if added. Disable them after a ROM change pending review.
+- Support multiple independent playthroughs per game without duplicating the ROM. Plan create, rename, duplicate, import/export and recoverable deletion. Each profile may store one local group in cheats.json, tied to the ROM hash and profile ID. Only explicit activation applies the group through the core adapter. Never automatically enable codes on startup, restart, profile switch or a ROM change.
 - Native in-game saves are primary. Distinguish quick save, named manual states with timestamps and thumbnails, and an optional exit state for Resume. Record ROM hash and core ID/version. Do not silently load incompatible states. Preserve normal saves independently.
 - Mandatory backup before ROM updates. Proposed safeguards include backups before core changes or save imports, optional periodic and exit backups and protection before loading older states.
 - Track real elapsed playtime, excluding emulator pauses. Fast-forward has no multiplier. Keep session, profile and lifetime game totals without double-counting cloned profiles.

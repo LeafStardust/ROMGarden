@@ -3,7 +3,8 @@
 #include <string>
 #include <vector>
 
-enum class SaveAction { None, Switch, Store, Load, Backup, Recover, Rename, Screenshot, OpenScreenshots, Restart, Shortcut };
+enum class SaveAction { None, Switch, Store, Load, Backup, Recover, Rename, Screenshot, OpenScreenshots, Restart, Shortcut,
+                        ReadCodes, WriteCodes, ToggleCodes };
 
 struct StartupHint {
     bool dismissed{}, gamepad{};
@@ -22,10 +23,14 @@ struct StartupHint {
 namespace ui { class Canvas; }
 
 struct Menu {
+    bool cheats{}, editingCodes{}, codesEnabled{};
+    int cheatRow{};
+    std::string codes, codeDraft;
+    void typeCode(std::string_view input);
     int profile = 1, target = 1, slot = 0, backupIndex = 0;
     std::vector<std::string> backups;
     std::array<std::string, 10> stateTimes{}, names{};
-    bool renaming{}, lowercase{}, confirmSwitch{};
+    bool renaming{}, lowercase{}, confirmSwitch{}, confirmState{};
     bool speedMenu{};
     int speedRow{};
     void handleSpeed(SDL_Scancode key, SDL_GamepadButton pad, bool select, bool back);

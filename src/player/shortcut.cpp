@@ -4,6 +4,10 @@
 #include <shellapi.h>
 #include <shlobj.h>
 #include <wrl/client.h>
+#include <gdiplus.h>
+#include <nlohmann/json.hpp>
+#include "../shared/game_lock.hpp"
+#include <algorithm>
 #include <array>
 #include <fstream>
 #include <memory>
@@ -32,7 +36,7 @@ void require(HRESULT result) {
 
 // A small sprout and stars. The game hash selects the gradient and constellation.
 using Pixels = std::array<DWORD, 32 * 32>;
-Pixels artwork(const Path& game) {
+Pixels sprout(const Path& game) {
     auto id = game.filename().string();
     unsigned seed = std::stoul(id.substr(0,8), nullptr, 16);
     Pixels data{};
@@ -59,6 +63,65 @@ Pixels artwork(const Path& game) {
     return data;
 }
 
+struct ImageRuntime {
+    ULONG_PTR token{};
+    ImageRuntime() {
+        Gdiplus::GdiplusStartupInput input;
+        Gdiplus::GdiplusStartup(&token,&input,nullptr);
+    }
+    ~ImageRuntime() { if (token) Gdiplus::GdiplusShutdown(token); }
+};
+
+bool thumbnail(const Path& path, Pixels& pixels) {
+    const auto file = storagePath(path);
+    const auto flags = GetFileAttributesW(file.c_str());
+    if (flags == INVALID_FILE_ATTRIBUTES || flags & (FILE_ATTRIBUTE_REPARSE_POINT | FILE_ATTRIBUTE_DIRECTORY))
+        return false;
+    if (fs::file_size(file) > 16*1024*1024) return false;
+    static ImageRuntime runtime;
+    if (!runtime.token) return false;
+    Gdiplus::Bitmap source(file.c_str());
+    if (source.GetLastStatus() != Gdiplus::Ok) return false;
+    const auto w = source.GetWidth(), h = source.GetHeight();
+    if (!w || !h || uint64_t(w)*h > 32000000) return false;
+    const double scale = 32.0 / std::max(w,h);
+    const int width = std::max(1,int(w*scale+.5)), height = std::max(1,int(h*scale+.5));
+    pixels.fill(0);
+    Gdiplus::Bitmap target(32,32,128,PixelFormat32bppARGB,reinterpret_cast<BYTE*>(pixels.data()));
+    Gdiplus::Graphics graphics(&target);
+    graphics.SetInterpolationMode(Gdiplus::InterpolationModeHighQualityBicubic);
+    if (graphics.DrawImage(&source,(32-width)/2,(32-height)/2,width,height) != Gdiplus::Ok) return false;
+    graphics.Flush(Gdiplus::FlushIntentionSync);
+    return std::any_of(pixels.begin(),pixels.end(),[](DWORD p){ return p >> 24; });
+}
+
+// Resolve locally even when the Player was opened by a desktop shortcut.
+bool artwork(const Path& game, const Path& rom, Pixels& pixels) {
+    try {
+        const auto version = rom.parent_path();
+        if (game.parent_path().parent_path().filename() == version.filename() &&
+            version.parent_path().filename() == L"Game") {
+            const auto entry = version.parent_path().parent_path();
+            std::ifstream manifest(storagePath(entry/L"game.json"));
+            const auto meta = nlohmann::json::parse(manifest);
+            if (meta.contains("icon") && meta["icon"].is_string()) {
+                auto name = fs::u8path(meta["icon"].get<std::string>());
+                const auto ext = name.extension();
+                if (name == name.filename() && name.native().find(L':') == std::wstring::npos &&
+                    (ext == L".png" || ext == L".jpg" || ext == L".jpeg") &&
+                    thumbnail(entry/name,pixels)) return true;
+            }
+        } else {
+            auto candidate = rom;
+            if (thumbnail(candidate.replace_extension(L".icon.png"),pixels)) return true;
+        }
+    } catch (const std::exception&) {
+        // Optional artwork must never prevent boot or shortcut creation.
+    }
+    pixels = sprout(game);
+    return false;
+}
+
 void writeIcon(const Path& file, const Pixels& pixels) {
     if (fs::exists(file)) return;
     fs::create_directories(file.parent_path());
@@ -82,8 +145,9 @@ void writeIcon(const Path& file, const Pixels& pixels) {
 }
 }
 
-void setIcon(SDL_Window* window, const Path& game) {
-    auto pixels = artwork(game);
+void setIcon(SDL_Window* window, const Path& game, const Path& rom) {
+    Pixels pixels;
+    artwork(game,rom,pixels);
     auto surface = SDL_CreateSurfaceFrom(32,32,SDL_PIXELFORMAT_ARGB8888,pixels.data(),128);
     if (surface) {
         SDL_SetWindowIcon(window, surface);
@@ -102,7 +166,10 @@ Path create(const Path& destination, const Path& rom, const Path& game, int prof
     if (!fs::is_regular_file(rom)) throw std::runtime_error("ROM moved or unavailable.");
     auto root = fs::u8path(SDL_GetBasePath());
     auto player = root / "ROMGarden.Player.exe";
+    Pixels pixels;
     auto icon = game / "game.ico";
+    if (artwork(game,rom,pixels))
+        icon = game / ("art-" + std::to_string(SDL_crc32(0,pixels.data(),sizeof pixels)) + ".ico");
     auto name = rom.stem().wstring() + L" (Profile " + std::to_wstring(profile) + L").lnk";
     auto path = destination / name;
     if (fs::exists(path)) throw std::runtime_error("Shortcut already exists. No changes made.");
@@ -111,7 +178,7 @@ Path create(const Path& destination, const Path& rom, const Path& game, int prof
         throw std::runtime_error("Path too long for a desktop shortcut.");
     Apartment com;
     if (com.status != RPC_E_CHANGED_MODE) require(com.status);
-    writeIcon(icon, artwork(game));
+    writeIcon(icon, pixels);
     ComPtr<IShellLinkW> link;
     require(CoCreateInstance(CLSID_ShellLink, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&link)));
     require(link->SetPath(player.c_str()));
