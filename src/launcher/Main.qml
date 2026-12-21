@@ -185,15 +185,16 @@ Rectangle {
             Label { id: helpText; anchors.centerIn: parent; text: btn.tip; font.pixelSize: 14 }
         }
         property bool selected: false
+        property bool removal: false
         signal clicked()
         signal hovered()
         width: captionText.implicitWidth + 30; height: 36; radius: 8
-        color: selected ? "#224139" : area.containsMouse ? "#2a384b" : "#1b2533"
+        color: selected ? (removal ? "#552833" : "#224139") : area.containsMouse ? "#2a384b" : "#1b2533"
         Label {
             id: captionText
             anchors.centerIn: parent
             text: btn.caption; font.weight: Font.DemiBold
-            color: btn.selected ? root.mint : "#dce6f2"
+            color: btn.selected ? (btn.removal ? "#ffadb1" : root.mint) : "#dce6f2"
         }
         MouseArea {
             id: area
@@ -532,7 +533,7 @@ Rectangle {
                 Rectangle {
                     required property int index
                     x: 9; y: 2; width: 2; height: 9; radius: 1
-                    color: root.mint
+                    color: root.quiet
                     transform: Rotation { origin.x: 1; origin.y: 13; angle: (index-1)*40 }
                 }
             }
@@ -763,6 +764,7 @@ Rectangle {
                         required property int index
                         required property var modelData
                         width: 464; selected: root.choice === index
+                        removal: modelData[1] === "askRemove" || modelData[1] === "remove"
                         onHovered: root.choice = index
                         caption: modelData[1] === "star" ? (root.game && root.game.starred ? "Remove favourite" : "Add favourite") : modelData[0]
                         onClicked: root.perform(modelData[1])
