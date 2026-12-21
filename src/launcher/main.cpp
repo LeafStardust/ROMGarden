@@ -282,6 +282,16 @@ int main(int argc, char** argv) {
         }
         ok &= !view.rootObject()->property("platformOpen").toBool();
         ok &= view.rootObject()->property("platform").toInt() == 0;
+        if (preview) {
+            QPointF refresh(view.width()-90,42);
+            QMouseEvent move(QEvent::MouseMove, refresh, view.mapToGlobal(refresh.toPoint()),
+                             Qt::NoButton, Qt::NoButton, Qt::NoModifier);
+            QCoreApplication::sendEvent(&view,&move);
+            QEventLoop delay;
+            QTimer::singleShot(450,&delay,&QEventLoop::quit);
+            delay.exec();
+            view.grabWindow().save("refresh.png");
+        }
         auto progress = [&] { return view.rootObject()->property("exitProgress").toDouble(); };
         holdL2(true,100);
         holdL2(true,1100);

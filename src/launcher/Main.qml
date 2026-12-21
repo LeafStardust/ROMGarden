@@ -226,7 +226,24 @@ Rectangle {
             Keys.onEscapePressed: { clear(); root.forceActiveFocus() }
         }
     }
-    Button { x: parent.width-width-32; y: 25; z: 2; caption: "Refresh library"; tip: "Rescan local games and artwork. Saves and favourites stay intact."; onClicked: root.rebuild() }
+    Button {
+        id: refreshButton
+        x: parent.width-width-32; y: 25; z: 2
+        caption: "Refresh library"
+        tip: "Refresh library (F5 / Options). Rescan local games and artwork."
+        onClicked: root.rebuild()
+    }
+    Column {
+        visible: root.controller
+        anchors.right: refreshButton.left; anchors.rightMargin: 10
+        anchors.verticalCenter: refreshButton.verticalCenter
+        spacing: 3
+        Accessible.name: "Options"
+        Repeater {
+            model: 3
+            Rectangle { width: 16; height: 2; radius: 1; color: root.mint }
+        }
+    }
     Rectangle { y: 86; width: parent.width; height: 1; color: "#273244" }
     Row {
         x: 32; y: 112; spacing: 8
@@ -409,14 +426,44 @@ Rectangle {
         }
     }
     Label { x: 32; y: parent.height-48; text: catalog.status; color: root.mint; width: Math.max(0, prompts.x-48) }
-    Label {
+    Row {
         id: prompts
         visible: root.exitProgress === 0
         anchors.right: parent.right; anchors.rightMargin: 32; y: parent.height-48
-        color: root.quiet
-        text: root.platformOpen ? (root.controller ? "D-pad   Choose      ×   Apply      ○   Cancel" : "↑ / ↓   Choose      Enter   Apply      Esc   Cancel") :
-              root.controller ? "L1 / R1   Tabs     Create   Favourite     ×   Details     Hold L2   Exit" :
-              "Q / E   Tabs      P   Platform      F   Favourite      Enter   Details"
+        spacing: 10
+        Label {
+            color: root.quiet
+            text: root.platformOpen ? (root.controller ? "D-pad   Choose      ×   Apply      ○   Cancel" : "↑ / ↓   Choose      Enter   Apply      Esc   Cancel") :
+                  root.controller ? "L1 / R1   Tabs  " :
+                  "Q / E   Tabs      P   Platform      F   Favourite      Enter   Details"
+        }
+        Item {
+            visible: root.controller && !root.platformOpen
+            width: 20; height: 20
+            Accessible.name: "Create"
+            Repeater {
+                model: 3
+                Rectangle {
+                    required property int index
+                    x: 9; y: 2; width: 2; height: 9; radius: 1
+                    color: root.mint
+                    transform: Rotation { origin.x: 1; origin.y: 13; angle: (index-1)*40 }
+                }
+            }
+            HoverHandler { id: createHover }
+            Rectangle {
+                visible: createHover.hovered
+                anchors.bottom: parent.top; anchors.bottomMargin: 6
+                anchors.horizontalCenter: parent.horizontalCenter
+                color: "#34465c"; radius: 6; width: 174; height: 32
+                Label { anchors.centerIn: parent; text: "Favourite (F / Create)"; font.pixelSize: 14 }
+            }
+        }
+        Label {
+            visible: root.controller && !root.platformOpen
+            color: root.quiet
+            text: "Favourite     ×   Details     Hold L2   Exit"
+        }
     }
     Rectangle {
         z: 8
