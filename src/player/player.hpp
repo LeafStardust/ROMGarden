@@ -24,9 +24,6 @@ struct Player : Host {
     bool failed{}, heard{};
     Settings settings;
     FastForward speed;
-    bool triggerHeld{}, triggerTap{};
-    unsigned shoulderMask{}, consumed{};
-    Uint64 speedNotice{};
     float audioRate = 1.f;
     Uint64 lastVideo{};
     void pace(Uint64& next, Uint64 interval) const {
@@ -147,8 +144,8 @@ struct Player : Host {
         failed = !SDL_UpdateTexture(texture, nullptr, pixels, static_cast<int>(pitch)) ||
             !SDL_RenderClear(renderer) || !SDL_RenderTexture(renderer, texture, nullptr, nullptr) ||
             !hint.draw(renderer, settings, pad, SDL_GetTicks());
-        if ((speed.active && settings.speedIndicator) || SDL_GetTicks() < speedNotice) {
-            std::string label = (speed.active ? ">> " : "FF ") + settings.speedLabel();
+        if (speed.active && settings.speedIndicator) {
+            std::string label = ">> " + settings.speedLabel();
             SDL_FRect box{3,3,float(label.size()*8+8),14};
             SDL_SetRenderDrawColor(renderer,16,21,31,255);
             SDL_RenderFillRect(renderer,&box);
@@ -336,37 +333,6 @@ struct Player : Host {
             SDL_GAMEPAD_AXIS_LEFT_TRIGGER : SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) > 16000;
     }
 
-    bool speedButton(bool enabled) {
-        const bool trigger = padDown(settings.speedPad);
-        const bool modifier = settings.speedPad == Settings::rightTrigger;
-        const auto left = SDL_GAMEPAD_BUTTON_LEFT_SHOULDER;
-        const auto right = SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER;
-        const unsigned shoulders = unsigned(padDown(left)) | (unsigned(padDown(right)) << 1);
-        const unsigned pressedNow = shoulders & ~shoulderMask;
-        shoulderMask = shoulders;
-        consumed &= shoulders;
-        if (!enabled || !modifier) {
-            triggerHeld = trigger;
-            triggerTap = false;
-            return trigger;
-        }
-        if (trigger && !triggerHeld) triggerTap = true;
-        if (trigger && pressedNow) {
-            const int button = pressedNow == 1 ? left : right;
-            if (pressedNow != 3 && settings.exitPad != button && settings.shotPad != button) {
-                consumed |= pressedNow;
-                triggerTap = false;
-                int steps = settings.speedSteps ? settings.speedSteps + (pressedNow == 1 ? -1 : 1) : 16;
-                settings.speedSteps = std::clamp(steps,3,16);
-                speedNotice = SDL_GetTicks()+1250;
-            }
-        }
-        // In Toggle mode only a release without a speed adjustment toggles.
-        const bool tap = !trigger && triggerHeld && triggerTap;
-        triggerHeld = trigger;
-        return settings.toggleSpeed ? tap : trigger;
-    }
-
     void updateInput(bool focused, bool minimized) {
         std::fill_n(pressed, Count, false);
         if (menu.active) hint.dismissed = true;
@@ -382,14 +348,13 @@ struct Player : Host {
         auto state = playback(settings, focused, minimized, menu.active);
         paused = state.paused;
         auto keys = SDL_GetKeyboardState(nullptr);
-        const bool enabled = focused && !minimized && !paused && !testing && !suppress;
-        const bool down = speedButton(enabled) ||
-            (settings.speedKey != SDL_SCANCODE_UNKNOWN && keys[settings.speedKey]);
+        bool down = (settings.speedKey != SDL_SCANCODE_UNKNOWN && keys[settings.speedKey]) ||
+            padDown(settings.speedPad);
         // Pause the toggle with the menu. Track the button across resume so
         // a held input cannot toggle again or leak into gameplay.
         if (settings.toggleSpeed && focused && !minimized && (menu.active || suppress))
             speed.held = down;
-        else speed.update(enabled, down, settings.toggleSpeed);
+        else speed.update(focused && !minimized && !paused && !testing && !suppress, down, settings.toggleSpeed);
         if (speed.active) hint.dismissed = true;
         float rate = !paused && speed.active && settings.speedAudio && settings.speedSteps ? settings.speedSteps / 2.f : 1.f;
         if (!paused && speed.active && rate == 1.f) state.gain = 0;
@@ -409,12 +374,8 @@ struct Player : Host {
             gain = state.gain;
         }
         if (!focused || paused || testing) return;
-        for (int i = 0; i < Count; ++i) {
-            const auto button = settings.buttons[i];
-            const bool used = (button == SDL_GAMEPAD_BUTTON_LEFT_SHOULDER && (consumed & 1)) ||
-                              (button == SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER && (consumed & 2));
-            pressed[i] = keys[settings.keys[i]] || (!used && pad && SDL_GetGamepadButton(pad,button));
-        }
+        for (int i = 0; i < Count; ++i)
+            pressed[i] = keys[settings.keys[i]] || (pad && SDL_GetGamepadButton(pad, settings.buttons[i]));
         if (pad && settings.stick) {
             int limit = settings.deadzone * 32767 / 100;
             auto x = SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_LEFTX);

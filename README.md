@@ -105,7 +105,7 @@ Existing desktop shortcuts keep their previous icons. To update one, remove only
 
 Hold Space or R2 for 2× speed. Open **Playback → Fast-forward** to select Hold or Toggle, change bindings, hide the indicator or adjust speed in 0.5× steps from 1.5× to 8×. One step above 8× selects Unlimited. Speed depends on the PC and game. Fast-forward uses accelerated audio by default, which raises pitch. Choose Muted for silence. Unlimited always mutes. Toggle mode resumes acceleration after closing settings. Losing focus or disconnecting the controller cancels it. In Hold mode, release and press the binding again after using settings.
 
-When R2 is the fast-forward binding, hold it and tap L1 to slow down or R1 to speed up in 0.5× steps from 1.5× to 8×. In Toggle mode, a plain R2 tap toggles on release. Adjusting speed leaves the toggle unchanged. L1 and R1 alone still control the game. A shoulder mapped to Exit or Screenshot keeps its assigned function. The adjustment changes the current session. Use Playback to save a preferred speed. If an existing binding uses Space or R2, choose a free input in Fast-forward.
+Change the speed only in **Playback → Fast-forward → Speed**. L1 and R1 keep their game bindings even while R2 is held. If an existing binding uses Space or R2, choose a free input in Fast-forward.
 
 The **Saves** tab opens over the paused game. **Take screenshot** saves the original game image without the menu in `Data/<ROM SHA-256>/Screenshots`. Choose **Open screenshots folder** to view the files in Explorer. F12 and R3 capture during gameplay without pausing. Remap them in **Keyboard** and **Gamepad**. Existing bindings take priority.
 
