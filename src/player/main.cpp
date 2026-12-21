@@ -80,7 +80,7 @@ void play(const fs::path& inputPath, bool test, int profile, bool inspect) {
     menu.profile = menu.target = save->profile;
     auto title = path.stem().u8string();
     player.open(reinterpret_cast<const char*>(title.c_str()), timing, test);
-    shortcuts::setIcon(player.window, game);
+    shortcuts::setIcon(player.window, game, path);
     auto interval = static_cast<Uint64>(1e9 / timing.fps);
     auto next = SDL_GetTicksNS();
     int frames = 0;

@@ -370,9 +370,28 @@ void switchProfiles(const fs::path& root, bool benchmark) {
     try { shortcuts::create(root, fixture, game, 2); }
     catch (const std::runtime_error&) { duplicate = true; }
     EXPECT(duplicate);
+    // Generated solid red cover and green icon, both 32x32 PNG.
+    auto png = [](const fs::path& path, std::string hex) {
+        std::ofstream out(path,std::ios::binary);
+        for (size_t i=0;i<hex.size();i+=2) out.put(char(std::stoi(hex.substr(i,2),nullptr,16)));
+    };
+    auto art = root / L"Local test game.png";
+    auto custom = root / L"Local test game.icon.png";
+    png(art,"89504e470d0a1a0a0000000d4948445200000020000000200802000000fc18eda30000002849444154789cedcdb10d00000cc230fe7fba7d02364b99e35c326d7b07000000000000000000c51e32c3fc2e3cbe90900000000049454e44ae426082");
+    auto checkArt = [&](int profile, unsigned color) {
+        shortcuts::create(root,fixture,game,profile);
+        std::array<unsigned,1024> pixels;
+        pixels.fill(color);
+        auto name = "art-" + std::to_string(SDL_crc32(0,pixels.data(),sizeof pixels)) + ".ico";
+        EXPECT(fs::is_regular_file(game/name));
+    };
+    std::ofstream(custom) << "unreadable";
+    checkArt(3,0xffff0000);
+    png(custom,"89504e470d0a1a0a0000000d4948445200000020000000200802000000fc18eda30000002649444154789cedcdb109000008c0b0feffb45ee12004b2a7a65b028140201008040281e04bb03687fc2e41abc5220000000049454e44ae426082");
+    checkArt(4,0xff00ff00);
     auto core = std::make_unique<Core>(dll, p);
     p.open("Switch test", core->load(rom), true);
-    shortcuts::setIcon(p.window, game);
+    shortcuts::setIcon(p.window, game, fixture);
     auto save = std::make_unique<Save>(game, 1, core->version());
     save->restore(core->saveRam());
     save->remember();
