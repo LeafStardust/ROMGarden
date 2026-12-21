@@ -152,6 +152,8 @@ Byte-identical loose files share profiles. Managed imports have independent prof
 
 ## Cheat codes
 
+**Manual testing pending.** Automated tests cover code entry, activation and profile separation. A real-game playtest is still needed to verify the effect of a compatible code.
+
 Open **Saves → Cheat codes** on a spare profile. Back up first. Codes can damage progress and turning them off cannot reverse changes already written to memory or a save.
 
 1. Choose **Edit codes**. Type hexadecimal codes or paste with Ctrl+V or Triangle. Separate lines with + or paste multiple lines together. Use Backspace to erase one character, Delete or Square to clear the field, and Esc or Circle to discard edits.
