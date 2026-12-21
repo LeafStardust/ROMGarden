@@ -168,7 +168,14 @@ void versions() {
     auto archived = load(QDir(moved));
     CHECK(archived.meta == redo.meta);
     CHECK(get(archived.dataPath()+save) == beforeMove);
-    CHECK(root.rename(moved,redo.dir.absolutePath()));
+    int skipped = 0;
+    auto bin = scanRemoved(root,skipped);
+    CHECK(bin.size() == 1 && bin.first().bytes >= beforeMove.size() && !skipped);
+    {
+        GameLock busy(archived.dir.filesystemAbsolutePath(),false);
+        fails([&]{ purgeRemoved(root,bin); });
+    }
+    restoreRemoved(root,bin.first());
     CHECK(load(redo.dir).meta == redo.meta);
     {
         GameLock busy(sourceData.toStdWString(),false);
@@ -177,6 +184,27 @@ void versions() {
     fails([&]{ moveRemoved(root,"file:Test.gb",file,"wrong"); });
     auto loose = moveRemoved(root,"file:Test.gb",file,rom.sha);
     CHECK(!QFileInfo::exists(file) && get(loose) == gb && get(originalSave) == QByteArray(8192,'o'));
+    bin = scanRemoved(root,skipped);
+    CHECK(bin.size() == 1 && bin.first().bytes == gb.size());
+    put(file,"different");
+    fails([&]{ restoreRemoved(root,bin.first()); });
+    CHECK(get(file) == "different" && get(loose) == gb);
+    put(root.filePath("Removed/keep.txt"),"untouched");
+    moveRemoved(root,id,redo.romPath(),hash);
+    auto all = scanRemoved(root,skipped);
+    CHECK(all.size() == 2 && skipped == 1);
+    auto loosePath = storagePath(loose.toStdWString());
+    CHECK(SetFileAttributesW(loosePath.c_str(),FILE_ATTRIBUTE_READONLY));
+    fails([&]{ purgeRemoved(root,scanRemoved(root,skipped)); });
+    CHECK(SetFileAttributesW(loosePath.c_str(),FILE_ATTRIBUTE_NORMAL));
+    CHECK(scanRemoved(root,skipped).size() == 2);
+    put(loose,"changed");
+    fails([&]{ purgeRemoved(root,all); });
+    CHECK(scanRemoved(root,skipped).size() == 2);
+    purgeRemoved(root,scanRemoved(root,skipped));
+    CHECK(scanRemoved(root,skipped).isEmpty() && skipped == 1);
+    CHECK(get(file) == "different" && get(originalSave) == QByteArray(8192,'o'));
+    CHECK(get(root.filePath("Removed/keep.txt")) == "untouched");
 }
 
 int main(int argc,char** argv) {
