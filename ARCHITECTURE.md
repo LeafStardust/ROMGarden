@@ -24,6 +24,10 @@ In v0.3.0 settings opens on the leftmost Saves tab. A profile switch requires a 
 
 ## Visual direction
 
+The library executable, window and tray share a mint pixel sprout with a gold star. The standalone Player executable uses a cartridge with the same sprout. The checked-in Windows icons can be regenerated with `python assets/icons.py`. Normal builds use the ICO files directly.
+
+Running games and their desktop shortcuts keep their own deterministic sprout icons. A future artwork pass should prefer a custom game icon, then an icon derived from local cover art, then the generated sprout.
+
 For v0.4.1, keep the 480 × 344 menu layout in logical units. Rasterize the settings panel to its actual output pixels with Windows GDI+ and composite it over the paused frame without stretching. Keep this independent of gameplay scaling and screenshot capture.
 
 The Player briefly shows device-specific settings and exit shortcuts at launch. This optional hint fades out within four seconds and disappears on gameplay input without delaying boot.
@@ -47,6 +51,10 @@ Palette, logo, typography, navigation placement, card layout and detailed screen
 Use C++20, CMake and GitHub Actions on Windows x64. The library uses Qt 6.8.3 Quick/QML and the Qt SQLite driver. Keep SDL and Qt out of each other's rendering loops. Organize source under src/launcher, src/player and src/shared with tests, assets, docs and build workflows kept separate.
 
 ### Launch and exit
+
+Library removal in v0.7.0 is reversible. Confirming moves the managed entry or loose ROM into a unique subfolder of Removed on the same volume. Check identity, content and game locks first. Preserve managed save and version history together and leave loose progress in Data. Restoration is manual. Permanent deletion is outside this action.
+
+In v0.7.0, Play resolves the selected catalog ID to the active ROM path. The detached Player checks the managed revision and locks the last selected profile as it does for direct launches. A per-launch Windows event signals the first rendered frame. The library tracks only its own child process handles, stops controller polling while hidden and stores both tray preferences in Config/library.ini. Closing the library releases monitoring handles without terminating games. Reopening the library does not attach to existing games. Explicit Resume, passing IDs across processes and persistent session reconciliation remain proposals.
 
 In v0.5.0 each portable directory has one library window per Windows session. Reopening the launcher restores and focuses that window. Player processes remain independent.
 
@@ -125,8 +133,11 @@ Open a pull request to main. Build, test and package a portable Windows artifact
 | v0.5.0 | Browse the Qt library and rebuild its index. |
 | v0.6.0 | Import, patch, update and roll back a game without losing saves. |
 | v0.7.0 | Launch from the library and verify tray, exit, failure and multiple-instance behaviour. |
+| v0.7.1 | Add a Recycle Bin beside Refresh for existing Removed entries. Show per-game and total storage, restore games, delete individual entries permanently or empty the bin. |
 | v0.8.0 | Refine artwork, controller navigation and visual consistency. |
 | v0.9.0 | Test compatibility, recovery, offline operation and performance on clean Windows systems. |
 | v1.0.0 | Publish a stable portable Windows x64 build. |
+
+For v0.7.1, confirm permanent deletion and identify affected saves and backups. Limit deletion to verified removed entries. Preserve imported source files and shared loose-game progress. Never overwrite an entry on restore or purge automatically.
 
 Keep each milestone runnable. Use authorized test fixtures in CI and personal ROMs only in local playtests. Detailed layouts and additional platforms are deferred.

@@ -154,6 +154,29 @@ void versions() {
     CHECK(get(file) == gb && get(originalSave) == QByteArray(8192,'o'));
     launch(game,false);
     launch(redo,true);
+    const auto beforeMove = get(redo.dataPath()+save);
+    CHECK(beforeMove.size() == 8192);
+    auto id = "game:" + redo.meta["id"].toString();
+    auto hash = redo.meta["sha256"].toString();
+    {
+        GameLock busy(redo.dir.filesystemAbsolutePath(),false);
+        fails([&]{ moveRemoved(root,id,redo.romPath(),hash); });
+    }
+    fails([&]{ moveRemoved(root,"game:wrong",redo.romPath(),hash); });
+    auto moved = moveRemoved(root,id,redo.romPath(),hash);
+    CHECK(!redo.dir.exists() && get(file) == gb);
+    auto archived = load(QDir(moved));
+    CHECK(archived.meta == redo.meta);
+    CHECK(get(archived.dataPath()+save) == beforeMove);
+    CHECK(root.rename(moved,redo.dir.absolutePath()));
+    CHECK(load(redo.dir).meta == redo.meta);
+    {
+        GameLock busy(sourceData.toStdWString(),false);
+        fails([&]{ moveRemoved(root,"file:Test.gb",file,rom.sha); });
+    }
+    fails([&]{ moveRemoved(root,"file:Test.gb",file,"wrong"); });
+    auto loose = moveRemoved(root,"file:Test.gb",file,rom.sha);
+    CHECK(!QFileInfo::exists(file) && get(loose) == gb && get(originalSave) == QByteArray(8192,'o'));
 }
 
 int main(int argc,char** argv) {

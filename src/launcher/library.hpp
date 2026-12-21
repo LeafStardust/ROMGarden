@@ -19,6 +19,7 @@ struct Entry {
 };
 Rom inspect(const QString& path, const QString& patch = {});
 Entry load(const QDir& dir);
+QString moveRemoved(const QDir& root, const QString& id, const QString& file, const QString& hash);
 Entry importRom(const QDir& root, const Rom& rom, const QString& title,
                 const QString& cover, bool copyProgress);
 Entry update(const Entry& game, const Rom& rom);

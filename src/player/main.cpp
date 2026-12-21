@@ -86,6 +86,9 @@ void play(const fs::path& inputPath, bool test, int profile, bool inspect) {
     int frames = 0;
     auto checkpoint = next;
     Session session{player, dll, game, rom, capacity, std::move(core), std::move(save), fs::absolute(path)};
+    const auto readyName = _wgetenv(L"ROMGARDEN_READY");
+    bool pending = readyName && std::wstring_view(readyName).starts_with(L"Local\\ROMGarden.Ready.");
+    const std::wstring readyEvent = pending ? readyName : L"";
     while (player.poll()) {
         if (!player.menu.active && player.menu.action == SaveAction::Screenshot)
             session.processMenu();
@@ -108,10 +111,26 @@ void play(const fs::path& inputPath, bool test, int profile, bool inspect) {
             checkpoint = SDL_GetTicksNS();
         }
         check(!player.failed);
+        if (pending && player.texture) {
+            pending = false;
+            if (HANDLE event = OpenEventW(EVENT_MODIFY_STATE, FALSE, readyEvent.c_str())) {
+                SetEvent(event);
+                CloseHandle(event);
+            }
+        }
         if (test && ++frames == 30) break;
         player.pace(next, interval);
     }
     session.save->flush(session.core->saveRam());
+    // Grant activation while the game still owns the foreground. Once its
+    // window is destroyed Windows can give focus to an unrelated application.
+    if (!test && !readyEvent.empty() && SDL_GetKeyboardFocus() == player.window) {
+        if (const auto value = _wgetenv(L"ROMGARDEN_LIBRARY_PID")) {
+            wchar_t* end = nullptr;
+            const auto pid = std::wcstoul(value, &end, 10);
+            if (pid && pid != ASFW_ANY && !*end) AllowSetForegroundWindow(pid);
+        }
+    }
     if (test) {
         if (!player.texture || !player.heard || frames != 30)
             throw std::runtime_error("Incomplete video or audio smoke test");

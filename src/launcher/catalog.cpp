@@ -176,12 +176,19 @@ bool Catalog::scan() {
     return true;
 }
 
-void Catalog::rebuild() {
-    if (!scan()) {
+void Catalog::removeGame(const QString& id) {
+    library::moveRemoved(root,id,paths.value(id),hashes.value(id));
+    rebuild();
+}
+
+bool Catalog::rebuild() {
+    const bool success = scan();
+    if (!success) {
         db.rollback();
         message = "Index unavailable. Check storage and SQLite.";
     }
     refresh();
+    return success;
 }
 
 void Catalog::filter(QString text, QString platform, int tab) {

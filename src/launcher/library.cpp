@@ -223,6 +223,47 @@ Entry load(const QDir& dir) {
     return game;
 }
 
+QString moveRemoved(const QDir& root, const QString& id, const QString& file, const QString& hash) {
+    const QFileInfo rom(file);
+    const bool loose = id.startsWith("file:");
+    check(rom.isFile() && !hash.isEmpty() && digest(read(file,32*1024*1024)) == hash,
+          "ROM changed or missing. Refresh the library first.");
+    QString source = file;
+    if (loose) {
+        check(rom.absolutePath() == root.absolutePath() && id == "file:" + rom.fileName());
+        const auto data = root.filePath("Data/" + hash);
+        if (QFileInfo::exists(data)) {
+            plain(root.filePath("Data"));
+            plain(data);
+            GameLock lock(data.toStdWString(),true);
+        }
+    } else {
+        auto dir = rom.dir();
+        plain(root.filePath("Library"));
+        check(dir.cdUp() && dir.cdUp() && QFileInfo(dir.absolutePath()).absolutePath() ==
+              QDir(root.filePath("Library")).absolutePath());
+        plain(dir.absolutePath());
+        GameLock lock(dir.filesystemAbsolutePath(),true);
+        const auto game = load(dir);
+        check(id == "game:" + game.meta["id"].toString() && file == game.romPath() &&
+              hash == game.meta["sha256"].toString(), "Game changed. Refresh the library first.");
+        source = dir.absolutePath();
+    }
+    // Windows requires the game.lock handle to be closed before renaming its parent.
+    // MoveFileW never replaces an existing destination or falls back to copy/delete.
+    check(root.mkpath("Removed"));
+    plain(root.filePath("Removed"));
+    QDir removed(root.filePath("Removed"));
+    const auto slot = uuid();
+    check(removed.mkdir(slot));
+    const auto target = removed.filePath(slot + "/" + QFileInfo(source).fileName());
+    if (!MoveFileW(storagePath(source.toStdWString()).c_str(),storagePath(target.toStdWString()).c_str())) {
+        removed.rmdir(slot);
+        throw std::runtime_error("Cannot move game to Removed. Close open files and try again.");
+    }
+    return target;
+}
+
 Rom inspect(const QString& path, const QString& patchPath) {
     QFileInfo info(path);
     auto type = info.suffix().toUpper();

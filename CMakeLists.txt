@@ -1,5 +1,6 @@
 cmake_minimum_required(VERSION 3.24)
-project(ROMGarden VERSION 0.6.0 LANGUAGES CXX)
+project(ROMGarden VERSION 0.7.0 LANGUAGES CXX)
+enable_language(RC)
 include(FetchContent)
 include(ExternalProject)
 
@@ -41,6 +42,8 @@ set(sdl_bin "${sdl_SOURCE_DIR}/lib/x64")
 target_link_libraries(ROMGarden.Player PRIVATE "${sdl_bin}/SDL3.lib" bcrypt ole32 shell32 uuid gdiplus)
 set(core_file "${CMAKE_BINARY_DIR}/core/$<CONFIG>/mgba_libretro.dll")
 add_dependencies(ROMGarden.Player core)
+target_sources(ROMGarden.Player PRIVATE assets/player.rc)
+target_include_directories(ROMGarden.Player PRIVATE assets)
 add_custom_command(TARGET ROMGarden.Player POST_BUILD
   COMMAND ${CMAKE_COMMAND} -E copy_if_different "${sdl_bin}/SDL3.dll" "$<TARGET_FILE_DIR:ROMGarden.Player>"
   COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:ROMGarden.Player>/Cores"
@@ -85,7 +88,10 @@ set_target_properties(catalog PROPERTIES AUTOMOC ON)
 target_compile_features(catalog PUBLIC cxx_std_20)
 target_include_directories(catalog PUBLIC src/launcher)
 target_link_libraries(catalog PUBLIC Qt6::Sql Qt6::Gui)
-add_executable(ROMGarden WIN32 src/launcher/main.cpp src/launcher/actions.cpp src/launcher/actions.hpp)
+add_executable(ROMGarden WIN32 src/launcher/main.cpp src/launcher/actions.cpp src/launcher/actions.hpp src/launcher/sessions.hpp)
+target_sources(ROMGarden PRIVATE assets/library.rc)
+target_include_directories(ROMGarden PRIVATE assets)
+qt_add_resources(ROMGarden icons PREFIX "/" FILES assets/library.ico)
 set_target_properties(ROMGarden PROPERTIES AUTOMOC ON)
 target_include_directories(ROMGarden PRIVATE "${sdl_SOURCE_DIR}/include")
 target_link_libraries(ROMGarden PRIVATE catalog Qt6::Quick Qt6::Widgets "${sdl_bin}/SDL3.lib")

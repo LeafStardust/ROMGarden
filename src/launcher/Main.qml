@@ -17,17 +17,25 @@ Rectangle {
     function selectPlatform(i) { platformOpen = false; platform = i; update() }
     property bool details: false
     property bool importing: false
+    property real exitProgress: 0
+    property string removalId: ""
+    readonly property bool removing: removalId !== ""
+    function dismiss() { removalId = ""; details = false; importing = false }
     property int choice: 0
     property bool managed: !!game && game.source === "Managed"
-    property var commands: importing ? [["Import ROM","import"],["Apply patch to a base ROM","patched"],["Scan folder","folder"]] :
-        managed ? [["Show active ROM","show"],["Update ROM","update"],["Apply patch","patch"],["Roll back","rollback"],
-                   ["Rename","rename"],["Change cover","cover"],["Toggle favourite","star"]] :
-                  [["Import a managed copy","import"],["Show ROM","show"],["Toggle favourite","star"]]
+    property var commands: removing ? [["Cancel","cancel"],["Move to Removed","remove"]] :
+        importing ? [["Import ROM","import"],["Apply patch to a base ROM","patched"],["Scan folder","folder"]] :
+        managed ? [["Play","play"],["Show active ROM","show"],["Update ROM","update"],["Apply patch","patch"],["Roll back","rollback"],
+                   ["Rename","rename"],["Change cover","cover"],["Toggle favourite","star"],["Remove from library","askRemove"]] :
+                  [["Play","play"],["Import a managed copy","import"],["Show ROM","show"],["Toggle favourite","star"],["Remove from library","askRemove"]]
     function perform(action, url) {
+        if (action === "cancel") { dismiss(); return }
         let id = importing || action === "drop" || !game ? "" : game.id
-        details = false
-        importing = false
+        if (action === "askRemove") { removalId = id; choice = 0; return }
+        if (action === "remove" && (!removing || id !== removalId)) { dismiss(); return }
+        dismiss()
         if (action === "star") { star(); return }
+        if (action === "play") { sessions.play(id); root.forceActiveFocus(); return }
         if (actions.run(action,id,url || "")) {
             search.clear()
             platform = 0
@@ -35,7 +43,8 @@ Rectangle {
         }
         root.forceActiveFocus()
     }
-    onDetailsChanged: choice = 0
+    onDetailsChanged: { choice = 0; if (!details) removalId = "" }
+    onGameChanged: if (removing && (!game || game.id !== removalId)) dismiss()
     onImportingChanged: choice = 0
     property var systems: ["All platforms", "GB", "GBC", "GBA"]
     property var game: grid.currentItem ? grid.currentItem.modelData : null
@@ -53,7 +62,23 @@ Rectangle {
         grid.currentIndex = Math.min(grid.count - 1, i)
         details = false
     }
-    function rebuild() { catalog.rebuild(); update() }
+    property string refreshText: ""
+    function rebuild() {
+        if (refreshDelay.running) return
+        resetRefresh.stop()
+        refreshText = "Refreshing…"
+        refreshDelay.start()
+    }
+    Timer {
+        id: refreshDelay
+        interval: 60
+        onTriggered: {
+            root.refreshText = catalog.rebuild() ? "Refreshed" : "Refresh failed"
+            root.update()
+            resetRefresh.start()
+        }
+    }
+    Timer { id: resetRefresh; interval: 1800; onTriggered: root.refreshText = "" }
     Keys.onPressed: event => {
         if (event.nativeScanCode) controller = false
         if (platformOpen) {
@@ -67,12 +92,15 @@ Rectangle {
             return
         }
         if (details || importing) {
+            let count = commands.length + (removing ? 0 : 1)
             switch (event.key) {
-            case Qt.Key_Escape: details = false; importing = false; break
-            case Qt.Key_Down: choice = (choice+1)%commands.length; break
-            case Qt.Key_Up: choice = (choice+commands.length-1)%commands.length; break
-            case Qt.Key_Return: case Qt.Key_Enter: perform(commands[choice][1]); break
-            case Qt.Key_F: if (details) star(); break
+            case Qt.Key_Escape: dismiss(); break
+            case Qt.Key_Down: choice = (choice+1)%count; break
+            case Qt.Key_Up: choice = (choice+count-1)%count; break
+            case Qt.Key_Return: case Qt.Key_Enter:
+                if (!event.isAutoRepeat) perform(choice === commands.length ? "cancel" : commands[choice][1])
+                break
+            case Qt.Key_F: if (details && !removing) star(); break
             }
             event.accepted = true
             return
@@ -129,6 +157,7 @@ Rectangle {
         }
         property bool selected: false
         signal clicked()
+        signal hovered()
         width: captionText.implicitWidth + 30; height: 36; radius: 8
         color: selected ? "#224139" : area.containsMouse ? "#2a384b" : "#1b2533"
         Label {
@@ -139,6 +168,7 @@ Rectangle {
         }
         MouseArea {
             id: area
+            onPositionChanged: btn.hovered()
             onExited: hint.visible = false
             onPressed: hint.visible = false
             anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
@@ -217,7 +247,26 @@ Rectangle {
             Keys.onEscapePressed: { clear(); root.forceActiveFocus() }
         }
     }
-    Button { x: parent.width-width-32; y: 25; z: 2; caption: "Refresh library"; tip: "Rescan local games and artwork. Saves and favourites stay intact."; onClicked: root.rebuild() }
+    Button {
+        id: refreshButton
+        x: parent.width-width-32; y: 25; z: 2
+        width: 130
+        caption: root.refreshText || "Refresh library"
+        selected: root.refreshText !== ""
+        tip: "Rescan local games and artwork (F5)"
+        onClicked: root.rebuild()
+    }
+    Column {
+        visible: root.controller
+        anchors.right: refreshButton.left; anchors.rightMargin: 10
+        anchors.verticalCenter: refreshButton.verticalCenter
+        spacing: 3
+        Accessible.name: "Options"
+        Repeater {
+            model: 3
+            Rectangle { width: 16; height: 2; radius: 1; color: root.mint }
+        }
+    }
     Rectangle { y: 86; width: parent.width; height: 1; color: "#273244" }
     Row {
         x: 32; y: 112; spacing: 8
@@ -233,14 +282,19 @@ Rectangle {
     }
     Row {
         id: tools
-        Label {
+        Item {
             visible: root.controller
-            height: 36; verticalAlignment: Text.AlignVCenter
-            text: "L2 / R2  "; color: root.mint; font.weight: Font.DemiBold
+            width: 28; height: 36
+            Rectangle {
+                anchors.centerIn: parent
+                width: 14; height: 14; radius: 1
+                color: "transparent"; border.color: root.mint
+            }
         }
         anchors.right: parent.right; anchors.rightMargin: 32; y: 112; spacing: 6; z: 1
         Button {
             id: platformButton
+            tip: "Filter by platform (P)"
             width: 158; caption: root.systems[root.platform] + "     "
             selected: root.platformOpen || root.platform !== 0
             Label {
@@ -248,6 +302,12 @@ Rectangle {
                 text: root.platformOpen ? "▴" : "▾"; color: root.mint
             }
             onClicked: root.openPlatforms()
+        }
+        Label {
+            visible: root.controller
+            height: 36; width: 28; verticalAlignment: Text.AlignVCenter
+            horizontalAlignment: Text.AlignHCenter
+            text: "△"; color: root.mint; font.pixelSize: 19
         }
         ViewButton { rows: false }
         ViewButton { rows: true }
@@ -388,13 +448,75 @@ Rectangle {
             color: root.quiet
         }
     }
-    Label { x: 32; y: parent.height-48; text: catalog.status; color: root.mint; width: parent.width-495 }
-    Label {
+    Label { x: 32; y: parent.height-48; text: catalog.status; color: root.mint; width: Math.max(0, prompts.x-48) }
+    Row {
+        id: prompts
+        visible: root.exitProgress === 0
         anchors.right: parent.right; anchors.rightMargin: 32; y: parent.height-48
-        color: root.quiet
-        text: root.platformOpen ? (root.controller ? "D-pad   Choose      ×   Apply      ○   Cancel" : "↑ / ↓   Choose      Enter   Apply      Esc   Cancel") :
-              root.controller ? "L1 / R1   Tabs      Create   Platform      □   Favourite      △   View      ×   Details" :
-              "Q / E   Tabs      P   Platform      F   Favourite      Enter   Details"
+        spacing: 10
+        Label {
+            color: root.quiet
+            text: root.platformOpen ? (root.controller ? "D-pad   Choose      ×   Apply      ○   Cancel" : "↑ / ↓   Choose      Enter   Apply      Esc   Cancel") :
+                  root.controller ? "L1 / R1   Tabs  " :
+                  "Q / E   Tabs      P   Platform      F   Favourite      Enter   Details"
+        }
+        Item {
+            visible: root.controller && !root.platformOpen
+            width: 20; height: 20
+            Accessible.name: "Create"
+            Repeater {
+                model: 3
+                Rectangle {
+                    required property int index
+                    x: 9; y: 2; width: 2; height: 9; radius: 1
+                    color: root.mint
+                    transform: Rotation { origin.x: 1; origin.y: 13; angle: (index-1)*40 }
+                }
+            }
+            HoverHandler { id: createHover }
+            Rectangle {
+                visible: createHover.hovered
+                anchors.bottom: parent.top; anchors.bottomMargin: 6
+                anchors.horizontalCenter: parent.horizontalCenter
+                color: "#34465c"; radius: 6; width: 174; height: 32
+                Label { anchors.centerIn: parent; text: "Favourite (F / Create)"; font.pixelSize: 14 }
+            }
+        }
+        Label {
+            visible: root.controller && !root.platformOpen
+            color: root.quiet
+            text: "Favourite     ×   Details     Hold L2   Exit"
+        }
+    }
+    Rectangle {
+        z: 8
+        visible: root.exitProgress > 0
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: parent.bottom; anchors.bottomMargin: 18
+        width: 206; height: 64; radius: 12
+        color: "#10151f"; border.color: "#40516a"
+        Canvas {
+            id: exitRing
+            x: 14; y: 10; width: 44; height: 44
+            property real progress: root.exitProgress
+            onProgressChanged: requestPaint()
+            onPaint: {
+                let ctx = getContext("2d")
+                ctx.clearRect(0,0,width,height)
+                ctx.lineWidth = 4
+                ctx.lineCap = "round"
+                ctx.beginPath()
+                ctx.arc(22,22,18,0,2*Math.PI)
+                ctx.strokeStyle = "#34465c"
+                ctx.stroke()
+                ctx.beginPath()
+                ctx.arc(22,22,18,-Math.PI/2,2*Math.PI*progress-Math.PI/2)
+                ctx.strokeStyle = root.mint
+                ctx.stroke()
+            }
+        }
+        Label { x: 70; y: 10; text: "Hold L2 to exit"; font.weight: Font.DemiBold }
+        Label { x: 70; y: 34; text: "Release to cancel"; color: root.quiet; font.pixelSize: 13 }
     }
     DropArea {
         anchors.fill: parent
@@ -411,14 +533,15 @@ Rectangle {
         z: 5
         visible: root.importing || (root.details && !!root.game)
         anchors.fill: parent; color: "#bb080c14"
-        MouseArea { anchors.fill: parent; onClicked: { root.details = false; root.importing = false } }
+        MouseArea { anchors.fill: parent; onClicked: root.dismiss() }
         Rectangle {
-            anchors.centerIn: parent; width: 520; height: 194 + 42*root.commands.length
+            readonly property int step: root.commands.length > 8 && root.height < 600 ? 37 : 42
+            anchors.centerIn: parent; width: 520; height: (root.removing ? 156 : 194) + step*root.commands.length
             radius: 14; color: "#1b2533"; border.color: "#34465c"
             MouseArea { anchors.fill: parent }
             Label {
                 x: 28; y: 20; color: root.mint
-                text: root.importing ? "ROMGARDEN   /   LIBRARY" : root.game ? root.game.platform + "   /   " + root.game.source : ""
+                text: root.removing ? "REMOVE FROM LIBRARY?" : root.importing ? "ROMGARDEN   /   LIBRARY" : root.game ? root.game.platform + "   /   " + root.game.source : ""
             }
             Label {
                 x: 28; y: 50; width: 464; font.pixelSize: 21; font.weight: Font.DemiBold
@@ -426,17 +549,20 @@ Rectangle {
             }
             Label {
                 x: 28; y: 86; width: 464; color: root.quiet
-                text: root.importing ? "Import a copy. Your original files stay where they are." :
-                      root.game && root.game.available ? "Open the ROM with ROMGarden.Player.exe to play." : "ROM file missing"
+                text: root.removing ? (root.managed ? "Move the game folder, saves and backups to Removed." : "Move this ROM to Removed. Saves stay in Data.") :
+                      root.importing ? "Import a copy. Your original files stay where they are." :
+                      root.game && root.game.available ? "Play starts the game with your last selected profile." : "ROM file missing"
             }
             Column {
-                x: 28; y: 124; spacing: 6
+                objectName: "menuRows"
+                x: 28; y: 124; spacing: parent.step - 36
                 Repeater {
                     model: root.commands
                     Button {
                         required property int index
                         required property var modelData
                         width: 464; selected: root.choice === index
+                        onHovered: root.choice = index
                         caption: modelData[1] === "star" ? (root.game && root.game.starred ? "Remove favourite" : "Add favourite") : modelData[0]
                         onClicked: root.perform(modelData[1])
                     }
@@ -444,7 +570,10 @@ Rectangle {
             }
             Button {
                 x: 28; y: parent.height-54; width: 464; caption: "Close"
-                onClicked: { root.details = false; root.importing = false }
+                visible: !root.removing
+                selected: root.choice === root.commands.length
+                onHovered: root.choice = root.commands.length
+                onClicked: root.dismiss()
             }
         }
     }
