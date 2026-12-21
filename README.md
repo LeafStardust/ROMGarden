@@ -13,6 +13,7 @@ Open **ROMGarden.exe** in the extracted folder. Opening it again restores and fo
 | Favourite, grid/list | F, V | Square, Triangle |
 | Previous / next platform | Page Up / Page Down | L2 / R2 |
 | Open platform dropdown, refresh | P, F5 | Create, Options |
+| Exit library | Alt+F4 | Hold the touchpad button for one second, then select Exit library and press Cross |
 | Search titles | / then type, Enter to finish | Use a keyboard |
 
 ## Playing from the library
@@ -24,6 +25,12 @@ Once the first frame arrives, the library hides to the Windows notification area
 Right-click the tray icon to change **Hide library when playing** or **Restore after last game**. These choices are saved in Config/library.ini. When the tray is unavailable the library stays visible. Close the library window or choose **Exit library** to leave games running without automatic return.
 
 Play boots normally. Use the Player menu to change profiles or load a state. Opening an in-use profile is blocked. If a game fails to start, check the Player error and refresh the library after correcting missing files.
+
+## Remove a game from the library
+
+There is no in-app removal command yet. Close the game first. For a loose ROM, use **Show ROM** and move the file out of the folder beside ROMGarden.exe. Leave Data in place to keep progress.
+
+For a managed game, choose **Show active ROM** to identify the entry. Move the entire **Library/<game folder>** outside Library, including game.json, Game and Backups. Moving only the active ROM breaks the entry. Keep the folder intact to preserve saves and version history. Choose **Refresh library** after moving it. To restore it, move the folder back without overwriting another entry and refresh again.
 
 ## Import and manage a game
 
