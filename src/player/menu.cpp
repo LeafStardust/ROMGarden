@@ -479,8 +479,19 @@ void glyph(ui::Canvas& r, SDL_GamepadType type, SDL_GamepadButton button, int x,
     bool ps = SDL_GetGamepadButtonLabelForType(type, SDL_GAMEPAD_BUTTON_SOUTH) == SDL_GAMEPAD_BUTTON_LABEL_CROSS;
     if (button == SDL_GAMEPAD_BUTTON_LEFT_SHOULDER) return badge(r,x,y,ps ? "L1" : "LB");
     if (button == SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER) return badge(r,x,y,ps ? "R1" : "RB");
-    if (ps && button == SDL_GAMEPAD_BUTTON_START) return badge(r,x,y,"OPTIONS");
-    if (ps && button == SDL_GAMEPAD_BUTTON_BACK) return badge(r,x,y,"CREATE");
+    if (ps && button == SDL_GAMEPAD_BUTTON_START) {
+        for (int offset : {0,4,8}) line(0,offset,14,offset);
+        return;
+    }
+    if (ps && button == SDL_GAMEPAD_BUTTON_BACK) {
+        line(0,1,4,8); line(7,-2,7,6); line(14,1,10,8);
+        return;
+    }
+    if (ps && button == SDL_GAMEPAD_BUTTON_TOUCHPAD) {
+        line(0,-2,20,-2); line(0,-2,2,10); line(20,-2,18,10); line(2,10,18,10);
+        line(10,0,10,6); line(7,3,10,6); line(13,3,10,6);
+        return;
+    }
     if (ps && button == SDL_GAMEPAD_BUTTON_LEFT_STICK) return badge(r,x,y,"L3");
     if (button == SDL_GAMEPAD_BUTTON_RIGHT_STICK) return badge(r,x,y,ps ? "R3" : "RS");
     auto name = SDL_GetGamepadStringForButton(button);
@@ -533,7 +544,8 @@ bool StartupHint::draw(SDL_Renderer* r, const Settings& settings, SDL_Gamepad* p
         cachedPad = controller;
         cachedType = type;
         if (!ui::paint(panel, scale, [&](ui::Canvas& canvas) {
-            badge(canvas, 8, 9, open);
+            if (controller && ps) glyph(canvas,type,SDL_GAMEPAD_BUTTON_TOUCHPAD,8,9);
+            else badge(canvas, 8, 9, open);
             if (exit.empty()) glyph(canvas, type, static_cast<SDL_GamepadButton>(settings.exitPad), 8, 29);
             else badge(canvas, 8, 29, exit);
             canvas.color(241, 245, 249);
