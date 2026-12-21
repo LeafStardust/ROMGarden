@@ -6,7 +6,7 @@
 struct Settings {
     static constexpr int leftTrigger = -2, rightTrigger = -3;
     SDL_Scancode exitKey = SDL_SCANCODE_ESCAPE;
-    int exitPad = leftTrigger;
+    int exitPad = SDL_GAMEPAD_BUTTON_TOUCHPAD;
     SDL_Scancode speedKey = SDL_SCANCODE_SPACE;
     int speedPad = SDL_GAMEPAD_BUTTON_LEFT_STICK;
     SDL_Scancode shotKey = SDL_SCANCODE_F12;
@@ -41,6 +41,10 @@ struct Settings {
 
     bool triggerSettings() const {
         return !leftStickFree() && exitPad != rightTrigger && speedPad != rightTrigger;
+    }
+    int effectiveExit(bool touchpad) const {
+        return !touchpad && exitPad == SDL_GAMEPAD_BUTTON_TOUCHPAD && triggerSettings()
+            ? rightTrigger : exitPad;
     }
     bool leftStickFree() const {
         constexpr auto stick = SDL_GAMEPAD_BUTTON_LEFT_STICK;

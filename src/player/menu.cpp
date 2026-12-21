@@ -137,6 +137,10 @@ bool Menu::bindExit(int button) {
         notice = "Already assigned. Choose an unused button.";
         return false;
     }
+    if (button == draft.speedPad && draft.exitPad == SDL_GAMEPAD_BUTTON_TOUCHPAD) {
+        notice = "Assigned to fast-forward. Choose another button.";
+        return false;
+    }
     if (button == draft.speedPad) draft.speedPad = draft.exitPad;
     draft.exitPad = button;
     notice.clear();
@@ -573,6 +577,8 @@ bool StartupHint::draw(SDL_Renderer* r, const Settings& settings, SDL_Gamepad* p
         settings.triggerSettings() ? "RT" : "F1") : "F1";
     std::string exit;
     if (!controller) exit = settings.exitKey == SDL_SCANCODE_ESCAPE ? "Esc" : SDL_GetScancodeName(settings.exitKey);
+    else if (settings.effectiveExit(SDL_GamepadHasButton(pad,SDL_GAMEPAD_BUTTON_TOUCHPAD)) == Settings::rightTrigger)
+        exit = ps ? "R2" : "RT";
     else if (settings.exitPad < 0) {
         if (settings.exitPad == Settings::leftTrigger) exit = ps ? "L2" : "LT";
         else exit = ps ? "R2" : "RT";
@@ -789,6 +795,8 @@ void Menu::paint(ui::Canvas& r, SDL_Gamepad* pad) const {
         if (i == rows && page) {
             if (row == i && capturing) text(280,y,"Press a binding...",true);
             else if (page == 1) text(280,y,SDL_GetScancodeName(draft.exitKey),row == i);
+            else if (pad && !SDL_GamepadHasButton(pad,SDL_GAMEPAD_BUTTON_TOUCHPAD) &&
+                     draft.effectiveExit(false) == Settings::rightTrigger) badge(r,280,y,"RT");
             else if (draft.exitPad < 0)
                 badge(r,280,y,draft.exitPad == Settings::leftTrigger ? "L2" : "R2");
             else glyph(r,type,static_cast<SDL_GamepadButton>(draft.exitPad),280,y);

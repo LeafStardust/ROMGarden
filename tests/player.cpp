@@ -76,7 +76,21 @@ void exercise(const fs::path& file) {
     speed.handle(key(SDL_SCANCODE_F3));
     EXPECT(!speed.capturing && speed.draft.speedKey == SDL_SCANCODE_F3);
     check(speed.draw(p.renderer, nullptr));
-    EXPECT(p.settings.exitPad == Settings::leftTrigger);
+    EXPECT(p.settings.exitPad == SDL_GAMEPAD_BUTTON_TOUCHPAD);
+    EXPECT(p.settings.effectiveExit(false) == Settings::rightTrigger);
+    EXPECT(p.settings.buttons[Start] == SDL_GAMEPAD_BUTTON_START);
+    EXPECT(p.settings.buttons[Select] == SDL_GAMEPAD_BUTTON_BACK);
+    p.handleExitButton(false,0);
+    p.handleExitButton(true,10);
+    p.handleExitButton(false,110);
+    EXPECT(p.menu.active && p.menu.gamepad && !p.menu.confirmExit);
+    EXPECT(p.menu.handle(button(SDL_GAMEPAD_BUTTON_EAST)));
+    p.resume();
+    p.handleExitButton(false,120);
+    p.handleExitButton(true,130);
+    p.handleExitButton(false,630);
+    EXPECT(!p.menu.active);
+    p.exitArmed = false;
     EXPECT(!p.exitShortcut(true, 0));
     EXPECT(!p.exitShortcut(false, 1));
     EXPECT(!p.exitShortcut(true, 100));
@@ -237,6 +251,7 @@ void exercise(const fs::path& file) {
     EXPECT(menu.draft.speedPad == SDL_GAMEPAD_BUTTON_LEFT_STICK);
     EXPECT(menu.draft.triggerSettings());
     menu.draft.speedPad = Settings::rightTrigger;
+    menu.draft.exitPad = Settings::leftTrigger;
     EXPECT(menu.bindExit(Settings::rightTrigger));
     menu.page = 1;
     menu.handle(key(SDL_SCANCODE_RETURN));
@@ -398,6 +413,20 @@ void exercise(const fs::path& file) {
     check(p.poll());
     EXPECT(!p.pad && !menu.active);
 
+    Settings legacy;
+    legacy.buttons[Select] = SDL_GAMEPAD_BUTTON_WEST;
+    legacy.buttons[Start] = SDL_GAMEPAD_BUTTON_NORTH;
+    legacy.exitPad = Settings::leftTrigger;
+    legacy.save(file);
+    EXPECT(Settings::load(file) == legacy);
+    std::ifstream input(file);
+    std::string json, line;
+    while (std::getline(input,line))
+        if (line.find("touchpadExitLayout") == std::string::npos) json += line + "\n";
+    input.close();
+    std::ofstream(file) << json;
+    legacy.exitPad = SDL_GAMEPAD_BUTTON_TOUCHPAD;
+    EXPECT(Settings::load(file) == legacy);
     std::ofstream(file) << "{broken";
     bool rejected = false;
     try { Settings::load(file); } catch (const std::runtime_error&) { rejected = true; }

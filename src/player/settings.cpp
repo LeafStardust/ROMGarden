@@ -54,7 +54,9 @@ Settings Settings::load(const fs::path& file) {
         if (j.contains("exitPad")) s.exitPad = number(j, "exitPad", Settings::rightTrigger, SDL_GAMEPAD_BUTTON_COUNT-1);
         require(s.exitKey != SDL_SCANCODE_F1 && *SDL_GetScancodeName(s.exitKey) &&
             std::ranges::find(s.keys, s.exitKey) == s.keys.end());
-        require(s.exitPad == Settings::leftTrigger || s.exitPad == Settings::rightTrigger ||
+        if (!j.contains("touchpadExitLayout") && s.exitPad == leftTrigger)
+            s.exitPad = SDL_GAMEPAD_BUTTON_TOUCHPAD;
+        require(s.exitPad == SDL_GAMEPAD_BUTTON_TOUCHPAD || s.exitPad == Settings::leftTrigger || s.exitPad == Settings::rightTrigger ||
             (s.exitPad >= 0 && !reserved(static_cast<SDL_GamepadButton>(s.exitPad)) &&
              std::ranges::find(s.buttons, s.exitPad) == s.buttons.end()));
         if (j.contains("speedSteps")) {
@@ -102,6 +104,7 @@ void Settings::save(const fs::path& file) const {
     j["speedSteps"] = speedSteps;
     j["speedKey"] = int(speedKey);
     j["stickSpeedLayout"] = true;
+    j["touchpadExitLayout"] = true;
     j["speedPad"] = speedPad;
     j["shotKey"] = int(shotKey);
     j["shotPad"] = int(shotPad);

@@ -64,6 +64,16 @@ struct Player : Host {
         return exitArmed && exitHeld && now - exitStart >= exitDuration;
     }
 
+    void handleExitButton(bool down, Uint64 now) {
+        const bool tap = settings.exitPad == SDL_GAMEPAD_BUTTON_TOUCHPAD &&
+            exitHeld && !down && now - exitStart < 350;
+        if (exitShortcut(down,now)) menu.requestExit(settings, true);
+        else if (tap) {
+            menu.open(settings);
+            menu.gamepad = true;
+        }
+    }
+
     void drawExitHold(Uint64 now) {
         if (!exitHeld || now < exitStart) return;
         const float progress = std::min(1.f,float(now-exitStart)/exitDuration);
@@ -295,6 +305,9 @@ struct Player : Host {
                 else if (volume != menu.draft.volume || muted != menu.draft.muted) previewVolume();
                 if (menu.quit) return false;
                 if (menu.action != SaveAction::None) break;
+            } else if (button && e.gbutton.button == SDL_GAMEPAD_BUTTON_TOUCHPAD &&
+                       settings.exitPad == SDL_GAMEPAD_BUTTON_TOUCHPAD) {
+                exitShortcut(true,SDL_GetTicks());
             } else if ((key && e.key.scancode == SDL_SCANCODE_F1) ||
                        (button && (reserved(static_cast<SDL_GamepadButton>(e.gbutton.button)) ||
                         (e.gbutton.button == SDL_GAMEPAD_BUTTON_LEFT_STICK && settings.leftStickFree())))) {
@@ -312,11 +325,12 @@ struct Player : Host {
         bool minimized = !testing && (SDL_GetWindowFlags(window) & SDL_WINDOW_MINIMIZED);
         bool focused = !minimized && (testing || SDL_GetKeyboardFocus() == window);
         if (pad && focused && !menu.active && !testing) {
-            bool down = settings.exitPad < 0 ?
-                SDL_GetGamepadAxis(pad, settings.exitPad == Settings::leftTrigger ?
+            const int binding = settings.effectiveExit(SDL_GamepadHasButton(pad,SDL_GAMEPAD_BUTTON_TOUCHPAD));
+            bool down = binding < 0 ?
+                SDL_GetGamepadAxis(pad, binding == Settings::leftTrigger ?
                     SDL_GAMEPAD_AXIS_LEFT_TRIGGER : SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) > 24000 :
-                SDL_GetGamepadButton(pad, static_cast<SDL_GamepadButton>(settings.exitPad));
-            if (exitShortcut(down, SDL_GetTicks())) menu.requestExit(settings, true);
+                SDL_GetGamepadButton(pad, static_cast<SDL_GamepadButton>(binding));
+            handleExitButton(down,SDL_GetTicks());
         } else exitArmed = exitHeld = false;
         updateInput(focused, minimized);
         if ((menu.renaming || menu.editingCodes) != SDL_TextInputActive(window)) {
@@ -338,7 +352,8 @@ struct Player : Host {
         std::fill_n(pressed, Count, false);
         bool rt = padDown(Settings::rightTrigger);
         if (rt && !triggerHeld && focused && !minimized && !menu.active && !suppress &&
-            settings.triggerSettings() && !SDL_GamepadHasButton(pad, SDL_GAMEPAD_BUTTON_TOUCHPAD)) {
+            settings.exitPad != SDL_GAMEPAD_BUTTON_TOUCHPAD && settings.triggerSettings() &&
+            !SDL_GamepadHasButton(pad, SDL_GAMEPAD_BUTTON_TOUCHPAD)) {
             menu.open(settings);
             menu.gamepad = true;
         }
