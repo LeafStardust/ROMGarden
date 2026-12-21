@@ -112,7 +112,7 @@ The launcher probes a staged copy using the installed Player and mGBA without ga
 
 ### Profiles and saves
 
-- Support multiple independent playthroughs per game without duplicating the ROM. Plan create, rename, duplicate, import/export and recoverable deletion. Keep cheats profile-specific if added. Disable them after a ROM change pending review.
+- Support multiple independent playthroughs per game without duplicating the ROM. Plan create, rename, duplicate, import/export and recoverable deletion. Each profile may store one local group in cheats.json, tied to the ROM hash and profile ID. Only explicit activation applies the group through the core adapter. Never automatically enable codes on startup, restart, profile switch or a ROM change.
 - Native in-game saves are primary. Distinguish quick save, named manual states with timestamps and thumbnails, and an optional exit state for Resume. Record ROM hash and core ID/version. Do not silently load incompatible states. Preserve normal saves independently.
 - Mandatory backup before ROM updates. Proposed safeguards include backups before core changes or save imports, optional periodic and exit backups and protection before loading older states.
 - Track real elapsed playtime, excluding emulator pauses. Fast-forward has no multiplier. Keep session, profile and lifetime game totals without double-counting cloned profiles.

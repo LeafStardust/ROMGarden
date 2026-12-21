@@ -103,7 +103,9 @@ Existing desktop shortcuts keep their previous icons. To update one, remove only
 
 ## Fast-forward and direct shortcuts
 
-Hold Space or R2 for 2× speed. Open **Playback → Fast-forward** to select Hold or Toggle, change bindings, hide the indicator or adjust speed in 0.5× steps from 1.5× to 8×. One step above 8× selects Unlimited. Speed depends on the PC and game. Fast-forward uses accelerated audio by default, which raises pitch. Choose Muted for silence. Unlimited always mutes. Pausing, disconnecting the controller or switching windows cancels acceleration. If an existing binding uses Space or R2, choose a free input in Fast-forward.
+Hold Space or R2 for 2× speed. Open **Playback → Fast-forward** to select Hold or Toggle, change bindings, hide the indicator or adjust speed in 0.5× steps from 1.5× to 8×. One step above 8× selects Unlimited. Speed depends on the PC and game. Fast-forward uses accelerated audio by default, which raises pitch. Choose Muted for silence. Unlimited always mutes. Toggle mode resumes acceleration after closing settings. Losing focus or disconnecting the controller cancels it. In Hold mode, release and press the binding again after using settings.
+
+When R2 is the fast-forward binding, hold it and tap L1 to slow down or R1 to speed up in 0.5× steps from 1.5× to 8×. In Toggle mode, a plain R2 tap toggles on release. Adjusting speed leaves the toggle unchanged. L1 and R1 alone still control the game. A shoulder mapped to Exit or Screenshot keeps its assigned function. The adjustment changes the current session. Use Playback to save a preferred speed. If an existing binding uses Space or R2, choose a free input in Fast-forward.
 
 The **Saves** tab opens over the paused game. **Take screenshot** saves the original game image without the menu in `Data/<ROM SHA-256>/Screenshots`. Choose **Open screenshots folder** to view the files in Explorer. F12 and R3 capture during gameplay without pausing. Remap them in **Keyboard** and **Gamepad**. Existing bindings take priority.
 
@@ -119,7 +121,7 @@ For four seconds at launch, a hint in the lower-right corner shows settings, exi
 
 Press **F1** during gameplay. The game pauses. Prompts follow the last input. Switch pages with Shift+Tab and Tab or L1 and R1. Use arrows, the D-pad or the left stick to move and adjust. Enter or × selects a row. **Save and exit** (Esc or ○) closes settings and resumes gameplay. Closing the window discards unapplied settings.
 
-**Exit game** on Playback and both gameplay shortcuts ask for confirmation. Press Enter or × to close the Player. Esc or ○ cancels back to the game or the settings page you came from. On Keyboard and Gamepad, remap the shortcut to an unused key, button or trigger. **Exit game (hold)** requires a one-second hold on the controller. Reset the page to restore Esc or L2. Save in-game first, as closing only writes existing save RAM.
+A progress ring fills during the one-second controller exit hold. Release early to cancel. **Exit game** and both gameplay shortcuts ask for confirmation. Press Enter or × to close the Player. Esc or ○ cancels back to the game or the settings page you came from. On Keyboard and Gamepad, remap the shortcut to an unused key, button or trigger. **Exit game (hold)** requires a one-second hold on the controller. Reset the page to restore Esc or L2. Save in-game first, as closing only writes existing save RAM.
 
 - **Playback** starts at 70% volume. Adjust in 5% steps or mute. Choose a resizable window or borderless fullscreen at desktop resolution. Earlier borderless and fullscreen preferences both open in borderless fullscreen. Integer scaling uses whole pixels. Background play and sound continue by default. Minimizing pauses playback. You can change these behaviors independently.
 - **Keyboard** and **Gamepad** each map one input per action. Select an action, then press its new key or button. Reusing a binding swaps the two actions. Esc or a settings shortcut cancels capture. Menu controls stay fixed. Adjust left-stick movement and deadzone on Playback.
@@ -135,7 +137,7 @@ Save through the game before switching profiles or restoring progress. Press F1 
 
 - **Switch profile** opens a list of nine profiles. Select a different profile, review the current and destination names, then confirm to restart. Cancel returns to the list without switching. The Player remembers the last profile. An explicit launch such as `ROMGarden.Player.exe "game.gba" --profile 2` lets you open another profile alongside the first. One profile can only have one writer.
 - **Rename** the highlighted profile with F2 or Square. Type up to 22 printable ASCII characters and press Enter. On a controller, choose characters with ×, use Triangle to delete, R1 to change case and Options to save the name. Renaming keeps the same profile ID and does not switch games.
-- **Save state** and **Load state** each open a slot list with Quick and 1–9. Confirm to capture the current session or resume a saved moment. Load checks game, profile, core name/version and checksum. The game boots normally on the next launch. Native in-game saves remain separate.
+- **Save state** and **Load state** each open a slot list with Quick and 1–9. Select a slot, then confirm to save, overwrite or load. Cancel returns to the slot list. Load checks game, profile, core name/version and checksum. The game boots normally on the next launch. Native in-game saves remain separate.
 - **Back up in-game save** creates a timestamped, verified copy of the playing profile's native save. Open **Restore backup**, select a timestamp and confirm to restart. The Player protects existing native progress before a restore or state load. Backups stay on disk until manually removed.
 
 Existing saves retain their path under `Data/<ROM SHA-256>/Profiles/default/Saves/game.sav`. Profile 1 uses this folder and makes a verified backup on first adoption. Other profiles use numbered folders. Keep Data and Config when upgrading. The Player checks save RAM every five seconds, on pause and on normal exit. Forced termination can lose recent changes.
@@ -143,6 +145,14 @@ Existing saves retain their path under `Data/<ROM SHA-256>/Profiles/default/Save
 If the Player cannot read a native save and a compatible backup exists, it offers startup recovery. Cancel leaves the original untouched. Restore requires preserving the current file first. Files with invalid sizes are kept as .damaged copies. Damage within an otherwise valid raw save may require manual selection of an older backup from the Saves tab.
 
 Byte-identical loose files share profiles. Managed imports have independent profiles. The Player accepts files up to 32 MiB. State thumbnails, profile import/export and independent RTC files are deferred. Test new builds with a spare profile.
+
+## Cheat codes
+
+Open **Saves → Cheat codes** on a spare profile. Back up first. Codes can damage progress and turning them off cannot reverse changes already written to memory or a save.
+
+1. Choose **Edit codes**. Type hexadecimal codes or paste with Ctrl+V or Triangle. Separate lines with + or paste multiple lines together. Use Backspace to erase one character, Delete or Square to clear the field, and Esc or Circle to discard edits.
+2. Save with Enter or Cross. An empty field removes the saved group. Use 12 or 16 hex digits per GBA line, or 6, 8 or 9 per GB/GBC line. Up to 64 lines are stored together in the profile's cheats.json.
+3. Select **Enable for this session** to send the group to mGBA. The core cannot confirm a code works. Return here to disable the group. Editing, restarting, switching profiles or starting a new game leaves codes off. The Player never downloads codes.
 
 ## Build and test
 
