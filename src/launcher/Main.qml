@@ -165,22 +165,57 @@ Rectangle {
         textFormat: Text.PlainText
         elide: Text.ElideRight
     }
+    component PadIcon: Canvas {
+        required property string shape
+        property color ink: root.quiet
+        width: shape === "Touchpad" ? 30 : 22; height: 22
+        Accessible.name: shape
+        onShapeChanged: requestPaint()
+        onInkChanged: requestPaint()
+        onPaint: {
+            let ctx = getContext("2d")
+            ctx.clearRect(0,0,width,height)
+            ctx.strokeStyle = ink
+            ctx.lineWidth = 2
+            ctx.lineCap = "round"
+            ctx.lineJoin = "round"
+            ctx.beginPath()
+            let cx = width/2, cy = height/2
+            function line(x,y,u,v) { ctx.moveTo(cx+x,cy+y); ctx.lineTo(cx+u,cy+v) }
+            switch (shape) {
+            case "Cross":
+                line(-7,-7,7,7); line(7,-7,-7,7); break
+            case "Circle":
+                ctx.arc(cx,cy,7,0,2*Math.PI); break
+            case "Touchpad":
+                ctx.moveTo(cx-12,cy-7); ctx.lineTo(cx+12,cy-7)
+                ctx.lineTo(cx+10,cy+7); ctx.lineTo(cx-10,cy+7); ctx.closePath()
+                line(0,-4,0,3); line(-3,0,0,3); line(3,0,0,3); break
+            case "Triangle":
+                ctx.moveTo(cx,cy-6); ctx.lineTo(cx+7,cy+5); ctx.lineTo(cx-7,cy+5); ctx.closePath(); break
+            case "Square":
+                ctx.rect(cx-5.5,cy-5.5,11,11); break
+            case "Options":
+                for (let y of [-5,0,5]) line(-6,y,6,y)
+                break
+            }
+            ctx.stroke()
+        }
+    }
     component PadHint: Rectangle {
         required property string symbol
+        readonly property bool drawn: ["Square","Triangle","Options"].includes(symbol)
         visible: root.controller
         anchors.horizontalCenter: parent.horizontalCenter
         y: -15; z: 3; width: 28; height: 20; radius: 6
         color: "#15272a"; border.color: "#42665e"
         Label {
             anchors.centerIn: parent; color: root.mint
-            text: symbol === "□" ? "" : symbol
-            font.pixelSize: symbol.length === 1 ? 16 : 12
+            text: drawn ? "" : symbol
+            font.pixelSize: 12
             font.weight: Font.DemiBold
         }
-        Rectangle {
-            visible: symbol === "□"; anchors.centerIn: parent
-            width: 12; height: 12; color: "transparent"; border.color: root.mint
-        }
+        PadIcon { visible: drawn; anchors.centerIn: parent; shape: symbol; ink: root.mint; height: 18 }
     }
     component Keycap: Rectangle {
         required property string keyName
@@ -219,8 +254,12 @@ Rectangle {
                 }
             }
         }
+        PadIcon {
+            visible: root.controller && ["Cross","Circle","Touchpad"].includes(prompt.pad)
+            shape: prompt.pad; y: 1
+        }
         Label {
-            visible: root.controller && prompt.pad !== "vertical" && prompt.pad !== "horizontal"
+            visible: root.controller && (prompt.pad === "L1 / R1" || prompt.pad === "RT")
             height: 24; verticalAlignment: Text.AlignVCenter
             text: prompt.pad; color: root.quiet; font.pixelSize: prompt.pad.length === 1 ? 21 : 15
         }
@@ -384,7 +423,7 @@ Rectangle {
     }
     Button {
         id: refreshButton
-        PadHint { symbol: "☰"; Accessible.name: "Options" }
+        PadHint { symbol: "Options" }
         x: parent.width-width-32; y: 25; z: 2
         width: 130
         caption: root.refreshText || "Refresh library"
@@ -410,7 +449,7 @@ Rectangle {
         anchors.right: parent.right; anchors.rightMargin: 32; y: 112; spacing: 6; z: 1
         Button {
             id: platformButton
-            PadHint { symbol: "□" }
+            PadHint { symbol: "Square" }
             tip: "Filter by platform"; shortcut: "P"
             width: 158; caption: root.systems[root.platform] + "     "
             selected: root.platformOpen || root.platform !== 0
@@ -428,7 +467,7 @@ Rectangle {
                 ViewButton { rows: true }
             }
             Rectangle { x: 40; y: 1; width: 1; height: 34; color: "#40516a" }
-            PadHint { symbol: "△" }
+            PadHint { symbol: "Triangle" }
         }
     }
     Item {
@@ -586,8 +625,8 @@ Rectangle {
         Row {
             visible: root.platformOpen; spacing: 26
             Prompt { keys: "↑ ↓"; pad: "vertical"; action: "Choose" }
-            Prompt { keys: "Enter"; pad: "×"; action: "Apply" }
-            Prompt { keys: "Esc"; pad: "○"; action: "Cancel" }
+            Prompt { keys: "Enter"; pad: "Cross"; action: "Apply" }
+            Prompt { keys: "Esc"; pad: "Circle"; action: "Cancel" }
         }
         Prompt { visible: !root.platformOpen; keys: "Q E"; pad: "L1 / R1"; action: "Tabs" }
         Row {
@@ -625,12 +664,10 @@ Rectangle {
             }
             Label { text: "Favourite"; height: 24; verticalAlignment: Text.AlignVCenter; color: root.quiet }
         }
-        Prompt { visible: !root.platformOpen; keys: "Enter"; pad: "×"; action: "Details" }
-        Label {
+        Prompt { visible: !root.platformOpen; keys: "Enter"; pad: "Cross"; action: "Details" }
+        Prompt {
             visible: root.controller && !root.platformOpen
-            color: root.quiet
-            height: 24; verticalAlignment: Text.AlignVCenter
-            text: "Hold " + (root.hasTouchpad ? "touchpad" : "RT") + "   Exit"
+            keys: ""; pad: root.hasTouchpad ? "Touchpad" : "RT"; action: "(Hold) Exit"
         }
     }
     Rectangle {
@@ -660,7 +697,11 @@ Rectangle {
                 ctx.stroke()
             }
         }
-        Label { x: 70; y: 10; text: root.hasTouchpad ? "Hold touchpad to exit" : "Hold RT to exit"; font.weight: Font.DemiBold }
+        Row {
+            x: 70; y: 8; spacing: 8
+            PadIcon { visible: root.hasTouchpad; shape: "Touchpad"; ink: "#f1f5f9" }
+            Label { text: (root.hasTouchpad ? "" : "RT ") + "(Hold) Exit"; height: 22; verticalAlignment: Text.AlignVCenter; font.weight: Font.DemiBold }
+        }
         Label { x: 70; y: 34; text: "Release to cancel"; color: root.quiet; font.pixelSize: 13 }
     }
     DropArea {
@@ -747,8 +788,8 @@ Rectangle {
                 x: 26; y: 60; spacing: 32
                 Prompt { keys: "↑ ↓"; pad: "vertical"; action: "Game" }
                 Prompt { keys: "← →"; pad: "horizontal"; action: "Action" }
-                Prompt { keys: "Enter"; pad: "×"; action: "Select" }
-                Prompt { keys: "Esc"; pad: "○"; action: "Back" }
+                Prompt { keys: "Enter"; pad: "Cross"; action: "Select" }
+                Prompt { keys: "Esc"; pad: "Circle"; action: "Back" }
             }
             Label {
                 visible: !!bin.pending; x: 26; y: 102; width: 608; height: 90; wrapMode: Text.WordWrap

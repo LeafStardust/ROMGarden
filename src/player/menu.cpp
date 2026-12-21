@@ -501,7 +501,7 @@ void glyph(ui::Canvas& r, SDL_GamepadType type, SDL_GamepadButton button, int x,
     };
     switch (label) {
     case SDL_GAMEPAD_BUTTON_LABEL_CROSS:
-        line(2,-1,12,9); line(12,-1,2,9); return;
+        line(1,-2,13,10); line(13,-2,1,10); return;
     case SDL_GAMEPAD_BUTTON_LABEL_CIRCLE:
         r.circle(float(x+1),float(y-2));
         return;
@@ -612,7 +612,7 @@ bool StartupHint::draw(SDL_Renderer* r, const Settings& settings, SDL_Gamepad* p
             else badge(canvas, 8, 29, exit);
             canvas.color(241, 245, 249);
             canvas.text(float(label), 9, "Settings");
-            canvas.text(float(label), 29, controller ? "Exit (hold)" : "Exit");
+            canvas.text(float(label), 29, controller ? "(Hold) Exit" : "Exit");
             if (showSpeed) {
                 if (speed.empty()) glyph(canvas,type,static_cast<SDL_GamepadButton>(settings.speedPad),8,49);
                 else badge(canvas,8,49,speed);

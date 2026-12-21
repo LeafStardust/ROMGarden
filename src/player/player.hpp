@@ -77,11 +77,22 @@ struct Player : Host {
     void drawExitHold(Uint64 now) {
         if (!exitHeld || now < exitStart) return;
         const float progress = std::min(1.f,float(now-exitStart)/exitDuration);
-        SDL_FRect box{float(width)/2-50,float(height)-27,100,22};
+        const bool touch = settings.exitPad == SDL_GAMEPAD_BUTTON_TOUCHPAD && pad &&
+            SDL_GamepadHasButton(pad,SDL_GAMEPAD_BUTTON_TOUCHPAD);
+        const float span = touch ? 142.f : 118.f;
+        SDL_FRect box{float(width-span)/2,float(height)-27,span,22};
         SDL_SetRenderDrawColor(renderer,16,21,31,255);
         SDL_RenderFillRect(renderer,&box);
         SDL_SetRenderDrawColor(renderer,241,245,249,255);
-        SDL_RenderDebugText(renderer,box.x+25,box.y+7,"Hold exit");
+        if (touch) {
+            const float x = box.x+25, y = box.y+5;
+            SDL_FPoint outline[]{{x,y},{x+20,y},{x+18,y+12},{x+2,y+12},{x,y}};
+            SDL_RenderLines(renderer,outline,5);
+            SDL_RenderLine(renderer,x+10,y+2,x+10,y+8);
+            SDL_RenderLine(renderer,x+7,y+5,x+10,y+8);
+            SDL_RenderLine(renderer,x+13,y+5,x+10,y+8);
+        }
+        SDL_RenderDebugText(renderer,box.x+(touch ? 50 : 25),box.y+7,"(Hold) Exit");
         for (int i=0; i<64; ++i) {
             const float angle = i * 6.2831853f/64;
             if (i < progress*64) SDL_SetRenderDrawColor(renderer,133,224,178,255);
