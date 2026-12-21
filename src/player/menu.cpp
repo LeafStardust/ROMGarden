@@ -718,6 +718,8 @@ void Menu::paint(ui::Canvas& r, SDL_Gamepad* pad) const {
             }
             text(280,y,value.substr(0,22),i == speedRow);
         }
+        if (draft.speedPad == Settings::rightTrigger)
+            text(24,248,"Hold R2 and tap L1 / R1 to adjust during play.");
         text(24,270,!notice.empty() ? notice : "1.5x to 8x in 0.5x steps. Unlimited mutes audio.",true);
         if (gamepad) {
             glyph(r,type,SDL_GAMEPAD_BUTTON_SOUTH,24,313);
