@@ -29,22 +29,15 @@ Rectangle {
     property int choice: 0
     property bool managed: !!game && game.source === "Managed"
     property var commands: removing ? [["Cancel","cancel"],["Move to Removed","remove"]] :
-        artwork ? [["Choose cover","cover"],["Choose game icon","icon"],["Clear cover","clearCover"],["Use automatic icon","clearIcon"]] :
         importing ? [["Import ROM","import"],["Apply patch to a base ROM","patched"],["Scan folder","folder"]] :
         managed ? [["Play","play"],["Show active ROM","show"],["Update ROM","update"],["Apply patch","patch"],["Roll back","rollback"],
                    ["Rename","rename"],["Artwork","art"],["Toggle favourite","star"],["Remove from library","askRemove"]] :
                   [["Play","play"],["Import a managed copy","import"],["Show ROM","show"],["Toggle favourite","star"],["Remove from library","askRemove"]]
     function perform(action, url) {
         if (action === "cancel") { dismiss(); return }
-        if (action === "art") { artwork = true; choice = 0; return }
+        if (action === "art") { artPanel.begin(game.id); artwork = true; choice = 0; return }
         if (action === "back") { back(); return }
         let id = importing || action === "drop" || !game ? "" : game.id
-        if (artwork) {
-            actions.run(action,id,"")
-            selectId(id)
-            root.forceActiveFocus()
-            return
-        }
         if (action === "askRemove") { removalId = id; choice = 0; return }
         if (action === "remove" && (!removing || id !== removalId)) { dismiss(); return }
         dismiss()
@@ -117,6 +110,11 @@ Rectangle {
             case Qt.Key_Escape: case Qt.Key_P: platformOpen = false; break
             }
             event.accepted = true
+            return
+        }
+        if (artwork) {
+            event.accepted = true
+            if (!event.isAutoRepeat) artPanel.navigate(event.key)
             return
         }
         if (details || importing) {
@@ -711,49 +709,26 @@ Rectangle {
         z: 5
         visible: root.importing || (root.details && !!root.game)
         anchors.fill: parent; color: "#bb080c14"
-        MouseArea { anchors.fill: parent; onClicked: root.dismiss() }
+        MouseArea { anchors.fill: parent; onClicked: root.artwork ? artPanel.back() : root.dismiss() }
         Rectangle {
+            visible: !root.artwork
             readonly property int step: root.commands.length > 8 && root.height < 600 ? 37 : 42
             anchors.centerIn: parent; width: 520; height: (root.removing ? 156 : 194) + step*root.commands.length
             radius: 14; color: "#1b2533"; border.color: "#34465c"
             MouseArea { anchors.fill: parent }
             Label {
                 x: 28; y: 20; color: root.mint
-                text: root.artwork ? "ARTWORK" : root.removing ? "REMOVE FROM LIBRARY?" : root.importing ? "ROMGARDEN   /   LIBRARY" : root.game ? root.game.platform + "   /   " + root.game.source : ""
+                text: root.removing ? "REMOVE FROM LIBRARY?" : root.importing ? "ROMGARDEN   /   LIBRARY" : root.game ? root.game.platform + "   /   " + root.game.source : ""
             }
             Label {
-                x: 28; y: 50; width: root.artwork ? 300 : 464; font.pixelSize: 21; font.weight: Font.DemiBold
+                x: 28; y: 50; width: 464; font.pixelSize: 21; font.weight: Font.DemiBold
                 text: root.importing ? "Add a game" : root.game ? root.game.title : ""
             }
             Label {
-                x: 28; y: 86; width: root.artwork ? 300 : 464; color: root.quiet
-                text: root.artwork ? "Auto icon uses cover, then sprout." :
-                      root.removing ? (root.managed ? "Move the game folder, saves and backups to Removed." : "Move this ROM to Removed. Saves stay in Data.") :
+                x: 28; y: 86; width: 464; color: root.quiet
+                text: root.removing ? (root.managed ? "Move the game folder, saves and backups to Removed." : "Move this ROM to Removed. Saves stay in Data.") :
                       root.importing ? "Import a copy. Your original files stay where they are." :
                       root.game && root.game.available ? "Play starts the game with your last selected profile." : "ROM file missing"
-            }
-            Row {
-                visible: root.artwork
-                x: 340; y: 18; spacing: 10
-                Repeater {
-                    model: root.artwork ? ["Cover","Icon"] : []
-                    Column {
-                        required property int index
-                        required property string modelData
-                        spacing: 4
-                        Rectangle {
-                            width: 70; height: 70; radius: 6; color: "#10151f"
-                            Sprout { anchors.centerIn: parent; visible: previewArt.status !== Image.Ready }
-                            Image {
-                                id: previewArt
-                                anchors.fill: parent; anchors.margins: 3
-                                fillMode: Image.PreserveAspectFit; sourceSize: Qt.size(140,140); cache: false
-                                source: !root.game ? "" : index && root.game.icon.toString() ? root.game.icon : root.game.cover
-                            }
-                        }
-                        Label { anchors.horizontalCenter: parent.horizontalCenter; text: modelData; font.pixelSize: 13 }
-                    }
-                }
             }
             Column {
                 objectName: "menuRows"
@@ -772,11 +747,161 @@ Rectangle {
                 }
             }
             Button {
-                x: 28; y: parent.height-54; width: 464; caption: root.artwork ? "Back" : "Close"
+                x: 28; y: parent.height-54; width: 464; caption: "Close"
                 visible: !root.removing
                 selected: root.choice === root.commands.length
                 onHovered: root.choice = root.commands.length
                 onClicked: root.back()
+            }
+        }
+        Rectangle {
+            id: artPanel
+            objectName: "artPanel"
+            visible: root.artwork
+            anchors.centerIn: parent
+            width: 560; height: 438; radius: 14
+            color: "#1b2533"; border.color: "#34465c"
+            property string gameId: ""
+            property int tile: 0
+            property int option: 0
+            property int stage: 0 // previews, actions, reset confirmation
+            readonly property bool icon: tile === 1
+            readonly property string kind: icon ? "icon" : "cover"
+            readonly property bool custom: !!root.game && !!root.game[kind].toString()
+            readonly property var choices: stage === 2 ? ["Cancel","Use default"] :
+                custom ? ["Change "+kind,"Use default","Back"] : ["Change "+kind,"Back"]
+            function begin(id) {
+                gameId = id
+                tile = 0
+                stage = option = 0
+            }
+            function back() {
+                if (stage) { stage--; option = 0 }
+                else root.back()
+            }
+            function activate(index) {
+                if (!root.game || root.game.id !== gameId) { root.dismiss(); return }
+                if (!stage) {
+                    if (index === 2) { back(); return }
+                    tile = index
+                    option = 0
+                    stage = 1
+                    return
+                }
+                if (stage === 1 && index === choices.length-1 || stage === 2 && index === 0) {
+                    back()
+                    return
+                }
+                if (stage === 1 && index === 1) { stage = 2; option = 0; return }
+                let action = stage === 2 ? (icon ? "clearIcon" : "clearCover") : kind
+                if (actions.run(action,gameId,"")) {
+                    root.selectId(gameId)
+                    stage = 0
+                } else stage = 1
+                option = 0
+                root.forceActiveFocus()
+            }
+            function navigate(key) {
+                if (key === Qt.Key_Escape) back()
+                else if (key === Qt.Key_Return || key === Qt.Key_Enter) activate(stage ? option : tile)
+                else if (stage) {
+                    if (key === Qt.Key_Up) option = (option+choices.length-1)%choices.length
+                    if (key === Qt.Key_Down) option = (option+1)%choices.length
+                } else if (key === Qt.Key_Left || key === Qt.Key_Right) tile = key === Qt.Key_Left ? 0 : 1
+                else if (key === Qt.Key_Down) tile = 2
+                else if (key === Qt.Key_Up && tile === 2) tile = 0
+            }
+            MouseArea { anchors.fill: parent }
+            Label { x: 26; y: 20; color: root.mint; text: "ARTWORK" }
+            Label {
+                x: 26; y: 46; width: 508; font.pixelSize: 22; font.weight: Font.DemiBold
+                text: root.game ? root.game.title : ""
+            }
+            Row {
+                x: 26; y: 90; spacing: 16
+                Repeater {
+                    model: root.artwork ? ["Cover","Icon"] : []
+                    Rectangle {
+                        id: artTile
+                        required property int index
+                        required property string modelData
+                        readonly property url own: !root.game ? "" : index ? root.game.icon : root.game.cover
+                        readonly property url other: !root.game ? "" : index ? root.game.cover : root.game.icon
+                        width: 246; height: 264; radius: 10
+                        color: "#10151f"; border.width: 2
+                        border.color: artPanel.tile === index ? root.mint : "#34465c"
+                        Accessible.role: Accessible.Button
+                        Accessible.name: modelData
+                        Item {
+                            x: 14; y: 14; width: 218; height: 185
+                            Image {
+                                id: primaryArt
+                                anchors.fill: parent; fillMode: Image.PreserveAspectFit
+                                sourceSize: Qt.size(436,370); cache: false; source: artTile.own
+                            }
+                            Image {
+                                id: otherArt
+                                anchors.fill: parent; fillMode: Image.PreserveAspectFit
+                                sourceSize: Qt.size(436,370); cache: false
+                                source: primaryArt.status === Image.Ready ? "" : artTile.other
+                            }
+                            Sprout {
+                                anchors.centerIn: parent; width: 84; height: 84
+                                visible: primaryArt.status !== Image.Ready && otherArt.status !== Image.Ready
+                            }
+                        }
+                        Label { anchors.horizontalCenter: parent.horizontalCenter; y: 207
+                            text: artTile.modelData; font.pixelSize: 18; font.weight: Font.DemiBold }
+                        Label { anchors.horizontalCenter: parent.horizontalCenter; y: 235; color: root.quiet
+                            text: primaryArt.status === Image.Ready ? "Custom" :
+                                otherArt.status === Image.Ready ? (artTile.index ? "Default · Cover" : "Default · Icon") : "Default · Sprout" }
+                        MouseArea {
+                            anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                            onPositionChanged: artPanel.tile = artTile.index
+                            onClicked: { root.controller = false; artPanel.activate(artTile.index) }
+                        }
+                    }
+                }
+            }
+            Button {
+                x: 26; y: 378; width: 508; caption: "Back"
+                selected: artPanel.tile === 2
+                onHovered: artPanel.tile = 2
+                onClicked: artPanel.back()
+            }
+            Rectangle {
+                visible: artPanel.stage > 0
+                anchors.fill: parent; radius: 14; color: "#ce080c14"
+                MouseArea { anchors.fill: parent; onClicked: artPanel.back() }
+                Rectangle {
+                    width: 396; height: 118 + artPanel.choices.length*44; radius: 12
+                    color: "#1b2533"; border.color: "#40516a"; anchors.centerIn: parent
+                    MouseArea { anchors.fill: parent }
+                    Label {
+                        x: 20; y: 18; font.pixelSize: 19; font.weight: Font.DemiBold
+                        text: artPanel.stage === 2 ? "Use default "+artPanel.kind+"?" : artPanel.icon ? "Icon" : "Cover"
+                    }
+                    Label {
+                        x: 20; y: 48; width: 356; height: 46; color: root.quiet; wrapMode: Text.WordWrap
+                        text: artPanel.stage === 2 ? "Remove the custom "+artPanel.kind+" from this game? Your image file will be kept." :
+                            artPanel.icon ? "The default uses the cover, then the sprout." : "The default uses the icon, then the sprout."
+                    }
+                    Column {
+                        x: 20; y: 98; spacing: 8
+                        Repeater {
+                            model: artPanel.choices
+                            Button {
+                                required property int index
+                                required property string modelData
+                                width: 356; caption: modelData
+                                selected: artPanel.option === index
+                                removal: artPanel.stage === 2 && index === 1
+                                onHovered: if (artPanel.stage === 1) artPanel.option = index
+                                onClicked: artPanel.activate(index)
+                            }
+                        }
+                    }
+                }
             }
         }
     }

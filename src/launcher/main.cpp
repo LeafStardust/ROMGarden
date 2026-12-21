@@ -234,7 +234,45 @@ int main(int argc, char** argv) {
         for (int i=0; i<6; ++i) key(Qt::Key_Down);
         key(Qt::Key_Return);
         ok &= view.rootObject()->property("artwork").toBool();
-        if (preview) view.grabWindow().save("artwork.png");
+        // Let Qt position the new delegates before hit-testing the two tiles.
+        const auto artworkFrame = view.grabWindow();
+        if (preview) artworkFrame.save("artwork.png");
+        auto panel = view.rootObject()->findChild<QQuickItem*>("artPanel");
+        if (!panel) { app.exit(15); return; }
+        for (int tile : {0,1}) {
+            const auto pos = panel->mapToScene(QPointF(149+tile*262,200));
+            for (auto type : {QEvent::MouseButtonPress,QEvent::MouseButtonRelease}) {
+                QMouseEvent click(type,pos,view.mapToGlobal(pos.toPoint()),Qt::LeftButton,
+                                  type == QEvent::MouseButtonPress ? Qt::LeftButton : Qt::NoButton,Qt::NoModifier);
+                QCoreApplication::sendEvent(&view,&click);
+            }
+            if (panel->property("stage").toInt() != 1 || panel->property("tile").toInt() != tile) {
+                app.exit(18); return;
+            }
+            key(Qt::Key_Escape);
+            key(tile ? Qt::Key_Right : Qt::Key_Left);
+            key(Qt::Key_Return);
+            if (panel->property("stage").toInt() != 1 || !panel->property("custom").toBool()) {
+                app.exit(16); return;
+            }
+            if (preview) view.grabWindow().save(tile ? "icon-options.png" : "cover-options.png");
+            key(Qt::Key_Down);
+            key(Qt::Key_Return);
+            if (panel->property("stage").toInt() != 2 || panel->property("option").toInt() != 0) {
+                app.exit(17); return;
+            }
+            if (preview) view.grabWindow().save(tile ? "icon-reset.png" : "cover-reset.png");
+            key(Qt::Key_Return); // Cancel
+            ok &= panel->property("custom").toBool();
+            key(Qt::Key_Down);
+            key(Qt::Key_Return);
+            key(Qt::Key_Down);
+            key(Qt::Key_Return);
+            const auto row = catalog.games().first().toMap();
+            ok &= panel->property("stage").toInt() == 0 && row["cover"].toUrl().isEmpty()
+                && row["icon"].toUrl().isEmpty() == bool(tile);
+            if (preview) view.grabWindow().save(tile ? "defaults.png" : "default-cover.png");
+        }
         key(Qt::Key_Escape);
         ok &= view.rootObject()->property("details").toBool() && !view.rootObject()->property("artwork").toBool();
         key(Qt::Key_Escape);

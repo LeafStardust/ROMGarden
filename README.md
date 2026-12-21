@@ -76,7 +76,9 @@ Keep IDs unique and stable. Cover (PNG or JPEG) and ISO date are optional. Missi
 
 ## Local artwork
 
-For a managed game, close the Player and open **Artwork** in game details. Choose a PNG or JPEG up to 16 MiB and 32 megapixels. **Choose cover** changes the main grid image. **Choose game icon** sets a separate image for list view, the running game and new shortcuts. **Use automatic icon** returns to the cover or sprout. **Clear cover** leaves any custom icon in place. File selection uses the native Windows dialog. Earlier image copies remain in the game folder.
+For a managed game, close the Player and open **Artwork** in game details. Click **Cover** on the left or **Icon** on the right. You can also select a preview with Left or Right and open it with Enter or Cross. Choose **Change cover** or **Change icon** to pick a PNG or JPEG up to 16 MiB and 32 megapixels in the Windows file dialog.
+
+**Use default** appears on a custom image. Confirm to reset only that preview. Cancel is selected first. The default grid cover uses the custom icon if available. The default icon for list view, gameplay and new shortcuts uses the cover. Both fall back to a sprout. Resetting keeps the original file and earlier image copies.
 
 For a loose file called `Orchard.gba`, place `Orchard.icon.png` and an optional `Orchard.png`, `Orchard.jpg` or `Orchard.jpeg` beside it. Refresh the library after changing files. Import copies matching images into the managed folder. Patched imports use the patch filename for matching. No artwork is downloaded.
 
