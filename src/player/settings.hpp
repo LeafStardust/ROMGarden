@@ -8,7 +8,7 @@ struct Settings {
     SDL_Scancode exitKey = SDL_SCANCODE_ESCAPE;
     int exitPad = leftTrigger;
     SDL_Scancode speedKey = SDL_SCANCODE_SPACE;
-    int speedPad = rightTrigger;
+    int speedPad = SDL_GAMEPAD_BUTTON_LEFT_STICK;
     SDL_Scancode shotKey = SDL_SCANCODE_F12;
     SDL_GamepadButton shotPad = SDL_GAMEPAD_BUTTON_RIGHT_STICK;
     int speedSteps = 4; // half-speed units, zero is uncapped
@@ -39,6 +39,9 @@ struct Settings {
         SDL_GAMEPAD_BUTTON_DPAD_LEFT, SDL_GAMEPAD_BUTTON_DPAD_RIGHT,
         SDL_GAMEPAD_BUTTON_SOUTH, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER};
 
+    bool triggerSettings() const {
+        return !leftStickFree() && exitPad != rightTrigger && speedPad != rightTrigger;
+    }
     bool leftStickFree() const {
         constexpr auto stick = SDL_GAMEPAD_BUTTON_LEFT_STICK;
         for (auto b : buttons) if (b == stick) return false;

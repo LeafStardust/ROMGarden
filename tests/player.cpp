@@ -234,6 +234,9 @@ void exercise(const fs::path& file) {
     menu.row = Count;
     menu.handle(button(SDL_GAMEPAD_BUTTON_SOUTH));
     EXPECT(!menu.bindExit(SDL_GAMEPAD_BUTTON_SOUTH));
+    EXPECT(menu.draft.speedPad == SDL_GAMEPAD_BUTTON_LEFT_STICK);
+    EXPECT(menu.draft.triggerSettings());
+    menu.draft.speedPad = Settings::rightTrigger;
     EXPECT(menu.bindExit(Settings::rightTrigger));
     menu.page = 1;
     menu.handle(key(SDL_SCANCODE_RETURN));
@@ -298,10 +301,10 @@ void exercise(const fs::path& file) {
     trigger(-32768);
     EXPECT(!p.speed.active);
     const auto originalBindings = p.settings;
-    p.settings.speedPad = Settings::rightTrigger;
+    p.settings.speedPad = SDL_GAMEPAD_BUTTON_LEFT_STICK;
     p.settings.exitPad = Settings::leftTrigger;
-    auto buttons = [&](bool r2, bool l1, bool r1) {
-        check(SDL_SetJoystickVirtualAxis(joystick, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER,r2 ? 32767 : -32768));
+    auto buttons = [&](bool l3, bool l1, bool r1) {
+        check(SDL_SetJoystickVirtualButton(joystick, SDL_GAMEPAD_BUTTON_LEFT_STICK,l3));
         check(SDL_SetJoystickVirtualButton(joystick, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER,l1));
         check(SDL_SetJoystickVirtualButton(joystick, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER,r1));
         SDL_UpdateJoysticks();

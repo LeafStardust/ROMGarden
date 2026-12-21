@@ -84,7 +84,7 @@ Use SDL3 gamepad mapping and separate gameplay inputs from player hotkeys. Allow
 | Movement | D-pad or left stick |
 | L / R | L1 / R1 |
 | Start / Select | Options / Create |
-| Speedup / Overlay | R2 / Touchpad click |
+| Speedup / Overlay | L3 / Touchpad click (free RT on controllers without a touchpad) |
 
 Offer label and position presets. Verify touchpad availability and provide a fallback. On focus loss ignore keyboard and controller input and clear held actions. Proposed defaults keep gameplay and audio running when unfocused and pause/mute when minimized. Make these configurable. On active controller disconnect pause by default, notify, recognize reconnection and wait for manual resume. Allow keyboard takeover.
 

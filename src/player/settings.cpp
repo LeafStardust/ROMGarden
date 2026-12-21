@@ -79,6 +79,8 @@ Settings Settings::load(const fs::path& file) {
             std::ranges::find(s.keys, s.shotKey) != s.keys.end()) s.shotKey = SDL_SCANCODE_UNKNOWN;
         if (reserved(s.shotPad) || s.shotPad == s.exitPad || s.shotPad == s.speedPad ||
             std::ranges::find(s.buttons, s.shotPad) != s.buttons.end()) s.shotPad = SDL_GAMEPAD_BUTTON_INVALID;
+        if (!j.contains("stickSpeedLayout") && s.speedPad == rightTrigger && s.leftStickFree())
+            s.speedPad = SDL_GAMEPAD_BUTTON_LEFT_STICK;
         return s;
     } catch (const std::exception&) {
         throw std::runtime_error("Cannot read Config/player.json. Move it aside to restore defaults.");
@@ -99,6 +101,7 @@ void Settings::save(const fs::path& file) const {
     j["exitPad"] = exitPad;
     j["speedSteps"] = speedSteps;
     j["speedKey"] = int(speedKey);
+    j["stickSpeedLayout"] = true;
     j["speedPad"] = speedPad;
     j["shotKey"] = int(shotKey);
     j["shotPad"] = int(shotPad);

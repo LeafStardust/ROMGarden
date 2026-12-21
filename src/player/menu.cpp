@@ -547,7 +547,7 @@ void glyph(ui::Canvas& r, SDL_GamepadType type, SDL_GamepadButton button, int x,
         line(10,0,10,6); line(7,3,10,6); line(13,3,10,6);
         return;
     }
-    if (ps && button == SDL_GAMEPAD_BUTTON_LEFT_STICK) return badge(r,x,y,"L3");
+    if (button == SDL_GAMEPAD_BUTTON_LEFT_STICK) return badge(r,x,y,ps ? "L3" : "LS");
     if (button == SDL_GAMEPAD_BUTTON_RIGHT_STICK) return badge(r,x,y,ps ? "R3" : "RS");
     auto name = SDL_GetGamepadStringForButton(button);
     std::string upper = name ? name : "UNKNOWN";
@@ -569,7 +569,8 @@ bool StartupHint::draw(SDL_Renderer* r, const Settings& settings, SDL_Gamepad* p
     bool controller = gamepad && pad;
     auto type = controller ? SDL_GetGamepadType(pad) : SDL_GAMEPAD_TYPE_UNKNOWN;
     bool ps = type == SDL_GAMEPAD_TYPE_PS5 || type == SDL_GAMEPAD_TYPE_PS4;
-    std::string open = controller ? (ps ? "Touchpad" : settings.leftStickFree() ? "Left stick" : "F1") : "F1";
+    std::string open = controller ? (ps ? "Touchpad" : settings.leftStickFree() ? "Left stick" :
+        settings.triggerSettings() ? "RT" : "F1") : "F1";
     std::string exit;
     if (!controller) exit = settings.exitKey == SDL_SCANCODE_ESCAPE ? "Esc" : SDL_GetScancodeName(settings.exitKey);
     else if (settings.exitPad < 0) {

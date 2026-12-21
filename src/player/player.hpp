@@ -333,8 +333,16 @@ struct Player : Host {
             SDL_GAMEPAD_AXIS_LEFT_TRIGGER : SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) > 16000;
     }
 
+    bool triggerHeld = false;
     void updateInput(bool focused, bool minimized) {
         std::fill_n(pressed, Count, false);
+        bool rt = padDown(Settings::rightTrigger);
+        if (rt && !triggerHeld && focused && !minimized && !menu.active && !suppress &&
+            settings.triggerSettings() && !SDL_GamepadHasButton(pad, SDL_GAMEPAD_BUTTON_TOUCHPAD)) {
+            menu.open(settings);
+            menu.gamepad = true;
+        }
+        triggerHeld = rt;
         if (menu.active) hint.dismissed = true;
         if (menu.active) {
             if (pad && focused && !minimized) {

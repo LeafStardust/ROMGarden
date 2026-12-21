@@ -96,16 +96,16 @@ Existing desktop shortcuts keep their previous icons. To update one, remove only
 | A / B | Z / X | Cross / Circle (south / east) |
 | L / R | A / S | L1 / R1 |
 | Start / Select | Enter / Backspace | Options / Create |
-| Pause and configure | F1 | Touchpad click or unassigned left-stick click (L3) |
+| Pause and configure | F1 | Touchpad click or unassigned RT on controllers without a touchpad |
 | Take screenshot | F12 | Right-stick click (R3) |
-| Fast-forward | Hold Space | Hold R2 |
+| Fast-forward | Hold Space | Hold L3 (left stick click) |
 | Exit during gameplay | Esc | Hold L2 for one second |
 
 ## Fast-forward and direct shortcuts
 
-Hold Space or R2 for 2× speed. Open **Playback → Fast-forward** to select Hold or Toggle, change bindings, hide the indicator or adjust speed in 0.5× steps from 1.5× to 8×. One step above 8× selects Unlimited. Speed depends on the PC and game. Fast-forward uses accelerated audio by default, which raises pitch. Choose Muted for silence. Unlimited always mutes. Toggle mode resumes acceleration after closing settings. Losing focus or disconnecting the controller cancels it. In Hold mode, release and press the binding again after using settings.
+Hold Space or L3 for 2× speed. Open **Playback → Fast-forward** to select Hold or Toggle, change bindings, hide the indicator or adjust speed in 0.5× steps from 1.5× to 8×. One step above 8× selects Unlimited. Speed depends on the PC and game. Fast-forward uses accelerated audio by default, which raises pitch. Choose Muted for silence. Unlimited always mutes. Toggle mode resumes acceleration after closing settings. Losing focus or disconnecting the controller cancels it. In Hold mode, release and press the binding again after using settings.
 
-Change the speed only in **Playback → Fast-forward → Speed**. L1 and R1 keep their game bindings even while R2 is held. If an existing binding uses Space or R2, choose a free input in Fast-forward.
+Change the speed only in **Playback → Fast-forward → Speed**. L1 and R1 keep their game bindings even while L3 is held. Older settings move fast-forward from R2 to L3 if L3 is free. You can reassign R2 afterward.
 
 The **Saves** tab opens over the paused game. **Take screenshot** saves the original game image without the menu in `Data/<ROM SHA-256>/Screenshots`. Choose **Open screenshots folder** to view the files in Explorer. F12 and R3 capture during gameplay without pausing. Remap them in **Keyboard** and **Gamepad**. Existing bindings take priority.
 
