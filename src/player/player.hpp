@@ -259,7 +259,7 @@ struct Player : Host {
                 if (!testing && settings.pauseDisconnect) menu.open(settings, true);
             }
             if (e.type == SDL_EVENT_WINDOW_FOCUS_LOST) {
-                speed.active = false;
+                if (!settings.toggleSpeed) speed.active = false;
                 suppress = true;
                 exitArmed = exitHeld = false;
             }
@@ -360,7 +360,7 @@ struct Player : Host {
             padDown(settings.speedPad);
         // Pause the toggle with the menu. Track the button across resume so
         // a held input cannot toggle again or leak into gameplay.
-        if (settings.toggleSpeed && focused && !minimized && (menu.active || suppress))
+        if (settings.toggleSpeed && (!focused || minimized || menu.active || suppress))
             speed.held = down;
         else speed.update(focused && !minimized && !paused && !testing && !suppress, down, settings.toggleSpeed);
         if (speed.active) hint.dismissed = true;

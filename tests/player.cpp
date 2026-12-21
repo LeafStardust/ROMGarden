@@ -297,6 +297,10 @@ void exercise(const fs::path& file) {
     p.updateInput(true,false);
     p.updateInput(true,false);
     EXPECT(!p.paused && p.speed.active);
+    p.updateInput(false,true);
+    EXPECT(p.paused && p.speed.active);
+    p.updateInput(true,false);
+    EXPECT(!p.paused && p.speed.active);
     trigger(32767);
     trigger(-32768);
     EXPECT(!p.speed.active);
