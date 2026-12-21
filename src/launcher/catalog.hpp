@@ -23,7 +23,7 @@ signals:
     void changed();
 private:
     QDir root;
-    QHash<QString,QString> paths, hashes;
+    QHash<QString,QString> paths, hashes, icons;
     QSqlDatabase db;
     QString queryText, system, message;
     int section = 0;

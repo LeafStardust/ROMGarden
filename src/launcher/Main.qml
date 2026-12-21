@@ -16,6 +16,11 @@ Rectangle {
     function openPlatforms() { highlighted = platform; platformOpen = true }
     function selectPlatform(i) { platformOpen = false; platform = i; update() }
     property bool details: false
+    property bool artwork: false
+    function back() {
+        if (artwork) { artwork = false; choice = 6 }
+        else dismiss()
+    }
     property bool importing: false
     property real exitProgress: 0
     property string removalId: ""
@@ -24,13 +29,22 @@ Rectangle {
     property int choice: 0
     property bool managed: !!game && game.source === "Managed"
     property var commands: removing ? [["Cancel","cancel"],["Move to Removed","remove"]] :
+        artwork ? [["Choose cover","cover"],["Choose game icon","icon"],["Clear cover","clearCover"],["Use automatic icon","clearIcon"]] :
         importing ? [["Import ROM","import"],["Apply patch to a base ROM","patched"],["Scan folder","folder"]] :
         managed ? [["Play","play"],["Show active ROM","show"],["Update ROM","update"],["Apply patch","patch"],["Roll back","rollback"],
-                   ["Rename","rename"],["Change cover","cover"],["Toggle favourite","star"],["Remove from library","askRemove"]] :
+                   ["Rename","rename"],["Artwork","art"],["Toggle favourite","star"],["Remove from library","askRemove"]] :
                   [["Play","play"],["Import a managed copy","import"],["Show ROM","show"],["Toggle favourite","star"],["Remove from library","askRemove"]]
     function perform(action, url) {
         if (action === "cancel") { dismiss(); return }
+        if (action === "art") { artwork = true; choice = 0; return }
+        if (action === "back") { back(); return }
         let id = importing || action === "drop" || !game ? "" : game.id
+        if (artwork) {
+            actions.run(action,id,"")
+            selectId(id)
+            root.forceActiveFocus()
+            return
+        }
         if (action === "askRemove") { removalId = id; choice = 0; return }
         if (action === "remove" && (!removing || id !== removalId)) { dismiss(); return }
         dismiss()
@@ -43,11 +57,18 @@ Rectangle {
         }
         root.forceActiveFocus()
     }
-    onDetailsChanged: { choice = 0; if (!details) removalId = "" }
+    onDetailsChanged: { choice = 0; if (!details) { removalId = ""; artwork = false } }
     onGameChanged: if (removing && (!game || game.id !== removalId)) dismiss()
     onImportingChanged: choice = 0
     property var systems: ["All platforms", "GB", "GBC", "GBA"]
     property var game: grid.currentItem ? grid.currentItem.modelData : null
+    function selectId(id) {
+        let i = catalog.games.findIndex(row => row.id === id)
+        if (i >= 0) {
+            grid.currentIndex = i
+            grid.positionViewAtIndex(i,GridView.Contain)
+        }
+    }
     function update() {
         if (!grid) return
         details = false
@@ -73,8 +94,9 @@ Rectangle {
         id: refreshDelay
         interval: 60
         onTriggered: {
+            let id = root.game ? root.game.id : ""
             root.refreshText = catalog.rebuild() ? "Refreshed" : "Refresh failed"
-            root.update()
+            root.selectId(id)
             resetRefresh.start()
         }
     }
@@ -100,11 +122,11 @@ Rectangle {
         if (details || importing) {
             let count = commands.length + (removing ? 0 : 1)
             switch (event.key) {
-            case Qt.Key_Escape: dismiss(); break
+            case Qt.Key_Escape: back(); break
             case Qt.Key_Down: choice = (choice+1)%count; break
             case Qt.Key_Up: choice = (choice+count-1)%count; break
             case Qt.Key_Return: case Qt.Key_Enter:
-                if (!event.isAutoRepeat) perform(choice === commands.length ? "cancel" : commands[choice][1])
+                if (!event.isAutoRepeat) perform(choice === commands.length ? "back" : commands[choice][1])
                 break
             case Qt.Key_F: if (details && !removing) star(); break
             }
@@ -400,14 +422,23 @@ Rectangle {
                     Sprout {
                         anchors.centerIn: parent; width: root.list ? 33 : 77; height: width
                         tint: card.modelData.platform === "GBA" ? "#c6baff" : card.modelData.platform === "GB" ? "#ccdbf0" : root.mint
-                        visible: cover.status !== Image.Ready
+                        visible: cover.status !== Image.Ready && customIcon.status !== Image.Ready
                     }
-                    Label { x: 14; y: 8; text: "✦"; color: "#bac8e0"; visible: !root.list }
-                    Label { x: parent.width-34; y: parent.height-40; text: "✧"; color: "#bac8e0"; visible: !root.list }
+                    Label { x: 14; y: 8; text: "✦"; color: "#bac8e0"; visible: !root.list && cover.status !== Image.Ready }
+                    Label { x: parent.width-34; y: parent.height-40; text: "✧"; color: "#bac8e0"; visible: !root.list && cover.status !== Image.Ready }
                     Image {
                         id: cover
                         anchors.fill: parent; fillMode: Image.PreserveAspectFit
-                        source: card.modelData.cover; asynchronous: true; sourceSize.width: 512
+                        source: card.modelData.cover; asynchronous: true; cache: false
+                        sourceSize: Qt.size(512,512)
+                        visible: !root.list || customIcon.status !== Image.Ready
+                    }
+                    Image {
+                        id: customIcon
+                        anchors.centerIn: parent; width: root.list ? 44 : 104; height: width
+                        fillMode: Image.PreserveAspectFit; sourceSize: Qt.size(208,208)
+                        source: root.list || cover.status !== Image.Ready ? card.modelData.icon : ""
+                        asynchronous: true; cache: false
                     }
                 }
                 Label {
@@ -687,17 +718,41 @@ Rectangle {
             MouseArea { anchors.fill: parent }
             Label {
                 x: 28; y: 20; color: root.mint
-                text: root.removing ? "REMOVE FROM LIBRARY?" : root.importing ? "ROMGARDEN   /   LIBRARY" : root.game ? root.game.platform + "   /   " + root.game.source : ""
+                text: root.artwork ? "ARTWORK" : root.removing ? "REMOVE FROM LIBRARY?" : root.importing ? "ROMGARDEN   /   LIBRARY" : root.game ? root.game.platform + "   /   " + root.game.source : ""
             }
             Label {
-                x: 28; y: 50; width: 464; font.pixelSize: 21; font.weight: Font.DemiBold
+                x: 28; y: 50; width: root.artwork ? 300 : 464; font.pixelSize: 21; font.weight: Font.DemiBold
                 text: root.importing ? "Add a game" : root.game ? root.game.title : ""
             }
             Label {
-                x: 28; y: 86; width: 464; color: root.quiet
-                text: root.removing ? (root.managed ? "Move the game folder, saves and backups to Removed." : "Move this ROM to Removed. Saves stay in Data.") :
+                x: 28; y: 86; width: root.artwork ? 300 : 464; color: root.quiet
+                text: root.artwork ? "Auto icon uses cover, then sprout." :
+                      root.removing ? (root.managed ? "Move the game folder, saves and backups to Removed." : "Move this ROM to Removed. Saves stay in Data.") :
                       root.importing ? "Import a copy. Your original files stay where they are." :
                       root.game && root.game.available ? "Play starts the game with your last selected profile." : "ROM file missing"
+            }
+            Row {
+                visible: root.artwork
+                x: 340; y: 18; spacing: 10
+                Repeater {
+                    model: root.artwork ? ["Cover","Icon"] : []
+                    Column {
+                        required property int index
+                        required property string modelData
+                        spacing: 4
+                        Rectangle {
+                            width: 70; height: 70; radius: 6; color: "#10151f"
+                            Sprout { anchors.centerIn: parent; visible: previewArt.status !== Image.Ready }
+                            Image {
+                                id: previewArt
+                                anchors.fill: parent; anchors.margins: 3
+                                fillMode: Image.PreserveAspectFit; sourceSize: Qt.size(140,140); cache: false
+                                source: !root.game ? "" : index && root.game.icon.toString() ? root.game.icon : root.game.cover
+                            }
+                        }
+                        Label { anchors.horizontalCenter: parent.horizontalCenter; text: modelData; font.pixelSize: 13 }
+                    }
+                }
             }
             Column {
                 objectName: "menuRows"
@@ -715,11 +770,11 @@ Rectangle {
                 }
             }
             Button {
-                x: 28; y: parent.height-54; width: 464; caption: "Close"
+                x: 28; y: parent.height-54; width: 464; caption: root.artwork ? "Back" : "Close"
                 visible: !root.removing
                 selected: root.choice === root.commands.length
                 onHovered: root.choice = root.commands.length
-                onClicked: root.dismiss()
+                onClicked: root.back()
             }
         }
     }

@@ -71,7 +71,7 @@ bool Catalog::scan() {
         !q.exec("CREATE TABLE games(id TEXT PRIMARY KEY,title TEXT,search TEXT,platform TEXT,"
                 "cover TEXT,played INTEGER,favourite INTEGER,source TEXT,available INTEGER)")) return false;
 
-    QHash<QString,QString> files, keys;
+    QHash<QString,QString> files, keys, iconPaths;
     QSet<QString> stars, ids;
     auto prefs = read(root.filePath("Config/favourites.json"));
     for (auto id : prefs.array()) stars.insert(id.toString());
@@ -123,6 +123,9 @@ bool Catalog::scan() {
         QString source = "Library";
         if (game.contains("revision")) {
             source = "Managed";
+            auto name = game["icon"].toString();
+            if (QStringList{"png","jpg","jpeg"}.contains(QFileInfo(name).suffix().toLower()))
+                iconPaths.insert("game:"+id,localFile(dir,name));
             try {
                 auto entry = library::load(dir);
                 file = entry.romPath();
@@ -154,6 +157,7 @@ bool Catalog::scan() {
         auto key = QString::fromLatin1(hash.result().toHex());
         files.insert("file:"+file.fileName(), file.absoluteFilePath());
         keys.insert("file:"+file.fileName(), key);
+        iconPaths.insert("file:"+file.fileName(),localFile(root,file.completeBaseName()+".icon.png"));
         auto active = QFileInfo(root.filePath("Data/" + key + "/active.json"));
         QString art;
         for (auto suffix : {".png", ".jpg", ".jpeg"}) {
@@ -170,6 +174,7 @@ bool Catalog::scan() {
     if (!db.commit()) return false;
     paths = std::move(files);
     hashes = std::move(keys);
+    icons = std::move(iconPaths);
     message = QString("%1 indexed").arg(ids.size());
     if (skipped) message += QString("   /   %1 skipped").arg(skipped);
     if (!prefs.isArray() && root.exists("Config/favourites.json")) message += "   /   Invalid favourites file";
@@ -213,6 +218,7 @@ void Catalog::refresh() {
         auto art = q.value(3).toString();
         auto played = q.value(4).toLongLong();
         results.append(QVariantMap{{"id",q.value(0)}, {"title",q.value(1)}, {"platform",q.value(2)},
+            {"icon",QUrl::fromLocalFile(icons.value(q.value(0).toString()))},
             {"cover",art.isEmpty() ? QUrl{} : QUrl::fromLocalFile(root.filePath(art))},
             {"played",played ? QDateTime::fromMSecsSinceEpoch(played).toString("d MMM yyyy") : QString{}},
             {"starred",q.value(5).toBool()}, {"source",q.value(6)}, {"available",q.value(7).toBool()}});

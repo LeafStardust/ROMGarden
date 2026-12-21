@@ -4,6 +4,7 @@
 #include "../src/shared/game_lock.hpp"
 #include <QCoreApplication>
 #include <QProcess>
+#include <QImage>
 #include <QTemporaryDir>
 #include <QJsonArray>
 #include <QtEndian>
@@ -90,6 +91,19 @@ void versions() {
     CHECK(get(game.dataPath()+"/Profiles/default/Saves/game.sav") == get(originalSave));
     auto copy = importRom(root,rom,"Test",{},false);
     CHECK(game.dir != copy.dir && game.meta["id"] != copy.meta["id"]);
+    QImage art(32,32,QImage::Format_RGB32);
+    art.fill(Qt::green);
+    auto icon = root.filePath("Test.icon.png");
+    CHECK(art.save(icon));
+    changeArt(game,"icon",icon);
+    game = load(game.dir);
+    CHECK(get(game.dir.filePath(game.meta["icon"].toString())) == get(icon));
+    fails([&]{ changeArt(game,"cover",file); });
+    const auto originalId = game.meta["id"].toString();
+    changeArt(game,"icon",{});
+    game = load(game.dir);
+    CHECK(!game.meta.contains("icon") && game.meta["id"] == originalId);
+    CHECK(get(game.dataPath()+"/Profiles/default/Saves/game.sav") == get(originalSave));
     Catalog catalog(root.path());
     CHECK(catalog.games().size() == 3 && catalog.duplicate("test",rom.sha).contains("Identical"));
     QProcess player;

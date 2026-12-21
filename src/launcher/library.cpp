@@ -6,6 +6,8 @@
 #include <QCryptographicHash>
 #include <QDateTime>
 #include <QImage>
+#include <QImageReader>
+#include <QBuffer>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QProcess>
@@ -112,15 +114,20 @@ QDir subdir(const QDir& dir, const QString& name) {
     return QDir(path);
 }
 
-void setCover(Entry& game, const QString& source) {
+void copyArtwork(Entry& game, const QString& source, const QString& key) {
     if (source.isEmpty()) return;
     auto bytes = read(source,16*1024*1024);
     auto ext = QFileInfo(source).suffix().toLower();
-    check((ext == "png" || ext == "jpg" || ext == "jpeg") &&
-          !QImage::fromData(bytes, ext == "png" ? "PNG" : "JPEG").isNull(), "Choose a valid PNG or JPEG.");
-    QString name = "cover-" + uuid() + "." + ext;
+    QBuffer buffer(&bytes);
+    buffer.open(QIODevice::ReadOnly);
+    QImageReader reader(&buffer,ext == "png" ? "PNG" : "JPEG");
+    const auto size = reader.size();
+    check((ext == "png" || ext == "jpg" || ext == "jpeg") && size.isValid() &&
+          qint64(size.width())*size.height() <= 32000000 && !reader.read().isNull(),
+          "Choose a valid PNG or JPEG up to 32 megapixels.");
+    QString name = key + "-" + uuid() + "." + ext;
     verified(game.dir.filePath(name), bytes);
-    game.meta["cover"] = name;
+    game.meta[key] = name;
 }
 
 void publish(const Entry& game) {
@@ -410,7 +417,7 @@ Rom inspect(const QString& path, const QString& patchPath) {
 }
 
 Entry importRom(const QDir& root, const Rom& rom, const QString& title,
-                const QString& cover, bool copyProgress) {
+                const QString& cover, bool copyProgress, const QString& icon) {
     check(!title.trimmed().isEmpty() && simple(rom.file) && digest(rom.data) == rom.sha);
     auto library = subdir(root,"Library");
     auto id = uuid();
@@ -422,7 +429,8 @@ Entry importRom(const QDir& root, const Rom& rom, const QString& title,
         {"title",title.trimmed()},{"rom",rom.file},{"sha256",rom.sha},{"history",QJsonArray{}}}};
     check(game.dir.mkpath("Game/"+game.revision()));
     verified(game.romPath(),rom.data);
-    setCover(game,cover);
+    copyArtwork(game,cover,"cover");
+    copyArtwork(game,icon,"icon");
     if (copyProgress) {
         auto original = root.filePath("Data/"+rom.sha);
         plain(original);
@@ -484,13 +492,22 @@ Entry rollback(const Entry& game, const QString& backup) {
     return switchTo(game,next,stage);
 }
 
-void edit(const Entry& game, const QString& title, const QString& cover) {
+void changeArt(const Entry& game, const QString& key, const QString& source) {
+    check(key == "icon" || key == "cover");
+    GameLock lock(game.dir.filesystemAbsolutePath(),true);
+    current(game);
+    auto next = game;
+    if (source.isEmpty()) next.meta.remove(key);
+    else copyArtwork(next,source,key);
+    publish(next);
+}
+
+void renameGame(const Entry& game, const QString& title) {
     GameLock lock(game.dir.filesystemAbsolutePath(),true);
     current(game);
     auto next = game;
     check(!title.trimmed().isEmpty(), "Enter a title.");
     next.meta["title"] = title.trimmed();
-    setCover(next,cover);
     publish(next);
 }
 }
