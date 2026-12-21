@@ -264,6 +264,126 @@ QString moveRemoved(const QDir& root, const QString& id, const QString& file, co
     return target;
 }
 
+namespace {
+// v0.7.0 stored exactly one loose file or managed folder per UUID.
+Removed inspectSlot(const QDir& root, const QString& slot) {
+    check(validId(slot));
+    const QDir bin(root.filePath("Removed"));
+    plain(bin.absolutePath());
+    const QDir dir(bin.filePath(slot));
+    plain(dir.absolutePath());
+    const auto base = storagePath(dir.filesystemAbsolutePath());
+    Removed result;
+    result.slot = slot;
+    for (const auto& entry : fs::directory_iterator(base)) {
+        check(result.name.isEmpty());
+        result.name = QString::fromStdWString(entry.path().filename().wstring());
+    }
+    check(simple(result.name));
+    const auto path = dir.filePath(result.name);
+    plain(path);
+    if (QFileInfo(path).isDir()) {
+        const auto game = load(QDir(path));
+        result.gameId = game.meta["id"].toString();
+        result.title = game.meta["title"].toString();
+        result.hash = game.meta["sha256"].toString();
+        check(!result.title.isEmpty() && fileHash(game.romPath()) == result.hash);
+    } else {
+        const QFileInfo rom(path);
+        check(rom.isFile() && QStringList{"gb","gbc","gba"}.contains(rom.suffix().toLower()));
+        result.title = result.name;
+        result.hash = fileHash(path);
+    }
+    // Enumerate hidden files as well. Never traverse a junction or symlink.
+    for (const auto& entry : fs::recursive_directory_iterator(base)) {
+        const auto& p = entry.path();
+        const auto attr = GetFileAttributesW(p.c_str());
+        check(attr != INVALID_FILE_ATTRIBUTES && !(attr & FILE_ATTRIBUTE_REPARSE_POINT));
+        const auto relative = QString::fromStdWString(p.lexically_relative(base).generic_wstring());
+        if (entry.is_directory()) {
+            result.files.insert(relative,{0,-1});
+            continue;
+        }
+        check(entry.is_regular_file());
+        if (attr & FILE_ATTRIBUTE_READONLY) result.readOnly = true;
+        auto size = qint64(entry.file_size());
+        result.bytes += size;
+        result.files.insert(relative,{quint64(entry.last_write_time().time_since_epoch().count()),size});
+    }
+    return result;
+}
+
+void verifyRemoved(const QDir& root, const Removed& item) {
+    check(inspectSlot(root,item.slot) == item,"Removed files changed. Reopen the Recycle Bin.");
+    if (!item.gameId.isEmpty()) {
+        auto lock = root.filePath("Removed/"+item.slot+"/"+item.name+"/game.lock");
+        if (QFileInfo::exists(lock)) GameLock busy(QFileInfo(lock).dir().filesystemAbsolutePath(),true);
+    }
+}
+}
+
+QList<Removed> scanRemoved(const QDir& root, int& skipped) {
+    skipped = 0;
+    QList<Removed> items;
+    const QDir bin(root.filePath("Removed"));
+    if (!bin.exists()) return items;
+    plain(bin.absolutePath());
+    for (const auto& file : bin.entryInfoList(QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden | QDir::System)) {
+        try { items.append(inspectSlot(root,file.fileName())); }
+        catch (const std::exception&) { ++skipped; }
+    }
+    return items;
+}
+
+void restoreRemoved(const QDir& root, const Removed& item) {
+    verifyRemoved(root,item);
+    QDir parent = root;
+    if (!item.gameId.isEmpty()) {
+        parent = subdir(root,"Library");
+        for (const auto& folder : parent.entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot | QDir::Hidden)) {
+            plain(folder.absoluteFilePath());
+            const auto manifest = QDir(folder.absoluteFilePath()).filePath("game.json");
+            if (QFileInfo::exists(manifest))
+                check(json(manifest)["id"].toString() != item.gameId,"That game ID is already in the library.");
+        }
+    }
+    const QDir slot(root.filePath("Removed/"+item.slot));
+    check(MoveFileW(storagePath(slot.filePath(item.name).toStdWString()).c_str(),
+                    storagePath(parent.filePath(item.name).toStdWString()).c_str()),
+          "Cannot restore. Check for a matching filename or open game. Nothing was overwritten.");
+    root.rmdir("Removed/"+item.slot);
+}
+
+void purgeRemoved(const QDir& root, const QList<Removed>& items) {
+    // Validate the whole selection before deleting anything. Only delete the
+    // enumerated paths, with children before parents. Never sweep Removed.
+    for (const auto& item : items) {
+        verifyRemoved(root,item);
+        check(!item.readOnly,"Selection contains read-only files. Nothing was deleted.");
+    }
+    for (const auto& item : items) {
+        verifyRemoved(root,item);
+        const QDir slot(root.filePath("Removed/"+item.slot));
+        const auto top = storagePath(slot.filePath(item.name).toStdWString());
+        // Hold the same exclusive lock as a ROM update until the active ROM
+        // and manifest are gone. Remove the lock and its parent last.
+        std::unique_ptr<GameLock> lock;
+        if (!item.gameId.isEmpty()) lock = std::make_unique<GameLock>(top,true);
+        const char* failure = "Deletion stopped. Some files may remain in Removed. Check permissions and open files.";
+        for (auto it = item.files.end(); it != item.files.begin();) {
+            --it;
+            if (lock && (it.key() == item.name || it.key() == item.name+"/game.lock")) continue;
+            const auto path = storagePath(slot.filePath(it.key()).toStdWString());
+            check(it.value().second < 0 ? RemoveDirectoryW(path.c_str()) : DeleteFileW(path.c_str()),failure);
+        }
+        if (lock) {
+            lock.reset();
+            check(DeleteFileW((top/L"game.lock").c_str()) && RemoveDirectoryW(top.c_str()),failure);
+        }
+        root.rmdir("Removed/"+item.slot);
+    }
+}
+
 Rom inspect(const QString& path, const QString& patchPath) {
     QFileInfo info(path);
     auto type = info.suffix().toUpper();

@@ -8,6 +8,50 @@
 #include <QMessageBox>
 #include <QScopedValueRollback>
 #include <QProcess>
+#include <QLocale>
+#include <algorithm>
+#include <filesystem>
+
+QVariantMap Actions::recycleBin() {
+    QVariantList rows;
+    qint64 total = 0;
+    int skipped = 0;
+    removed.clear();
+    try {
+        removed = library::scanRemoved(root,skipped);
+    } catch (const std::exception&) {
+        return {{"error","Cannot read Removed. Check the folder and permissions."}};
+    }
+    for (const auto& item : removed) {
+        total += item.bytes;
+        rows.append(QVariantMap{{"slot",item.slot},{"title",item.title},{"managed",!item.gameId.isEmpty()},
+                                {"size",QLocale().formattedDataSize(item.bytes)}});
+    }
+    return {{"rows",rows},{"size",QLocale().formattedDataSize(total)},{"skipped",skipped}};
+}
+
+QString Actions::changeBin(QString action, QString slot) {
+    if (busy) return "A library operation is in progress.";
+    QScopedValueRollback<bool> guard(busy,true);
+    try {
+        if (action == "empty") library::purgeRemoved(root,removed);
+        else {
+            auto item = std::find_if(removed.begin(),removed.end(),[&](const auto& r){ return r.slot == slot; });
+            if (item == removed.end()) return "Reopen the Recycle Bin and select a game.";
+            if (action == "restore") {
+                library::restoreRemoved(root,*item);
+                if (!catalog.rebuild()) return "Restored. Refresh the library to update the index.";
+            } else if (action == "delete") library::purgeRemoved(root,{*item});
+            else return "Unknown bin action.";
+        }
+        removed.clear();
+        return {};
+    } catch (const std::filesystem::filesystem_error&) {
+        return "Files unavailable. Check the Removed folder.";
+    } catch (const std::exception& error) {
+        return QString::fromUtf8(error.what());
+    }
+}
 
 namespace {
 const QString roms = "Game Boy ROMs (*.gb *.gbc *.gba)";

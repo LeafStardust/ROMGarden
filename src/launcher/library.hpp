@@ -1,6 +1,7 @@
 #pragma once
 #include <QDir>
 #include <QJsonObject>
+#include <QMap>
 #include <QStringList>
 
 namespace library {
@@ -20,6 +21,16 @@ struct Entry {
 Rom inspect(const QString& path, const QString& patch = {});
 Entry load(const QDir& dir);
 QString moveRemoved(const QDir& root, const QString& id, const QString& file, const QString& hash);
+struct Removed {
+    QString slot, name, title, gameId, hash;
+    qint64 bytes = 0;
+    bool readOnly = false;
+    QMap<QString, QPair<quint64,qint64>> files;
+    bool operator==(const Removed&) const = default;
+};
+QList<Removed> scanRemoved(const QDir& root, int& skipped);
+void restoreRemoved(const QDir& root, const Removed& item);
+void purgeRemoved(const QDir& root, const QList<Removed>& items);
 Entry importRom(const QDir& root, const Rom& rom, const QString& title,
                 const QString& cover, bool copyProgress);
 Entry update(const Entry& game, const Rom& rom);

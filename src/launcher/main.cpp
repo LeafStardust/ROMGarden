@@ -84,6 +84,7 @@ public:
         else if (down(SDL_GAMEPAD_BUTTON_LEFT_SHOULDER)) key = Qt::Key_Q;
         else if (down(SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER)) key = Qt::Key_E;
         else if (down(SDL_GAMEPAD_BUTTON_BACK)) key = Qt::Key_F;
+        else if (down(SDL_GAMEPAD_BUTTON_LEFT_STICK)) key = Qt::Key_B;
         else if (down(SDL_GAMEPAD_BUTTON_RIGHT_STICK)) key = Qt::Key_I;
         else if (down(SDL_GAMEPAD_BUTTON_START)) key = Qt::Key_F5;
         if (key && !held) {
@@ -316,6 +317,43 @@ int main(int argc, char** argv) {
         key(Qt::Key_Down);
         key(Qt::Key_Return);
         ok &= catalog.games().size() == 3 && QDir(temp->path()).exists("Removed");
+        SDL_SetJoystickVirtualButton(joystick,SDL_GAMEPAD_BUTTON_LEFT_STICK,true);
+        sample();
+        SDL_SetJoystickVirtualButton(joystick,SDL_GAMEPAD_BUTTON_LEFT_STICK,false);
+        sample();
+        auto bin = view.rootObject()->findChild<QQuickItem*>("recycleBin");
+        if (!bin || !bin->isVisible()) { app.exit(13); return; }
+        if (preview) view.grabWindow().save("bin.png");
+        key(Qt::Key_Right);
+        key(Qt::Key_Return);
+        ok &= bin->property("pending").toString() == "delete";
+        if (preview) view.grabWindow().save("delete.png");
+        key(Qt::Key_Return); // Cancel
+        ok &= bin->property("pending").toString().isEmpty();
+        key(Qt::Key_Return); // Restore
+        ok &= catalog.games().size() == 4;
+        key(Qt::Key_Escape);
+        ok &= !bin->isVisible();
+        // Exercise both irreversible paths only on the three temporary loose fixtures.
+        for (auto name : {"Lunar Post.gb", "Starlight Trail.gbc", "Wildflower.gba"})
+            catalog.removeGame(QString("file:")+name);
+        key(Qt::Key_B);
+        auto binCount = [&] {
+            return actions.recycleBin().value("rows").toList().size();
+        };
+        key(Qt::Key_Right);
+        key(Qt::Key_Return);
+        key(Qt::Key_Right);
+        key(Qt::Key_Return);
+        ok &= binCount() == 2;
+        key(Qt::Key_Right);
+        key(Qt::Key_Right);
+        key(Qt::Key_Return);
+        ok &= bin->property("pending").toString() == "empty";
+        key(Qt::Key_Right);
+        key(Qt::Key_Return);
+        ok &= binCount() == 0 && catalog.games().size() == 1;
+        key(Qt::Key_Escape);
         holdL2(true,100);
         holdL2(true,1100);
         ok &= progress() == 0.5 && view.isVisible();

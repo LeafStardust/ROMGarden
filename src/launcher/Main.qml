@@ -81,6 +81,12 @@ Rectangle {
     Timer { id: resetRefresh; interval: 1800; onTriggered: root.refreshText = "" }
     Keys.onPressed: event => {
         if (event.nativeScanCode) controller = false
+        if (bin.visible) {
+            event.accepted = true
+            if (!event.isAutoRepeat || event.key === Qt.Key_Up || event.key === Qt.Key_Down)
+                bin.navigate(event.key)
+            return
+        }
         if (platformOpen) {
             switch (event.key) {
             case Qt.Key_PageUp: case Qt.Key_Up: highlighted = (highlighted+systems.length-1)%systems.length; break
@@ -113,6 +119,7 @@ Rectangle {
         case Qt.Key_Return: case Qt.Key_Enter: if (game) details = !details; break
         case Qt.Key_F: star(); break
         case Qt.Key_I: importing = true; break
+        case Qt.Key_B: bin.open(); break
         case Qt.Key_V: list = !list; break
         case Qt.Key_F5: rebuild(); break
         case Qt.Key_Q: choose((section+2)%3); break
@@ -234,10 +241,12 @@ Rectangle {
         visible: root.controller; text: "R3"; color: root.mint
     }
     Rectangle {
-        x: parent.width-width-200; y: 24; width: 260; height: 38
+        x: parent.width-width-280; y: 24; width: Math.min(260,parent.width-650); height: 38
         radius: 8; color: "#1b2533"; border.color: search.activeFocus ? root.mint : "#304055"
         Label { x: 14; anchors.verticalCenter: parent.verticalCenter; color: root.quiet
-            visible: !search.text && !search.activeFocus; text: "Search games                         /" }
+            visible: !search.text && !search.activeFocus; text: "Search games" }
+        Label { anchors.right: parent.right; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter
+            visible: !search.text && !search.activeFocus; text: "/" }
         TextInput {
             id: search
             anchors.fill: parent; anchors.margins: 10; color: "white"; clip: true
@@ -245,6 +254,29 @@ Rectangle {
             onTextChanged: root.update()
             onAccepted: root.forceActiveFocus()
             Keys.onEscapePressed: { clear(); root.forceActiveFocus() }
+        }
+    }
+    Label {
+        anchors.right: binButton.left; anchors.rightMargin: 8
+        anchors.verticalCenter: binButton.verticalCenter
+        visible: root.controller; text: "L3"; color: root.mint
+    }
+    Button {
+        id: binButton
+        anchors.right: refreshButton.left; anchors.rightMargin: 40
+        y: 25; z: 2; width: 40
+        tip: "Recycle Bin (B)"
+        onClicked: bin.open()
+        Item {
+            anchors.centerIn: parent; width: 18; height: 20
+            Rectangle { x: 6; width: 6; height: 3; color: root.mint; radius: 1 }
+            Rectangle { y: 3; width: 18; height: 2; color: root.mint; radius: 1 }
+            Rectangle {
+                x: 2; y: 6; width: 14; height: 14; radius: 2
+                color: "transparent"; border.color: root.mint; border.width: 2
+                Rectangle { x: 5; y: 3; width: 1; height: 8; color: root.mint }
+                Rectangle { x: 8; y: 3; width: 1; height: 8; color: root.mint }
+            }
         }
     }
     Button {
@@ -520,12 +552,126 @@ Rectangle {
     }
     DropArea {
         anchors.fill: parent
-        enabled: !root.details && !root.importing && !root.platformOpen
+        enabled: !root.details && !root.importing && !root.platformOpen && !bin.visible
         onDropped: drop => {
             if (drop.hasUrls && drop.urls.length === 1) {
                 let file = drop.urls[0]
                 drop.acceptProposedAction()
                 Qt.callLater(function() { root.perform("drop", file) })
+            }
+        }
+    }
+    Rectangle {
+        id: bin
+        objectName: "recycleBin"
+        anchors.fill: parent; z: 6; visible: false; color: "#bb080c14"
+        property var dataSet: ({})
+        property string note: ""
+        property string pending: ""
+        property int actionIndex: 0
+        property var entry: (dataSet.rows || [])[entries.currentIndex]
+        readonly property var buttons: pending ? ["Cancel",pending === "empty" ? "Empty bin" : "Delete permanently"] :
+            entry ? ["Restore","Delete permanently","Empty bin","Close"] : ["Close"]
+        function open() {
+            root.forceActiveFocus()
+            pending = ""
+            note = ""
+            actionIndex = 0
+            dataSet = actions.recycleBin()
+            entries.currentIndex = entries.count ? 0 : -1
+            visible = true
+        }
+        function back() {
+            if (pending) { pending = ""; actionIndex = 0 }
+            else visible = false
+        }
+        function act(index) {
+            if (pending && index === 0) { back(); return }
+            if (!pending && index === buttons.length-1) { back(); return }
+            if (!entry) return
+            if (!pending && index !== 0) {
+                pending = index === 1 ? "delete" : "empty"
+                actionIndex = 0
+                return
+            }
+            let operation = pending || "restore"
+            let result = actions.changeBin(operation,entry.slot)
+            open()
+            note = result || (operation === "restore" ? "Game restored" :
+                              operation === "empty" ? "Listed games deleted" : "Game deleted")
+        }
+        function navigate(key) {
+            if (key === Qt.Key_Escape) back()
+            else if (key === Qt.Key_Left) actionIndex = (actionIndex+buttons.length-1)%buttons.length
+            else if (key === Qt.Key_Right) actionIndex = (actionIndex+1)%buttons.length
+            else if (key === Qt.Key_Enter || key === Qt.Key_Return) act(actionIndex)
+            else if (!pending && (key === Qt.Key_Up || key === Qt.Key_Down) && entries.count) {
+                entries.currentIndex = (entries.currentIndex+entries.count+(key === Qt.Key_Up ? -1 : 1))%entries.count
+                actionIndex = 0
+            }
+        }
+        MouseArea { anchors.fill: parent; onClicked: bin.back() }
+        Rectangle {
+            anchors.centerIn: parent; width: 660; height: bin.pending ? 276 : Math.min(510,root.height-40)
+            color: "#1b2533"; radius: 14; border.color: "#34465c"
+            MouseArea { anchors.fill: parent }
+            Label {
+                x: 26; y: 20; font.pixelSize: 22; font.weight: Font.DemiBold
+                text: bin.pending === "empty" ? "Empty Recycle Bin?" : bin.pending ? "Delete permanently?" : "Recycle Bin"
+            }
+            Label {
+                anchors.right: parent.right; anchors.rightMargin: 26; y: 26; color: root.mint
+                text: bin.pending === "delete" && bin.entry ? bin.entry.size :
+                    entries.count+(entries.count === 1 ? " game" : " games")+"   /   "+(bin.dataSet.size || "0 B")
+            }
+            Label {
+                x: 26; y: 62; width: 608; color: root.quiet
+                text: bin.pending === "empty" ? "All listed games" : bin.pending && bin.entry ? bin.entry.title :
+                    bin.dataSet.error || (bin.dataSet.skipped ? bin.dataSet.skipped+" unverified entries excluded. Check Removed." :
+                    root.controller ? "D-pad up/down   Game      Left/right   Action      ×   Select      ○   Back" :
+                    "Up/down   Game      Left/right   Action      Enter   Select      Esc   Back")
+            }
+            Label {
+                visible: !!bin.pending; x: 26; y: 102; width: 608; height: 90; wrapMode: Text.WordWrap
+                color: "#ffc690"
+                text: (bin.pending === "empty" ? "All listed ROMs and managed folders, including their saves, states and backups, will be deleted. Loose-game progress stays in Data." :
+                    bin.entry && bin.entry.managed ? "The entire managed folder will be deleted, including all ROM versions, saves, states and backups. The original import source stays in place." :
+                    "This ROM file will be deleted. Saves and states stay in Data.") + " This cannot be undone."
+            }
+            ListView {
+                id: entries
+                visible: !bin.pending
+                x: 24; y: 98; width: 612; height: parent.height-210; clip: true
+                model: bin.dataSet.rows || []
+                spacing: 4
+                delegate: Rectangle {
+                    required property int index
+                    required property var modelData
+                    width: 612; height: 58; radius: 7
+                    color: ListView.isCurrentItem ? "#224139" : "#151e2b"
+                    Label { x: 14; y: 7; width: 450; text: modelData.title; textFormat: Text.PlainText }
+                    Label { x: 14; y: 30; color: root.quiet; font.pixelSize: 13
+                        text: (modelData.managed ? "Managed folder" : "Loose ROM")+"   /   "+modelData.slot.slice(0,8) }
+                    Label { anchors.right: parent.right; anchors.rightMargin: 16; y: 18; text: modelData.size; color: root.mint }
+                    MouseArea { anchors.fill: parent; onClicked: { entries.currentIndex = index; bin.actionIndex = 0 } }
+                }
+                Label { anchors.centerIn: parent; visible: !entries.count
+                    text: bin.dataSet.skipped || bin.dataSet.error ? "No verified games" : "Recycle Bin is empty" }
+            }
+            Label { x: 26; y: parent.height-108; width: 608; height: 44; wrapMode: Text.WordWrap
+                visible: !bin.pending; color: root.mint; text: bin.note; textFormat: Text.PlainText }
+            Row {
+                anchors.horizontalCenter: parent.horizontalCenter; y: parent.height-58; spacing: 10
+                Repeater {
+                    model: bin.buttons
+                    Button {
+                        required property int index
+                        required property string modelData
+                        caption: modelData; selected: bin.actionIndex === index
+                        onHovered: if (!bin.pending) bin.actionIndex = index
+                        onClicked: bin.act(index)
+                    }
+                }
             }
         }
     }

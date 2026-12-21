@@ -1,6 +1,6 @@
 # ROMGarden
 
-An offline, single-player Windows x64 ROM player. The v0.7.0 draft runs GB, GBC and GBA games directly with SDL3 and mGBA. The Qt library manages local copies, patches and version backups. See the [architecture and roadmap](ARCHITECTURE.md).
+An offline, single-player Windows x64 ROM player. The v0.7.1 draft runs GB, GBC and GBA games directly with SDL3 and mGBA. The Qt library manages local copies, patches, version backups and the Recycle Bin. See the [architecture and roadmap](ARCHITECTURE.md).
 
 ## Browse the library
 
@@ -13,6 +13,7 @@ Open **ROMGarden.exe** in the extracted folder. Opening it again restores and fo
 | Favourite, grid/list | F, V | Create, Triangle |
 | Previous / next platform | Page Up / Page Down | Square, then D-pad and Cross |
 | Open platform dropdown, refresh | P, F5 | Square, Options |
+| Open Recycle Bin | B | L3 |
 | Exit library | Alt+F4 | Hold L2 for two seconds until the ring fills. Release early to cancel. |
 | Search titles | / then type, Enter to finish | Use a keyboard |
 
@@ -33,7 +34,15 @@ Close the game. Open its card, choose **Remove from library**, then **Move to Re
 - For a managed game the entire game folder moves, including saves, states and backups. Its original import source stays in place. Restore the folder containing game.json to **Library**.
 - For a loose game the ROM itself moves. Progress stays in **Data**. Restore the ROM beside ROMGarden.exe.
 
-Restore without overwriting another entry, then choose **Refresh library**. The button reports success or failure. Shortcuts to moved files will not work until their original paths are restored.
+## Recycle Bin
+
+Choose the bin beside **Refresh library**, press B or click the left stick (L3). The bin includes games removed with v0.7.0. It shows each entry's file sizes and their total. The short code on each row identifies its subfolder in Removed. Use up/down to choose a game and left/right to select an action. Enter or Cross activates it. Esc or Circle goes back.
+
+- **Restore** returns the entry to its original path and refreshes the library. A conflicting filename or managed game ID blocks restoration. Shortcuts need their original paths to work.
+- **Delete permanently** erases one selected entry. For a loose ROM, shared progress stays in Data. For a managed game, all versions, artwork, saves, states and backups in its folder are deleted. Its external import source stays untouched.
+- **Empty bin** deletes all listed entries. Unverified items are excluded from the list and total. Inspect those separately in Removed.
+
+Both deletion actions start with Cancel selected. Confirmed deletion bypasses the Windows Recycle Bin and cannot be undone. Nothing expires automatically. Close games first. If a filesystem error interrupts deletion, check Removed for remaining files.
 
 ## Import and manage a game
 
@@ -65,7 +74,7 @@ Keep IDs unique and stable. Cover (PNG or JPEG) and ISO date are optional. Missi
 
 ## Play a local game
 
-1. Download **ROMGarden-Windows-x64** from a successful [Windows workflow](https://github.com/LeafStardust/ROMGarden/actions/workflows/windows.yml) on version/v0.7.0. Extract the entire ZIP to a writable folder.
+1. Download **ROMGarden-Windows-x64** from a successful [Windows workflow](https://github.com/LeafStardust/ROMGarden/actions/workflows/windows.yml) on version/v0.7.1. Extract the entire ZIP to a writable folder.
 2. Drop a local, uncompressed .gb, .gbc or .gba file onto **ROMGarden.Player.exe**, or pass the file path as its only argument. No games or external firmware are included.
 3. Save through the game, then press Esc or close the game window normally. Reopen the same game and choose Continue.
 
