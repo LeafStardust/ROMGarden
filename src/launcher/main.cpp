@@ -241,6 +241,7 @@ int main(int argc, char** argv) {
         key(Qt::Key_Return);
         key(Qt::Key_Up); // Close
         key(Qt::Key_Up); // Remove from library
+        if (preview) view.grabWindow().save("remove-highlight.png");
         key(Qt::Key_Return);
         ok &= view.rootObject()->property("removing").toBool();
         if (preview) view.grabWindow().save("remove.png");
@@ -398,6 +399,36 @@ int main(int argc, char** argv) {
         key(Qt::Key_Return);
         ok &= binCount() == 0 && catalog.games().size() == 1;
         key(Qt::Key_Escape);
+        // Hold Down beyond one screen and insert a title before the selection.
+        // Refresh must preserve the selected ID even when its index changes.
+        auto addGame = [&](QString name) {
+            QFile file(temp->filePath(name+".gb"));
+            return file.open(QIODevice::WriteOnly | QIODevice::NewOnly);
+        };
+        for (int i=10; i<26; ++i) ok &= addGame("Test "+QString::number(i));
+        catalog.rebuild();
+        auto grid = view.rootObject()->findChild<QQuickItem*>("libraryGrid");
+        if (!grid || !view.rootObject()->property("list").toBool()) { app.exit(14); return; }
+        grid->setProperty("currentIndex",0);
+        auto scroll = [&](bool down, Uint64 time) {
+            SDL_SetJoystickVirtualButton(joystick,SDL_GAMEPAD_BUTTON_DPAD_DOWN,down);
+            SDL_UpdateGamepads();
+            controller.dispatch(view,pad,time);
+        };
+        scroll(true,100);
+        for (int i=0;i<9;++i) scroll(true,500+i*120);
+        scroll(false,1600);
+        auto index = [&] { return grid->property("currentIndex").toInt(); };
+        ok &= index() == 10;
+        auto selected = catalog.games().value(index()).toMap()["id"].toString();
+        ok &= addGame("Another");
+        key(Qt::Key_F5);
+        QTimer::singleShot(300,&refreshWait,&QEventLoop::quit);
+        refreshWait.exec();
+        ok &= index() == 11 && !selected.isEmpty() &&
+              catalog.games().value(index()).toMap()["id"].toString() == selected &&
+              grid->property("contentY").toDouble() > 0;
+        if (preview) view.grabWindow().save("scrolled.png");
         holdL2(true,100);
         holdL2(true,1100);
         ok &= progress() == 0.5 && view.isVisible();
