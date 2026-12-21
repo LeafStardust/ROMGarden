@@ -18,6 +18,11 @@ struct Session {
     fs::path romPath;
     bool refresh = true;
 
+    bool gbaCodes() const {
+        if (!romPath.empty()) return _wcsicmp(romPath.extension().c_str(),L".gba") == 0;
+        return rom.size() > 0xb2 && uint8_t(rom[0xb2]) == 0x96;
+    }
+
     void processMenu() {
         auto& menu = player.menu;
         auto action = std::exchange(menu.action, SaveAction::None);
@@ -30,7 +35,7 @@ struct Session {
             } else if (action == SaveAction::WriteCodes) {
                 std::string codes;
                 if (!menu.codeDraft.empty()) {
-                    for (const auto& line : cheatLines(menu.codeDraft,rom.size()>0xb2 && uint8_t(rom[0xb2])==0x96)) {
+                    for (const auto& line : cheatLines(menu.codeDraft,gbaCodes())) {
                         if (!codes.empty()) codes += '+';
                         codes += line;
                     }
@@ -42,7 +47,7 @@ struct Session {
                 menu.notice = codes.empty() ? "Codes removed." : "Saved. Enable codes to apply them.";
             } else if (action == SaveAction::ToggleCodes) {
                 if (menu.codesEnabled) core->setCheats({});
-                else core->setCheats(cheatLines(menu.codes,rom.size()>0xb2 && uint8_t(rom[0xb2])==0x96));
+                else core->setCheats(cheatLines(menu.codes,gbaCodes()));
                 menu.codesEnabled = !menu.codesEnabled;
                 menu.notice = menu.codesEnabled ? "Sent to core. Check the effect in-game." : "Codes disabled.";
             } else if (action == SaveAction::Shortcut) {

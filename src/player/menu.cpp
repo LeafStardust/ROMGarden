@@ -676,7 +676,12 @@ void Menu::paint(ui::Canvas& r, SDL_Gamepad* pad) const {
             text(24,154,"Type or paste codes. Use + between lines.");
             text(24,180,"Save an empty field to remove all codes.");
             text(24,205,"Editing switches active codes off.");
-            text(24,232,gamepad ? "Triangle   Paste     Square   Clear" : "Ctrl+V   Paste     Del   Clear     Backspace   Erase");
+            if (gamepad) {
+                glyph(r,type,SDL_GAMEPAD_BUTTON_NORTH,24,232);
+                text(54,232,"Paste");
+                glyph(r,type,SDL_GAMEPAD_BUTTON_WEST,184,232);
+                text(214,232,"Clear");
+            } else text(24,232,"Ctrl+V   Paste     Del   Clear     Backspace   Erase");
         } else {
             const char* rows[]{"Edit codes",codesEnabled ? "Disable codes" : "Enable for this session","Back"};
             for (int i=0;i<3;++i) text(24,148+i*23,std::string(cheatRow == i ? "> " : "  ")+rows[i],i == cheatRow);
