@@ -503,7 +503,7 @@ void switchProfiles(const fs::path& root, bool benchmark) {
     EXPECT(p.settings.shotPad == SDL_GAMEPAD_BUTTON_RIGHT_STICK && !reserved(p.settings.shotPad));
     menu.action = SaveAction::Screenshot;
     session.processMenu();
-    EXPECT(!menu.active && p.shotSaved && p.shotUntil > SDL_GetTicks());
+    EXPECT(!menu.active && p.notification == "Screenshot saved" && p.notificationUntil > SDL_GetTicks());
     open();
     for (auto size : {SDL_Point{960,640}, SDL_Point{640,720}, SDL_Point{1920,1080}}) {
         check(SDL_SetWindowSize(p.window, size.x, size.y));
@@ -590,6 +590,45 @@ void switchProfiles(const fs::path& root, bool benchmark) {
     EXPECT(menu.confirmSwitch && Save::selected(game) == 2);
     confirm();
     EXPECT(!menu.active && menu.profile == 1 && session.core->saveRam()[17] == 31);
+    for (int slot : {0,9}) {
+        open();
+        menu.slot = slot;
+        menu.row = 0;
+        confirm();
+        confirm();
+        EXPECT(menu.confirmState && menu.notice.empty());
+        confirm();
+        EXPECT(menu.active && menu.notice == (slot ? "State saved to Slot 9." : "State saved to Quick."));
+        p.drawOverlay();
+        menu.row = 1;
+        confirm();
+        confirm();
+        EXPECT(menu.confirmState);
+        confirm();
+        EXPECT(!menu.active && p.notification == (slot ? "Loaded Slot 9" : "Loaded Quick"));
+        EXPECT(p.notificationUntil > SDL_GetTicks());
+    }
+    // The file can disappear after the picker has listed a populated slot.
+    open();
+    menu.slot = 9;
+    menu.row = 1;
+    confirm();
+    confirm();
+    EXPECT(menu.confirmState);
+    const auto states = game / "Profiles/default/States";
+    fs::remove(states / "slot-9.state");
+    confirm();
+    EXPECT(menu.active && menu.notice == "Empty state slot" && !p.notificationUntil);
+    // Block the destination without touching any user data.
+    fs::create_directory(states / "slot-9.state");
+    menu.row = 0;
+    confirm();
+    confirm();
+    confirm();
+    EXPECT(menu.active && !menu.notice.empty() && !menu.notice.starts_with("State saved"));
+    EXPECT(!p.notificationUntil && !session.save->readState(0).empty());
+    p.resume();
+    p.notificationUntil = 0;
     if (benchmark) {
         for (int multiplier : {1, 2, 4}) {
             p.speed.active = multiplier != 1;

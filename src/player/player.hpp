@@ -50,8 +50,12 @@ struct Player : Host {
     Uint64 exitStart{};
     static constexpr Uint64 exitDuration = 1000;
 
-    Uint64 shotUntil{};
-    bool shotSaved{};
+    Uint64 notificationUntil{};
+    std::string notification;
+    void notify(std::string message) {
+        notification = std::move(message);
+        notificationUntil = SDL_GetTicks() + 2000;
+    }
 
     bool exitShortcut(bool down, Uint64 now) {
         if (!down) {
@@ -174,12 +178,13 @@ struct Player : Host {
             SDL_RenderDebugText(renderer,7,6,label.c_str());
             SDL_SetRenderDrawColor(renderer,0,0,0,255);
         }
-        if (SDL_GetTicks() < shotUntil) {
-            SDL_FRect bar{0, float(height)-16, 148, 16};
+        if (SDL_GetTicks() < notificationUntil) {
+            const float span = float(notification.size()*8+12);
+            SDL_FRect bar{(float(width)-span)/2, float(height)-20, span, 16};
             SDL_SetRenderDrawColor(renderer, 20, 29, 39, 255);
             SDL_RenderFillRect(renderer, &bar);
             SDL_SetRenderDrawColor(renderer, 235, 240, 245, 255);
-            SDL_RenderDebugText(renderer, 4, bar.y + 4, shotSaved ? "Screenshot saved" : "Screenshot failed");
+            SDL_RenderDebugText(renderer, bar.x + 6, bar.y + 4, notification.c_str());
             SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
         }
         if (exitHeld) drawExitHold(SDL_GetTicks());

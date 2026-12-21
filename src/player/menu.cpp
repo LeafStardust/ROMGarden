@@ -944,7 +944,16 @@ void Menu::paint(ui::Canvas& r, SDL_Gamepad* pad) const {
         text(332,186,"Cancel");
         return;
     }
-    if (!notice.empty()) text(24, 282, notice.substr(0,53), true);
+    if (notice.starts_with("State saved to ")) {
+        r.color(31,60,54);
+        SDL_FRect banner{18,273,444,26};
+        r.fill(banner);
+        r.color(133,224,178);
+        SDL_FRect edge{18,273,3,26};
+        r.fill(edge);
+        text(28,282,notice.substr(0,53),true);
+    }
+    else if (!notice.empty()) text(24, 282, notice.substr(0,53), true);
     else if (disconnected) text(24, 282, pad ? "Reconnected. Resume when ready." :
         "Controller lost. Resume with keyboard or reconnect.", true);
     else if (page == 3) {
