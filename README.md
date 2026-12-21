@@ -10,10 +10,10 @@ Open **ROMGarden.exe** in the extracted folder. Opening it again restores and fo
 | --- | --- | --- |
 | Navigate and inspect | Arrows, Enter, Esc | D-pad or left stick, Cross, Circle |
 | All games, Favourites, Recently played | Q / E | L1 / R1 |
-| Favourite, grid/list | F, V | Square, Triangle |
-| Previous / next platform | Page Up / Page Down | L2 / R2 |
-| Open platform dropdown, refresh | P, F5 | Create, Options |
-| Exit library | Alt+F4 | Hold the touchpad button for one second, then select Exit library and press Cross |
+| Favourite, grid/list | F, V | Create, Triangle |
+| Previous / next platform | Page Up / Page Down | Square, then D-pad and Cross |
+| Open platform dropdown, refresh | P, F5 | Square, Options |
+| Exit library | Alt+F4 | Hold L2 for two seconds until the ring fills. Release early to cancel. |
 | Search titles | / then type, Enter to finish | Use a keyboard |
 
 ## Playing from the library

@@ -17,26 +17,16 @@ Rectangle {
     function selectPlatform(i) { platformOpen = false; platform = i; update() }
     property bool details: false
     property bool importing: false
-    property bool exiting: false
-    function dismiss() { details = false; importing = false; exiting = false }
-    function confirmExit() {
-        controller = true
-        platformOpen = false
-        details = false
-        importing = false
-        exiting = true
-        choice = 0
-    }
+    property real exitProgress: 0
+    function dismiss() { details = false; importing = false }
     property int choice: 0
     property bool managed: !!game && game.source === "Managed"
-    property var commands: exiting ? [["Cancel","cancel"],["Exit library","exit"]] :
-        importing ? [["Import ROM","import"],["Apply patch to a base ROM","patched"],["Scan folder","folder"]] :
+    property var commands: importing ? [["Import ROM","import"],["Apply patch to a base ROM","patched"],["Scan folder","folder"]] :
         managed ? [["Play","play"],["Show active ROM","show"],["Update ROM","update"],["Apply patch","patch"],["Roll back","rollback"],
                    ["Rename","rename"],["Change cover","cover"],["Toggle favourite","star"]] :
                   [["Play","play"],["Import a managed copy","import"],["Show ROM","show"],["Toggle favourite","star"]]
     function perform(action, url) {
         if (action === "cancel") { dismiss(); return }
-        if (action === "exit") { root.Window.window.close(); return }
         let id = importing || action === "drop" || !game ? "" : game.id
         details = false
         importing = false
@@ -80,8 +70,8 @@ Rectangle {
             event.accepted = true
             return
         }
-        if (details || importing || exiting) {
-            let count = commands.length + (exiting ? 0 : 1)
+        if (details || importing) {
+            let count = commands.length + 1
             switch (event.key) {
             case Qt.Key_Escape: dismiss(); break
             case Qt.Key_Down: choice = (choice+1)%count; break
@@ -252,14 +242,19 @@ Rectangle {
     }
     Row {
         id: tools
-        Label {
+        Item {
             visible: root.controller
-            height: 36; verticalAlignment: Text.AlignVCenter
-            text: "L2 / R2  "; color: root.mint; font.weight: Font.DemiBold
+            width: 28; height: 36
+            Rectangle {
+                anchors.centerIn: parent
+                width: 14; height: 14; radius: 1
+                color: "transparent"; border.color: root.mint
+            }
         }
         anchors.right: parent.right; anchors.rightMargin: 32; y: 112; spacing: 6; z: 1
         Button {
             id: platformButton
+            tip: "Filter by platform (P)"
             width: 158; caption: root.systems[root.platform] + "     "
             selected: root.platformOpen || root.platform !== 0
             Label {
@@ -267,6 +262,12 @@ Rectangle {
                 text: root.platformOpen ? "▴" : "▾"; color: root.mint
             }
             onClicked: root.openPlatforms()
+        }
+        Label {
+            visible: root.controller
+            height: 36; width: 28; verticalAlignment: Text.AlignVCenter
+            horizontalAlignment: Text.AlignHCenter
+            text: "△"; color: root.mint; font.pixelSize: 19
         }
         ViewButton { rows: false }
         ViewButton { rows: true }
@@ -410,15 +411,46 @@ Rectangle {
     Label { x: 32; y: parent.height-48; text: catalog.status; color: root.mint; width: Math.max(0, prompts.x-48) }
     Label {
         id: prompts
+        visible: root.exitProgress === 0
         anchors.right: parent.right; anchors.rightMargin: 32; y: parent.height-48
         color: root.quiet
         text: root.platformOpen ? (root.controller ? "D-pad   Choose      ×   Apply      ○   Cancel" : "↑ / ↓   Choose      Enter   Apply      Esc   Cancel") :
-              root.controller ? "L1 / R1   Tabs     Create   Platform     □   Favourite     △   View     ×   Details     Hold touchpad   Exit" :
+              root.controller ? "L1 / R1   Tabs     Create   Favourite     ×   Details     Hold L2   Exit" :
               "Q / E   Tabs      P   Platform      F   Favourite      Enter   Details"
+    }
+    Rectangle {
+        z: 8
+        visible: root.exitProgress > 0
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: parent.bottom; anchors.bottomMargin: 18
+        width: 206; height: 64; radius: 12
+        color: "#10151f"; border.color: "#40516a"
+        Canvas {
+            id: exitRing
+            x: 14; y: 10; width: 44; height: 44
+            property real progress: root.exitProgress
+            onProgressChanged: requestPaint()
+            onPaint: {
+                let ctx = getContext("2d")
+                ctx.clearRect(0,0,width,height)
+                ctx.lineWidth = 4
+                ctx.lineCap = "round"
+                ctx.beginPath()
+                ctx.arc(22,22,18,0,2*Math.PI)
+                ctx.strokeStyle = "#34465c"
+                ctx.stroke()
+                ctx.beginPath()
+                ctx.arc(22,22,18,-Math.PI/2,2*Math.PI*progress-Math.PI/2)
+                ctx.strokeStyle = root.mint
+                ctx.stroke()
+            }
+        }
+        Label { x: 70; y: 10; text: "Hold L2 to exit"; font.weight: Font.DemiBold }
+        Label { x: 70; y: 34; text: "Release to cancel"; color: root.quiet; font.pixelSize: 13 }
     }
     DropArea {
         anchors.fill: parent
-        enabled: !root.details && !root.importing && !root.platformOpen && !root.exiting
+        enabled: !root.details && !root.importing && !root.platformOpen
         onDropped: drop => {
             if (drop.hasUrls && drop.urls.length === 1) {
                 let file = drop.urls[0]
@@ -429,25 +461,24 @@ Rectangle {
     }
     Rectangle {
         z: 5
-        visible: root.exiting || root.importing || (root.details && !!root.game)
+        visible: root.importing || (root.details && !!root.game)
         anchors.fill: parent; color: "#bb080c14"
         MouseArea { anchors.fill: parent; onClicked: root.dismiss() }
         Rectangle {
-            anchors.centerIn: parent; width: 520; height: (root.exiting ? 146 : 194) + 42*root.commands.length
+            anchors.centerIn: parent; width: 520; height: 194 + 42*root.commands.length
             radius: 14; color: "#1b2533"; border.color: "#34465c"
             MouseArea { anchors.fill: parent }
             Label {
                 x: 28; y: 20; color: root.mint
-                text: root.importing || root.exiting ? "ROMGARDEN   /   LIBRARY" : root.game ? root.game.platform + "   /   " + root.game.source : ""
+                text: root.importing ? "ROMGARDEN   /   LIBRARY" : root.game ? root.game.platform + "   /   " + root.game.source : ""
             }
             Label {
                 x: 28; y: 50; width: 464; font.pixelSize: 21; font.weight: Font.DemiBold
-                text: root.exiting ? "Exit ROMGarden?" : root.importing ? "Add a game" : root.game ? root.game.title : ""
+                text: root.importing ? "Add a game" : root.game ? root.game.title : ""
             }
             Label {
                 x: 28; y: 86; width: 464; color: root.quiet
-                text: root.exiting ? "Any games you started will keep running." :
-                      root.importing ? "Import a copy. Your original files stay where they are." :
+                text: root.importing ? "Import a copy. Your original files stay where they are." :
                       root.game && root.game.available ? "Play starts the game with your last selected profile." : "ROM file missing"
             }
             Column {
@@ -467,7 +498,6 @@ Rectangle {
             }
             Button {
                 x: 28; y: parent.height-54; width: 464; caption: "Close"
-                visible: !root.exiting
                 selected: root.choice === root.commands.length
                 onHovered: root.choice = root.commands.length
                 onClicked: root.dismiss()
