@@ -104,19 +104,16 @@ bool artwork(const Path& game, const Path& rom, Pixels& pixels) {
             const auto entry = version.parent_path().parent_path();
             std::ifstream manifest(storagePath(entry/L"game.json"));
             const auto meta = nlohmann::json::parse(manifest);
-            for (auto key : {"icon","cover"}) {
-                if (!meta.contains(key) || !meta[key].is_string()) continue;
-                auto name = fs::u8path(meta[key].get<std::string>());
-                if (name != name.filename() || name.native().find(L':') != std::wstring::npos) continue;
+            if (meta.contains("icon") && meta["icon"].is_string()) {
+                auto name = fs::u8path(meta["icon"].get<std::string>());
                 const auto ext = name.extension();
-                if ((ext == L".png" || ext == L".jpg" || ext == L".jpeg") &&
+                if (name == name.filename() && name.native().find(L':') == std::wstring::npos &&
+                    (ext == L".png" || ext == L".jpg" || ext == L".jpeg") &&
                     thumbnail(entry/name,pixels)) return true;
             }
         } else {
-            for (auto suffix : {L".icon.png",L".png",L".jpg",L".jpeg"}) {
-                auto candidate = rom;
-                if (thumbnail(candidate.replace_extension(suffix),pixels)) return true;
-            }
+            auto candidate = rom;
+            if (thumbnail(candidate.replace_extension(L".icon.png"),pixels)) return true;
         }
     } catch (const std::exception&) {
         // Optional artwork must never prevent boot or shortcut creation.

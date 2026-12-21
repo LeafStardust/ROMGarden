@@ -21,7 +21,9 @@ Hold the D-pad or left stick to scroll. Direction changes take effect without re
 
 ## Playing from the library
 
-Look for the sprout and gold star on **ROMGarden.exe** and in the tray. **ROMGarden.Player.exe** has a cartridge icon. Running games and new desktop shortcuts use the custom game icon, then the cover, then a coloured sprout based on the ROM.
+Use the camera button beside **Import** to open the selected game's Screenshots folder. The first click creates the folder if necessary.
+
+Look for the sprout and gold star on **ROMGarden.exe** and in the tray. **ROMGarden.Player.exe** has a cartridge icon. Running games and new desktop shortcuts use the custom game icon or a coloured sprout based on the ROM.
 
 Once the first frame arrives, the library hides to the Windows notification area. Click its tray icon or open ROMGarden.exe again to bring it back. You can then start another game. The library returns automatically after the last game it started closes. Games opened directly or through desktop shortcuts run independently.
 
@@ -78,7 +80,7 @@ Keep IDs unique and stable. Cover (PNG or JPEG) and ISO date are optional. Missi
 
 For a managed game, close the Player and open **Artwork** in game details. Click **Cover** on the left or **Icon** on the right. You can also select a preview with Left or Right and open it with Enter or Cross. Choose **Change cover** or **Change icon** to pick a PNG or JPEG up to 16 MiB and 32 megapixels in the Windows file dialog.
 
-**Use default** appears on a custom image. Confirm to reset only that preview. Cancel is selected first. The default grid cover uses the custom icon if available. The default icon for list view, gameplay and new shortcuts uses the cover. Both fall back to a sprout. Resetting keeps the original file and earlier image copies.
+**Use default** appears on a custom image. Confirm to reset only that preview. Cancel is selected first. The cover appears in grid view. The icon appears in list view, gameplay and new shortcuts. Each defaults independently to a sprout. Resetting keeps the original file and earlier image copies.
 
 For a loose file called `Orchard.gba`, place `Orchard.icon.png` and an optional `Orchard.png`, `Orchard.jpg` or `Orchard.jpeg` beside it. Refresh the library after changing files. Import copies matching images into the managed folder. Patched imports use the patch filename for matching. No artwork is downloaded.
 

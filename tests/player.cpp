@@ -404,7 +404,7 @@ void exercise(const fs::path& file) {
     EXPECT(rejected && fs::file_size(file) == 7);
 }
 
-void verifyLink(const fs::path&, const fs::path&, const fs::path&, const fs::path&);
+void verifyLink(const fs::path&, const fs::path&, const fs::path&, const fs::path&, int profile = 2);
 
 void switchProfiles(const fs::path& root, bool benchmark) {
     // A tiny GBA program writes the first byte of SRAM once and loops.
@@ -443,7 +443,8 @@ void switchProfiles(const fs::path& root, bool benchmark) {
         EXPECT(fs::is_regular_file(game/name));
     };
     std::ofstream(custom) << "unreadable";
-    checkArt(3,0xffff0000);
+    auto fallback = shortcuts::create(root,fixture,game,3);
+    verifyLink(fallback,fixture,game / "game.ico",fs::u8path(SDL_GetBasePath()) / "ROMGarden.Player.exe",3);
     png(custom,"89504e470d0a1a0a0000000d4948445200000020000000200802000000fc18eda30000002649444154789cedcdb109000008c0b0feffb45ee12004b2a7a65b028140201008040281e04bb03687fc2e41abc5220000000049454e44ae426082");
     checkArt(4,0xff00ff00);
     auto core = std::make_unique<Core>(dll, p);

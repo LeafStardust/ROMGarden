@@ -187,7 +187,7 @@ Rectangle {
         signal clicked()
         signal hovered()
         width: captionText.implicitWidth + 30; height: 36; radius: 8
-        color: selected ? (removal ? "#552833" : "#224139") : area.containsMouse ? "#2a384b" : "#1b2533"
+        color: selected ? (removal ? "#552833" : "#224139") : !root.controller && area.containsMouse ? "#2a384b" : "#1b2533"
         Label {
             id: captionText
             anchors.centerIn: parent
@@ -196,7 +196,7 @@ Rectangle {
         }
         MouseArea {
             id: area
-            onPositionChanged: btn.hovered()
+            onPositionChanged: if (!root.controller) btn.hovered()
             onExited: hint.visible = false
             onPressed: hint.visible = false
             anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
@@ -261,8 +261,21 @@ Rectangle {
         anchors.verticalCenter: importButton.verticalCenter
         visible: root.controller; text: "R3"; color: root.mint
     }
+    Button {
+        x: 366; y: 25; width: 40; z: 2
+        enabled: !!root.game && root.game.available
+        opacity: enabled ? 1 : 0.45
+        tip: "Open screenshots for the selected game"
+        onClicked: actions.run("screenshots",root.game.id,"")
+        Rectangle {
+            anchors.centerIn: parent; width: 21; height: 15; radius: 3
+            color: "transparent"; border.width: 2; border.color: "#dce6f2"
+            Rectangle { anchors.horizontalCenter: parent.horizontalCenter; y: -3; width: 9; height: 4; radius: 1; color: "#dce6f2" }
+            Rectangle { anchors.centerIn: parent; width: 8; height: 8; radius: 4; color: "transparent"; border.width: 2; border.color: "#dce6f2" }
+        }
+    }
     Rectangle {
-        x: parent.width-width-280; y: 24; width: Math.min(260,parent.width-650); height: 38
+        x: parent.width-width-280; y: 24; width: Math.min(260,parent.width-702); height: 38
         radius: 8; color: "#1b2533"; border.color: search.activeFocus ? root.mint : "#304055"
         Label { x: 14; anchors.verticalCenter: parent.verticalCenter; color: root.quiet
             visible: !search.text && !search.activeFocus; text: "Search games" }
@@ -386,7 +399,7 @@ Rectangle {
                         Label { x: 120; anchors.verticalCenter: parent.verticalCenter; text: "✓"; color: root.mint; visible: root.platform === option.index }
                         MouseArea {
                             anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                            onPositionChanged: root.highlighted = option.index
+                            onPositionChanged: if (!root.controller) root.highlighted = option.index
                             onClicked: root.selectPlatform(option.index)
                         }
                     }
@@ -428,15 +441,16 @@ Rectangle {
                     Image {
                         id: cover
                         anchors.fill: parent; fillMode: Image.PreserveAspectFit
-                        source: card.modelData.cover; asynchronous: true; cache: false
+                        source: root.list ? "" : card.modelData.cover; asynchronous: true; cache: false
                         sourceSize: Qt.size(512,512)
-                        visible: !root.list || customIcon.status !== Image.Ready
+                        visible: !root.list
                     }
                     Image {
                         id: customIcon
                         anchors.centerIn: parent; width: root.list ? 44 : 104; height: width
                         fillMode: Image.PreserveAspectFit; sourceSize: Qt.size(208,208)
-                        source: root.list || cover.status !== Image.Ready ? card.modelData.icon : ""
+                        source: root.list ? card.modelData.icon : ""
+                        visible: root.list
                         asynchronous: true; cache: false
                     }
                 }
@@ -826,7 +840,6 @@ Rectangle {
                         required property int index
                         required property string modelData
                         readonly property url own: !root.game ? "" : index ? root.game.icon : root.game.cover
-                        readonly property url other: !root.game ? "" : index ? root.game.cover : root.game.icon
                         width: 246; height: 264; radius: 10
                         color: "#10151f"; border.width: 2
                         border.color: artPanel.tile === index ? root.mint : "#34465c"
@@ -839,25 +852,19 @@ Rectangle {
                                 anchors.fill: parent; fillMode: Image.PreserveAspectFit
                                 sourceSize: Qt.size(436,370); cache: false; source: artTile.own
                             }
-                            Image {
-                                id: otherArt
-                                anchors.fill: parent; fillMode: Image.PreserveAspectFit
-                                sourceSize: Qt.size(436,370); cache: false
-                                source: primaryArt.status === Image.Ready ? "" : artTile.other
-                            }
                             Sprout {
                                 anchors.centerIn: parent; width: 84; height: 84
-                                visible: primaryArt.status !== Image.Ready && otherArt.status !== Image.Ready
+                                visible: primaryArt.status !== Image.Ready
                             }
                         }
                         Label { anchors.horizontalCenter: parent.horizontalCenter; y: 207
                             text: artTile.modelData; font.pixelSize: 18; font.weight: Font.DemiBold }
                         Label { anchors.horizontalCenter: parent.horizontalCenter; y: 235; color: root.quiet
-                            text: primaryArt.status === Image.Ready ? "Custom" :
-                                otherArt.status === Image.Ready ? (artTile.index ? "Default · Cover" : "Default · Icon") : "Default · Sprout" }
+                            text: primaryArt.status === Image.Ready ? "Custom" : "Default · Sprout" }
                         MouseArea {
                             anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                            onPositionChanged: artPanel.tile = artTile.index
+                            enabled: artPanel.stage === 0
+                            onPositionChanged: if (!root.controller) artPanel.tile = artTile.index
                             onClicked: { root.controller = false; artPanel.activate(artTile.index) }
                         }
                     }
@@ -865,6 +872,7 @@ Rectangle {
             }
             Button {
                 x: 26; y: 378; width: 508; caption: "Back"
+                enabled: artPanel.stage === 0
                 selected: artPanel.tile === 2
                 onHovered: artPanel.tile = 2
                 onClicked: artPanel.back()
@@ -884,7 +892,7 @@ Rectangle {
                     Label {
                         x: 20; y: 48; width: 356; height: 46; color: root.quiet; wrapMode: Text.WordWrap
                         text: artPanel.stage === 2 ? "Remove the custom "+artPanel.kind+" from this game? Your image file will be kept." :
-                            artPanel.icon ? "The default uses the cover, then the sprout." : "The default uses the icon, then the sprout."
+                            artPanel.icon ? "Shown in list view, the Player and new shortcuts." : "Shown on the game card in grid view."
                     }
                     Column {
                         x: 20; y: 98; spacing: 8

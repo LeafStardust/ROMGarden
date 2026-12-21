@@ -18,6 +18,7 @@ public:
     void removeGame(const QString& id);
     Q_INVOKABLE void favourite(const QString& id);
     QString path(const QString& id) const { return paths.value(id); }
+    QString contentHash(const QString& id) const { return hashes.value(id); }
     QString duplicate(const QString& title, const QString& hash, const QString& ignore = {}) const;
 signals:
     void changed();

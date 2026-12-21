@@ -225,6 +225,23 @@ int main(int argc, char** argv) {
         }
         key(Qt::Key_Up);
         ok &= view.rootObject()->property("choice").toInt() == 0;
+        view.rootObject()->setProperty("controller",true);
+        QMouseEvent stationary(QEvent::MouseMove,point,view.mapToGlobal(point.toPoint()),
+                               Qt::NoButton,Qt::NoButton,Qt::NoModifier);
+        QCoreApplication::sendEvent(&view,&stationary);
+        if (view.rootObject()->property("choice").toInt() != 0 || !view.rootObject()->property("controller").toBool()) {
+            qWarning("Stationary pointer displaced controller navigation");
+            ok = false;
+        }
+        auto moved = point + QPointF(24,0);
+        QMouseEvent resumeHover(QEvent::MouseMove,moved,view.mapToGlobal(moved.toPoint()),
+                                Qt::NoButton, Qt::NoButton, Qt::NoModifier);
+        QCoreApplication::sendEvent(&view,&resumeHover);
+        if (view.rootObject()->property("choice").toInt() != 1) {
+            qWarning("Mouse navigation did not resume");
+            ok = false;
+        }
+        key(Qt::Key_Up);
         if (preview) view.grabWindow().save("import.png");
         key(Qt::Key_Escape);
         key(Qt::Key_Return);
@@ -246,6 +263,10 @@ int main(int argc, char** argv) {
                                   type == QEvent::MouseButtonPress ? Qt::LeftButton : Qt::NoButton,Qt::NoModifier);
                 QCoreApplication::sendEvent(&view,&click);
             }
+            auto other = panel->mapToScene(QPointF(tile ? 45 : 515,200));
+            QMouseEvent crossTile(QEvent::MouseMove,other,view.mapToGlobal(other.toPoint()),
+                                  Qt::NoButton,Qt::NoButton,Qt::NoModifier);
+            QCoreApplication::sendEvent(&view,&crossTile);
             if (panel->property("stage").toInt() != 1 || panel->property("tile").toInt() != tile) {
                 app.exit(18); return;
             }

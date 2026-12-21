@@ -26,7 +26,7 @@ In v0.3.0 settings opens on the leftmost Saves tab. A profile switch requires a 
 
 The library executable, window and tray share a mint pixel sprout with a gold star. The standalone Player executable uses a cartridge with the same sprout. The checked-in Windows icons can be regenerated with `python assets/icons.py`. Normal builds use the ICO files directly.
 
-In v0.8.0 managed game.json stores optional relative cover and icon filenames. Loose ROMs can use a matching .icon.png and PNG or JPEG cover. The grid prioritizes covers. List thumbnails, running games and new shortcuts prefer the custom icon, then the cover, then a deterministic sprout. The Player resolves local files independently with Windows GDI+ and caches shortcut icons by rendered pixels. Changing artwork leaves existing links and previous image copies intact.
+In v0.8.0 managed game.json stores optional relative cover and icon filenames. Loose ROMs can use a matching .icon.png and PNG or JPEG cover. Grid view uses the cover. List thumbnails, running games and new shortcuts use the icon. Each falls back independently to a sprout. The Player resolves local files independently with Windows GDI+ and caches shortcut icons by rendered pixels. Changing artwork leaves existing links and previous image copies intact.
 
 For v0.4.1, keep the 480 × 344 menu layout in logical units. Rasterize the settings panel to its actual output pixels with Windows GDI+ and composite it over the paused frame without stretching. Keep this independent of gameplay scaling and screenshot capture.
 

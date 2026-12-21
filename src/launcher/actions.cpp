@@ -2,6 +2,7 @@
 #include "library.hpp"
 #include <QApplication>
 #include <QDateTime>
+#include <QDesktopServices>
 #include <QFileDialog>
 #include <QInputDialog>
 #include <QJsonArray>
@@ -124,6 +125,17 @@ bool Actions::manage(const QString& action, const QString& id) {
         return true;
     }
     if (action == "import") return importOne(file,{});
+    auto screenshots = [](const QString& data) {
+        const auto folder = QDir(data).filePath("Screenshots");
+        if (!QDir().mkpath(folder) || !QDesktopServices::openUrl(QUrl::fromLocalFile(folder)))
+            throw std::runtime_error("Cannot open the screenshots folder.");
+        return false;
+    };
+    if (action == "screenshots" && id.startsWith("file:")) {
+        auto hash = catalog.contentHash(id);
+        if (hash.size() != 64) throw std::runtime_error("Refresh the library.");
+        return screenshots(root.filePath("Data/"+hash));
+    }
     if (action == "show") {
         QProcess explorer;
         explorer.setProgram(qEnvironmentVariable("SystemRoot")+"/explorer.exe");
@@ -136,6 +148,7 @@ bool Actions::manage(const QString& action, const QString& id) {
     auto game = library::load(dir);
     if ("game:"+game.meta["id"].toString() != id || QDir::cleanPath(file) != QDir::cleanPath(game.romPath()))
         throw std::runtime_error("Game changed. Refresh the library.");
+    if (action == "screenshots") return screenshots(game.dataPath());
     auto title = game.meta["title"].toString();
     if (action == "rollback") {
         auto history = game.meta["history"].toArray();
