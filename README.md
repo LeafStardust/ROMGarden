@@ -17,6 +17,8 @@ Open **ROMGarden.exe** in the extracted folder. Opening it again restores and fo
 
 ## Playing from the library
 
+Look for the sprout and gold star on **ROMGarden.exe** and in the tray. **ROMGarden.Player.exe** has a cartridge icon. Running games and their desktop shortcuts use a coloured sprout based on the ROM.
+
 Once the first frame arrives, the library hides to the Windows notification area. Click its tray icon or open ROMGarden.exe again to bring it back. You can then start another game. The library returns automatically after the last game it started closes. Games opened directly or through desktop shortcuts run independently.
 
 Right-click the tray icon to change **Hide library when playing** or **Restore after last game**. These choices are saved in Config/library.ini. When the tray is unavailable the library stays visible. Close the library window or choose **Exit library** to leave games running without automatic return.

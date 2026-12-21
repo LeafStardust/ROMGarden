@@ -72,6 +72,7 @@ public:
 
 int main(int argc, char** argv) {
     QApplication app(argc, argv);
+    app.setWindowIcon(QIcon(":/assets/library.ico"));
     bool smoke = app.arguments().contains("--smoke");
     LibraryInstance instance;
     if (!smoke) {
@@ -157,6 +158,8 @@ int main(int argc, char** argv) {
             QCoreApplication::sendEvent(&view, &press);
         };
         bool ok = !image.isNull() && catalog.games().size() == 4;
+        for (int size : {16, 32, 256})
+            ok &= app.windowIcon().availableSizes().contains(QSize(size, size));
         key(Qt::Key_I);
         ok &= view.rootObject()->property("importing").toBool();
         if (preview) view.grabWindow().save("import.png");

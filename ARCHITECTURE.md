@@ -24,6 +24,10 @@ In v0.3.0 settings opens on the leftmost Saves tab. A profile switch requires a 
 
 ## Visual direction
 
+The library executable, window and tray share a mint pixel sprout with a gold star. The standalone Player executable uses a cartridge with the same sprout. The checked-in Windows icons can be regenerated with `python assets/icons.py`. Normal builds use the ICO files directly.
+
+Running games and their desktop shortcuts keep their own deterministic sprout icons. A future artwork pass should prefer a custom game icon, then an icon derived from local cover art, then the generated sprout.
+
 For v0.4.1, keep the 480 × 344 menu layout in logical units. Rasterize the settings panel to its actual output pixels with Windows GDI+ and composite it over the paused frame without stretching. Keep this independent of gameplay scaling and screenshot capture.
 
 The Player briefly shows device-specific settings and exit shortcuts at launch. This optional hint fades out within four seconds and disappears on gameplay input without delaying boot.

@@ -7,7 +7,6 @@
 #include <QProcess>
 #include <QQuickView>
 #include <QSettings>
-#include <QStyle>
 #include <QSystemTrayIcon>
 #include <QTimer>
 #include <QUuid>
@@ -106,7 +105,7 @@ public:
         menu.addAction("Exit library",qApp,&QApplication::quit);
         tray.setContextMenu(&menu);
         tray.setToolTip("ROMGarden");
-        tray.setIcon(qApp->style()->standardIcon(QStyle::SP_DirIcon));
+        tray.setIcon(qApp->windowIcon());
         connect(&tray,&QSystemTrayIcon::activated,this,[this](auto reason) {
             if (reason == QSystemTrayIcon::Trigger || reason == QSystemTrayIcon::DoubleClick)
                 view.restore();
