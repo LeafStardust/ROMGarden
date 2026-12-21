@@ -264,6 +264,10 @@ struct Player : Host {
                 exitArmed = exitHeld = false;
             }
             if (SDL_GetKeyboardFocus() != window) continue;
+            if (menu.editingCodes && e.type == SDL_EVENT_TEXT_INPUT) {
+                menu.typeCode(e.text.text);
+                continue;
+            }
             if (menu.renaming && e.type == SDL_EVENT_TEXT_INPUT) {
                 menu.typeName(e.text.text);
                 continue;
@@ -315,8 +319,8 @@ struct Player : Host {
             if (exitShortcut(down, SDL_GetTicks())) menu.requestExit(settings, true);
         } else exitArmed = exitHeld = false;
         updateInput(focused, minimized);
-        if (menu.renaming != SDL_TextInputActive(window)) {
-            if (menu.renaming) check(SDL_StartTextInput(window));
+        if ((menu.renaming || menu.editingCodes) != SDL_TextInputActive(window)) {
+            if (menu.renaming || menu.editingCodes) check(SDL_StartTextInput(window));
             else check(SDL_StopTextInput(window));
         }
         return true;

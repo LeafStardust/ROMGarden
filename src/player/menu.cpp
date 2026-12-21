@@ -8,7 +8,7 @@ constexpr const char* pages[] = {"Playback", "Keyboard", "Gamepad", "Saves"};
 constexpr const char* saveRows[] = {"Save state", "Load state",
     "Back up in-game save", "Restore backup", "Switch profile", "Take screenshot", "Open screenshots folder",
     "Create desktop shortcut",
-    "Restart game", "Exit game", "Save and exit"};
+    "Cheat codes", "Restart game", "Exit game", "Save and exit"};
 constexpr const char* options[] = {
     "Fast-forward", "Volume", "Mute", "Display", "Integer scaling", "Pause unfocused",
     "Mute unfocused", "Pause minimized", "Pause on disconnect", "Left stick", "Stick deadzone",
@@ -71,6 +71,7 @@ void Menu::open(const Settings& settings, bool lostPad) {
     active = true;
     pending = action = SaveAction::None;
     renaming = false;
+    cheats = editingCodes = false;
     speedMenu = false;
     target = profile;
     confirmExit = false;
@@ -162,11 +163,31 @@ bool Menu::handleSaves(bool select, bool up, bool down) {
     case 5: action = SaveAction::Screenshot; break;
     case 6: action = SaveAction::OpenScreenshots; break;
     case 7: confirmShortcut = true; break;
-    case 8: confirmRestart = true; break;
-    case 9: confirmExit = true; break;
-    case 10: return true;
+    case 8: action = SaveAction::ReadCodes; break;
+    case 9: confirmRestart = true; break;
+    case 10: confirmExit = true; break;
+    case 11: return true;
     }
     return false;
+}
+
+void Menu::typeCode(std::string_view input) {
+    std::string next;
+    for (unsigned char c : input) {
+        if (c == '\r') c = '\n';
+        if (c == '\n' || c == '+') {
+            if ((!next.empty() && next.back() == '+') || (next.empty() && codeDraft.ends_with('+'))) continue;
+            c = '+';
+        }
+        if (!std::isxdigit(c) && c != '+' && c != '-' && c != ' ' && c != '\t') {
+            notice = "Use hex digits, spaces, hyphens and + only.";
+            return;
+        }
+        if (next.size()+codeDraft.size() >= 4096) { notice = "Code group too long."; return; }
+        next += c == '\t' ? ' ' : char(std::toupper(c));
+    }
+    codeDraft += next;
+    notice.clear();
 }
 
 void Menu::typeName(std::string_view input) {
@@ -315,6 +336,30 @@ bool Menu::handle(const SDL_Event& e) {
     bool back = key == SDL_SCANCODE_ESCAPE || reserved(pad) || key == SDL_SCANCODE_F1 ||
         (pad == SDL_GAMEPAD_BUTTON_LEFT_STICK && draft.leftStickFree());
     bool select = key == SDL_SCANCODE_RETURN || pad == SDL_GAMEPAD_BUTTON_SOUTH;
+    if (cheats) {
+        notice.clear();
+        if (back || pad == SDL_GAMEPAD_BUTTON_EAST) {
+            if (editingCodes) editingCodes = false;
+            else cheats = false;
+        } else if (editingCodes) {
+            if (select) action = SaveAction::WriteCodes;
+            else if (key == SDL_SCANCODE_DELETE || pad == SDL_GAMEPAD_BUTTON_WEST) codeDraft.clear();
+            else if (key == SDL_SCANCODE_BACKSPACE && !codeDraft.empty()) codeDraft.pop_back();
+            else if ((key == SDL_SCANCODE_V && (e.key.mod & SDL_KMOD_CTRL)) || pad == SDL_GAMEPAD_BUTTON_NORTH) {
+                if (auto text = SDL_GetClipboardText()) {
+                    typeCode(text);
+                    SDL_free(text);
+                }
+            }
+        } else if (key == SDL_SCANCODE_UP || pad == SDL_GAMEPAD_BUTTON_DPAD_UP) cheatRow = (cheatRow+2)%3;
+        else if (key == SDL_SCANCODE_DOWN || pad == SDL_GAMEPAD_BUTTON_DPAD_DOWN) cheatRow = (cheatRow+1)%3;
+        else if (select && cheatRow == 0) {
+            editingCodes = true;
+            codeDraft = codes;
+        } else if (select && cheatRow == 1) action = SaveAction::ToggleCodes;
+        else if (select) cheats = false;
+        return false;
+    }
     if (speedMenu) {
         handleSpeed(key,pad,select,back);
         return false;
@@ -619,6 +664,34 @@ void Menu::paint(ui::Canvas& r, SDL_Gamepad* pad) const {
         else r.color(241, 245, 249);
         r.text(float(x), float(y), line);
     };
+    if (cheats) {
+        text(24,18,"Cheat codes   /   Profile " + std::to_string(profile),true);
+        text(380,18,codesEnabled ? "Enabled" : "Off",codesEnabled);
+        const auto& buffer = editingCodes ? codeDraft : codes;
+        auto tail = buffer.size() > 180 ? "..."+buffer.substr(buffer.size()-177) : buffer;
+        if (editingCodes) tail += "_";
+        if (tail.empty()) tail = "No saved codes";
+        for (int i=0; i*48<int(tail.size()); ++i) text(24,54+i*17,tail.substr(i*48,48));
+        if (editingCodes) {
+            text(24,154,"Type or paste codes. Use + between lines.");
+            text(24,180,"Save an empty field to remove all codes.");
+            text(24,205,"Editing switches active codes off.");
+            text(24,232,gamepad ? "Triangle   Paste     Square   Clear" : "Ctrl+V   Paste     Del   Clear     Backspace   Erase");
+        } else {
+            const char* rows[]{"Edit codes",codesEnabled ? "Disable codes" : "Enable for this session","Back"};
+            for (int i=0;i<3;++i) text(24,148+i*23,std::string(cheatRow == i ? "> " : "  ")+rows[i],i == cheatRow);
+            text(24,232,"Back up first. Codes can damage game progress.");
+            text(24,250,"Disabling cannot undo changes already made.");
+        }
+        text(24,278,notice.substr(0,53),true);
+        if (gamepad) {
+            glyph(r,type,SDL_GAMEPAD_BUTTON_SOUTH,24,313);
+            glyph(r,type,SDL_GAMEPAD_BUTTON_EAST,314,313);
+        } else { badge(r,24,313,"Enter"); badge(r,314,313,"Esc"); }
+        text(86,313,editingCodes ? "Save" : "Select");
+        text(364,313,editingCodes ? "Cancel" : "Back");
+        return;
+    }
     if (speedMenu) {
         text(24,20,"Playback   /   Fast-forward",true);
         for (int i = 0; i < 7; ++i) {
@@ -678,7 +751,7 @@ void Menu::paint(ui::Canvas& r, SDL_Gamepad* pad) const {
     if (page == 3) {
         text(24, 72, "Playing   " + std::to_string(profile) + " / " + names[profile], true);
         for (int i = 0; i < int(std::size(saveRows)); ++i) {
-            int y = 94 + i * 16;
+            int y = 92 + i * 15;
             if (row == i) {
                 SDL_FRect bar{18.f, float(y - 4), 444.f, 16.f};
                 r.color(35, 52, 65);
@@ -686,7 +759,7 @@ void Menu::paint(ui::Canvas& r, SDL_Gamepad* pad) const {
                 text(24, y, ">", true);
             }
             text(42, y, saveRows[i], row == i);
-            if (i == 0 || i == 1 || i == 3 || i == 4) text(434, y, ">", row == i);
+            if (i == 0 || i == 1 || i == 3 || i == 4 || i == 8) text(434, y, ">", row == i);
         }
     }
     for (int i = 0; page != 3 && i < resetRow + 2; ++i) {
@@ -867,6 +940,7 @@ void Menu::paint(ui::Canvas& r, SDL_Gamepad* pad) const {
             "Choose a playthrough or rename a profile.",
             "Save the game image without menu graphics.", "View this game's screenshots in File Explorer.",
             "Open this game and profile directly from Windows.",
+            "Edit or enable codes for this profile.",
             "Reboot with the current in-game save.", "Close the Player.",
             "Return to gameplay."};
         text(24,282,help[row],true);

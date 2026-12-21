@@ -105,6 +105,20 @@ void Save::remember() const {
 
 Save::~Save() { CloseHandle(lock); }
 
+std::string Save::cheatCodes() const {
+    const auto path = folder / "cheats.json";
+    if (!fs::exists(path)) return {};
+    auto data = Json::parse(readBytes(path,16384));
+    if (data.at("rom") != game.filename().string() || data.at("profile") != profile)
+        throw std::runtime_error("Cheats belong to another ROM or profile.");
+    return data.at("codes").get<std::string>();
+}
+
+void Save::saveCheats(const std::string& codes) const {
+    atomicWrite(folder/"cheats.json",Json{{"profile",profile},{"rom",game.filename().string()},
+        {"codes",codes}}.dump(2));
+}
+
 std::string Save::profileName(int id) const {
     if (id < 1 || id > 9) throw std::runtime_error("Invalid profile");
     auto dir = game / "Profiles" / (id == 1 ? "default" : std::to_string(id));

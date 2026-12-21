@@ -68,6 +68,8 @@ struct Core::Api {
     ENTRY(get_memory_data);
     ENTRY(get_memory_size);
     ENTRY(run);
+    decltype(&retro_cheat_reset) clearCheats = reinterpret_cast<decltype(&retro_cheat_reset)>(GetProcAddress(module,"retro_cheat_reset"));
+    decltype(&retro_cheat_set) addCheat = reinterpret_cast<decltype(&retro_cheat_set)>(GetProcAddress(module,"retro_cheat_set"));
 #undef ENTRY
 };
 
@@ -114,6 +116,12 @@ Timing Core::load(std::span<const char> rom) {
 }
 
 void Core::run() { api->run(); }
+
+void Core::setCheats(const std::vector<std::string>& lines) {
+    if (!api->clearCheats || !api->addCheat) throw std::runtime_error("Cheats unavailable for this core.");
+    api->clearCheats();
+    for (unsigned i=0; i<lines.size(); ++i) api->addCheat(i,true,lines[i].c_str());
+}
 
 std::string Core::version() const {
     retro_system_info info{};

@@ -2,6 +2,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <span>
+#include <string>
 #include <vector>
 
 enum Button { B, Select, Start, Up, Down, Left, Right, A, L, R, Count };
@@ -22,6 +23,7 @@ public:
     Core& operator=(const Core&) = delete;
     Timing load(std::span<const char> rom);
     void run();
+    void setCheats(const std::vector<std::string>& lines);
     std::span<char> saveRam();
     std::vector<char> snapshot();
     bool loadState(std::span<const char> bytes);

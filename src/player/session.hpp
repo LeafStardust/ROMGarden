@@ -2,6 +2,7 @@
 #include "player.hpp"
 #include "save.hpp"
 #include "shortcut.hpp"
+#include "cheats.hpp"
 #include <memory>
 #include <utility>
 #include <chrono>
@@ -22,7 +23,29 @@ struct Session {
         auto action = std::exchange(menu.action, SaveAction::None);
         bool restart = false;
         try {
-            if (action == SaveAction::Shortcut) {
+            if (action == SaveAction::ReadCodes) {
+                menu.codes = save->cheatCodes();
+                menu.cheatRow = 0;
+                menu.cheats = true;
+            } else if (action == SaveAction::WriteCodes) {
+                std::string codes;
+                if (!menu.codeDraft.empty()) {
+                    for (const auto& line : cheatLines(menu.codeDraft,rom.size()>0xb2 && uint8_t(rom[0xb2])==0x96)) {
+                        if (!codes.empty()) codes += '+';
+                        codes += line;
+                    }
+                }
+                save->saveCheats(codes);
+                if (menu.codesEnabled) core->setCheats({});
+                menu.codesEnabled = menu.editingCodes = false;
+                menu.codes = codes;
+                menu.notice = codes.empty() ? "Codes removed." : "Saved. Enable codes to apply them.";
+            } else if (action == SaveAction::ToggleCodes) {
+                if (menu.codesEnabled) core->setCheats({});
+                else core->setCheats(cheatLines(menu.codes,rom.size()>0xb2 && uint8_t(rom[0xb2])==0x96));
+                menu.codesEnabled = !menu.codesEnabled;
+                menu.notice = menu.codesEnabled ? "Sent to core. Check the effect in-game." : "Codes disabled.";
+            } else if (action == SaveAction::Shortcut) {
                 shortcuts::create(shortcuts::desktop(), romPath, game, save->profile);
                 menu.notice = "Desktop shortcut created for this profile.";
             } else if (action == SaveAction::Restart) {
@@ -99,6 +122,8 @@ struct Session {
             core.reset();
             core = std::make_unique<Core>(dll, player);
             core->load(rom);
+            menu.codesEnabled = false;
+            menu.codes.clear();
             save->restore(core->saveRam());
             menu.profile = menu.target = save->profile;
             menu.backups.clear();
