@@ -25,7 +25,7 @@ struct Menu {
     int profile = 1, target = 1, slot = 0, backupIndex = 0;
     std::vector<std::string> backups;
     std::array<std::string, 10> stateTimes{}, names{};
-    bool renaming{}, lowercase{}, confirmSwitch{};
+    bool renaming{}, lowercase{}, confirmSwitch{}, confirmState{};
     bool speedMenu{};
     int speedRow{};
     void handleSpeed(SDL_Scancode key, SDL_GamepadButton pad, bool select, bool back);

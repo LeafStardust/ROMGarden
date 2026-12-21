@@ -48,6 +48,7 @@ struct Player : Host {
     bool previewing{};
     bool exitArmed{}, exitHeld{};
     Uint64 exitStart{};
+    static constexpr Uint64 exitDuration = 1000;
 
     Uint64 shotUntil{};
     bool shotSaved{};
@@ -60,7 +61,25 @@ struct Player : Host {
             exitHeld = true;
             exitStart = now;
         }
-        return exitArmed && exitHeld && now - exitStart >= 1000;
+        return exitArmed && exitHeld && now - exitStart >= exitDuration;
+    }
+
+    void drawExitHold(Uint64 now) {
+        if (!exitHeld || now < exitStart) return;
+        const float progress = std::min(1.f,float(now-exitStart)/exitDuration);
+        SDL_FRect box{float(width)/2-50,float(height)-27,100,22};
+        SDL_SetRenderDrawColor(renderer,16,21,31,255);
+        SDL_RenderFillRect(renderer,&box);
+        SDL_SetRenderDrawColor(renderer,241,245,249,255);
+        SDL_RenderDebugText(renderer,box.x+25,box.y+7,"Hold exit");
+        for (int i=0; i<64; ++i) {
+            const float angle = i * 6.2831853f/64;
+            if (i < progress*64) SDL_SetRenderDrawColor(renderer,133,224,178,255);
+            else SDL_SetRenderDrawColor(renderer,70,84,105,255);
+            SDL_FRect dot{box.x+11+7*SDL_sinf(angle),box.y+10-7*SDL_cosf(angle),2,2};
+            SDL_RenderFillRect(renderer,&dot);
+        }
+        SDL_SetRenderDrawColor(renderer,0,0,0,255);
     }
 
     bool presentation() {
@@ -142,6 +161,7 @@ struct Player : Host {
             SDL_RenderDebugText(renderer, 4, bar.y + 4, shotSaved ? "Screenshot saved" : "Screenshot failed");
             SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
         }
+        if (exitHeld) drawExitHold(SDL_GetTicks());
         if (!SDL_RenderPresent(renderer)) failed = true;
     }
 
@@ -326,10 +346,14 @@ struct Player : Host {
         auto keys = SDL_GetKeyboardState(nullptr);
         bool down = (settings.speedKey != SDL_SCANCODE_UNKNOWN && keys[settings.speedKey]) ||
             padDown(settings.speedPad);
-        speed.update(focused && !minimized && !paused && !testing && !suppress, down, settings.toggleSpeed);
+        // Pause the toggle with the menu. Track the button across resume so
+        // a held input cannot toggle again or leak into gameplay.
+        if (settings.toggleSpeed && focused && !minimized && (menu.active || suppress))
+            speed.held = down;
+        else speed.update(focused && !minimized && !paused && !testing && !suppress, down, settings.toggleSpeed);
         if (speed.active) hint.dismissed = true;
-        float rate = speed.active && settings.speedAudio && settings.speedSteps ? settings.speedSteps / 2.f : 1.f;
-        if (speed.active && rate == 1.f) state.gain = 0;
+        float rate = !paused && speed.active && settings.speedAudio && settings.speedSteps ? settings.speedSteps / 2.f : 1.f;
+        if (!paused && speed.active && rate == 1.f) state.gain = 0;
         if (stream && rate != audioRate) {
             check(SDL_ClearAudioStream(stream));
             check(SDL_SetAudioStreamFrequencyRatio(stream, rate));
