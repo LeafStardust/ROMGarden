@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(ROMGarden VERSION 0.8.0 LANGUAGES CXX)
+project(ROMGarden VERSION 0.9.0 LANGUAGES CXX)
 enable_language(RC)
 include(FetchContent)
 include(ExternalProject)

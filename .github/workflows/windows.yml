@@ -12,16 +12,17 @@ jobs:
       - run: cmake --build build --config Release
       - run: ctest --test-dir build -C Release --output-on-failure
       - run: cmake --install build --config Release --prefix dist
-      - name: Exercise packaged Player with generated fixtures
-        shell: powershell
-        run: .\tests\smoke.ps1 dist
-      - name: Exercise packaged library with temporary data
+      - name: Measure frame pacing with the generated GBA program
         shell: powershell
         run: |
-          $env:QT_QPA_PLATFORM = "offscreen"
-          $env:QT_QUICK_BACKEND = "software"
-          .\dist\ROMGarden.exe --smoke | Out-Host
+          $env:SDL_VIDEODRIVER = "dummy"
+          $env:SDL_AUDIODRIVER = "dummy"
+          $env:SDL_RENDER_DRIVER = "software"
+          .\build\Release\player_tests.exe --benchmark
           exit $LASTEXITCODE
+      - name: Exercise packaged Player and library without SDK paths
+        shell: powershell
+        run: .\tests\portable.ps1 dist
       - uses: actions/upload-artifact@v4
         with:
           name: ROMGarden-Windows-x64
