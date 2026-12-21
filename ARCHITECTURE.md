@@ -133,8 +133,11 @@ Open a pull request to main. Build, test and package a portable Windows artifact
 | v0.5.0 | Browse the Qt library and rebuild its index. |
 | v0.6.0 | Import, patch, update and roll back a game without losing saves. |
 | v0.7.0 | Launch from the library and verify tray, exit, failure and multiple-instance behaviour. |
+| v0.7.1 | Add a Recycle Bin beside Refresh for existing Removed entries. Show per-game and total storage, restore games, delete individual entries permanently or empty the bin. |
 | v0.8.0 | Refine artwork, controller navigation and visual consistency. |
 | v0.9.0 | Test compatibility, recovery, offline operation and performance on clean Windows systems. |
 | v1.0.0 | Publish a stable portable Windows x64 build. |
+
+For v0.7.1, confirm permanent deletion and identify affected saves and backups. Limit deletion to verified removed entries. Preserve imported source files and shared loose-game progress. Never overwrite an entry on restore or purge automatically.
 
 Keep each milestone runnable. Use authorized test fixtures in CI and personal ROMs only in local playtests. Detailed layouts and additional platforms are deferred.
