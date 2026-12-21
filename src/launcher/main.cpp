@@ -54,8 +54,10 @@ public:
     void dispatch(QQuickView& view, SDL_Gamepad* device, Uint64 now = SDL_GetTicks()) {
         auto down = [&](SDL_GamepadButton b) { return SDL_GetGamepadButton(device,b); };
         constexpr Uint64 duration = 2000;
-        const int l2 = SDL_GetGamepadAxis(device, SDL_GAMEPAD_AXIS_LEFT_TRIGGER);
-        if (l2 > (exitStart || exitBlocked ? 8000 : 16000)) {
+        const bool touch = SDL_GamepadHasButton(device, SDL_GAMEPAD_BUTTON_TOUCHPAD);
+        view.rootObject()->setProperty("hasTouchpad",touch);
+        if (touch ? down(SDL_GAMEPAD_BUTTON_TOUCHPAD) :
+            SDL_GetGamepadAxis(device,SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) > (exitStart || exitBlocked ? 8000 : 16000)) {
             held = true;
             direction = 0;
             if (exitBlocked) return;
@@ -78,7 +80,8 @@ public:
         int x = SDL_GetGamepadAxis(device, SDL_GAMEPAD_AXIS_LEFTX);
         int y = SDL_GetGamepadAxis(device, SDL_GAMEPAD_AXIS_LEFTY);
         int key = 0;
-        if (down(SDL_GAMEPAD_BUTTON_DPAD_LEFT) || x < -20000) key = Qt::Key_Left;
+        if (SDL_GetGamepadAxis(device, SDL_GAMEPAD_AXIS_LEFT_TRIGGER) > (held ? 8000 : 16000)) key = Qt::Key_I;
+        else if (down(SDL_GAMEPAD_BUTTON_DPAD_LEFT) || x < -20000) key = Qt::Key_Left;
         else if (down(SDL_GAMEPAD_BUTTON_DPAD_RIGHT) || x > 20000) key = Qt::Key_Right;
         else if (down(SDL_GAMEPAD_BUTTON_DPAD_UP) || y < -20000) key = Qt::Key_Up;
         else if (down(SDL_GAMEPAD_BUTTON_DPAD_DOWN) || y > 20000) key = Qt::Key_Down;
@@ -90,7 +93,7 @@ public:
         else if (down(SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER)) key = Qt::Key_E;
         else if (down(SDL_GAMEPAD_BUTTON_BACK)) key = Qt::Key_F;
         else if (down(SDL_GAMEPAD_BUTTON_LEFT_STICK)) key = Qt::Key_B;
-        else if (down(SDL_GAMEPAD_BUTTON_RIGHT_STICK)) key = Qt::Key_I;
+        else if (down(SDL_GAMEPAD_BUTTON_RIGHT_STICK)) key = Qt::Key_S;
         else if (down(SDL_GAMEPAD_BUTTON_START)) key = Qt::Key_F5;
         const bool arrow = key == Qt::Key_Left || key == Qt::Key_Right ||
                            key == Qt::Key_Up || key == Qt::Key_Down;
@@ -351,6 +354,12 @@ int main(int argc, char** argv) {
         for (auto axis : {SDL_GAMEPAD_AXIS_LEFT_TRIGGER, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER}) {
             SDL_SetJoystickVirtualAxis(joystick,axis,32767);
             sample();
+            if (axis == SDL_GAMEPAD_AXIS_LEFT_TRIGGER) {
+                ok &= view.rootObject()->property("importing").toBool();
+                key(Qt::Key_Escape);
+                sample();
+                ok &= !view.rootObject()->property("importing").toBool();
+            }
             SDL_SetJoystickVirtualAxis(joystick,axis,-32768);
             sample();
             ok &= view.rootObject()->property("platform").toInt() == 1;
@@ -382,8 +391,10 @@ int main(int argc, char** argv) {
         move(-30000,501,2);
         move(-30000,901,1);
         move(0,902,1);
-        auto holdL2 = [&](bool pressed, Uint64 time) {
-            SDL_SetJoystickVirtualAxis(joystick, SDL_GAMEPAD_AXIS_LEFT_TRIGGER, pressed ? 32767 : -32768);
+        auto holdExit = [&](bool pressed, Uint64 time) {
+            if (SDL_GamepadHasButton(pad,SDL_GAMEPAD_BUTTON_TOUCHPAD))
+                SDL_SetJoystickVirtualButton(joystick,SDL_GAMEPAD_BUTTON_TOUCHPAD,pressed);
+            else SDL_SetJoystickVirtualAxis(joystick, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, pressed ? 32767 : -32768);
             SDL_UpdateGamepads();
             controller.dispatch(view,pad,time);
         };
@@ -488,21 +499,24 @@ int main(int argc, char** argv) {
               catalog.games().value(index()).toMap()["id"].toString() == selected &&
               grid->property("contentY").toDouble() > 0;
         if (preview) view.grabWindow().save("scrolled.png");
-        holdL2(true,100);
-        holdL2(true,1100);
+        holdExit(true,10);
+        holdExit(false,70);
+        ok &= !view.rootObject()->property("importing").toBool();
+        holdExit(true,100);
+        holdExit(true,1100);
         ok &= progress() == 0.5 && view.isVisible();
         if (preview) view.grabWindow().save("exit.png");
-        holdL2(false,1200);
+        holdExit(false,1200);
         ok &= progress() == 0 && view.rootObject()->property("platform").toInt() == 0;
-        holdL2(true,1300);
+        holdExit(true,1300);
         controller.reset(view);
-        holdL2(true,3500);
+        holdExit(true,3500);
         ok &= progress() == 0 && view.isVisible();
-        holdL2(false,3600);
-        holdL2(true,3700);
-        holdL2(true,5699);
+        holdExit(false,3600);
+        holdExit(true,3700);
+        holdExit(true,5699);
         ok &= view.isVisible();
-        holdL2(true,5700);
+        holdExit(true,5700);
         if (view.isVisible()) { qWarning("Exit did not close the window"); ok = false; }
         SDL_CloseGamepad(pad);
         SDL_DetachVirtualJoystick(id);

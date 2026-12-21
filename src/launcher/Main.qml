@@ -10,6 +10,7 @@ Rectangle {
     property int section: 0
     property int platform: 0
     property bool controller: false
+    property bool hasTouchpad: true
     property bool list: false
     property bool platformOpen: false
     property int highlighted: 0
@@ -139,6 +140,7 @@ Rectangle {
         case Qt.Key_Return: case Qt.Key_Enter: if (game) details = !details; break
         case Qt.Key_F: star(); break
         case Qt.Key_I: importing = true; break
+        case Qt.Key_S: if (game && game.available) actions.run("screenshots",game.id,""); break
         case Qt.Key_B: bin.open(); break
         case Qt.Key_V: list = !list; break
         case Qt.Key_F5: rebuild(); break
@@ -162,6 +164,23 @@ Rectangle {
         font.pixelSize: 15
         textFormat: Text.PlainText
         elide: Text.ElideRight
+    }
+    component PadHint: Rectangle {
+        required property string symbol
+        visible: root.controller
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: -15; z: 3; width: 28; height: 20; radius: 6
+        color: "#15272a"; border.color: "#42665e"
+        Label {
+            anchors.centerIn: parent; color: root.mint
+            text: symbol === "□" ? "" : symbol
+            font.pixelSize: symbol.length === 1 ? 16 : 12
+            font.weight: Font.DemiBold
+        }
+        Rectangle {
+            visible: symbol === "□"; anchors.centerIn: parent
+            width: 12; height: 12; color: "transparent"; border.color: root.mint
+        }
     }
     component Button: Rectangle {
         id: btn
@@ -253,24 +272,21 @@ Rectangle {
     }
     Button {
         id: importButton
+        PadHint { symbol: "L2" }
         x: 238; y: 25; width: 90; selected: true; caption: "Import"
         onClicked: root.importing = true
     }
-    Label {
-        anchors.left: importButton.right; anchors.leftMargin: 8
-        anchors.verticalCenter: importButton.verticalCenter
-        visible: root.controller; text: "R3"; color: root.mint
-    }
     Button {
-        x: 366; y: 25; width: 40; z: 2
+        x: 340; y: 25; width: 40; z: 2
+        PadHint { symbol: "R3" }
         enabled: !!root.game && root.game.available
         opacity: enabled ? 1 : 0.45
-        tip: "Open screenshots for the selected game"
+        tip: "Open screenshots (S)"
         onClicked: actions.run("screenshots",root.game.id,"")
         Rectangle {
-            anchors.centerIn: parent; width: 21; height: 15; radius: 3
+            anchors.centerIn: parent; anchors.verticalCenterOffset: 1; width: 22; height: 16; radius: 3
             color: "transparent"; border.width: 2; border.color: "#dce6f2"
-            Rectangle { anchors.horizontalCenter: parent.horizontalCenter; y: -3; width: 9; height: 4; radius: 1; color: "#dce6f2" }
+            Rectangle { anchors.horizontalCenter: parent.horizontalCenter; y: -2; width: 10; height: 4; radius: 1; color: "#dce6f2" }
             Rectangle { anchors.centerIn: parent; width: 8; height: 8; radius: 4; color: "transparent"; border.width: 2; border.color: "#dce6f2" }
         }
     }
@@ -290,14 +306,10 @@ Rectangle {
             Keys.onEscapePressed: { clear(); root.forceActiveFocus() }
         }
     }
-    Label {
-        anchors.right: binButton.left; anchors.rightMargin: 8
-        anchors.verticalCenter: binButton.verticalCenter
-        visible: root.controller; text: "L3"; color: root.mint
-    }
     Button {
         id: binButton
-        anchors.right: refreshButton.left; anchors.rightMargin: 40
+        PadHint { symbol: "L3" }
+        anchors.right: refreshButton.left; anchors.rightMargin: 12
         y: 25; z: 2; width: 40
         tip: "Recycle Bin (B)"
         onClicked: bin.open()
@@ -315,23 +327,13 @@ Rectangle {
     }
     Button {
         id: refreshButton
+        PadHint { symbol: "☰"; Accessible.name: "Options" }
         x: parent.width-width-32; y: 25; z: 2
         width: 130
         caption: root.refreshText || "Refresh library"
         selected: root.refreshText !== ""
         tip: "Rescan local games and artwork (F5)"
         onClicked: root.rebuild()
-    }
-    Column {
-        visible: root.controller
-        anchors.right: refreshButton.left; anchors.rightMargin: 10
-        anchors.verticalCenter: refreshButton.verticalCenter
-        spacing: 3
-        Accessible.name: "Options"
-        Repeater {
-            model: 3
-            Rectangle { width: 16; height: 2; radius: 1; color: root.mint }
-        }
     }
     Rectangle { y: 86; width: parent.width; height: 1; color: "#273244" }
     Row {
@@ -348,18 +350,10 @@ Rectangle {
     }
     Row {
         id: tools
-        Item {
-            visible: root.controller
-            width: 28; height: 36
-            Rectangle {
-                anchors.centerIn: parent
-                width: 14; height: 14; radius: 1
-                color: "transparent"; border.color: root.mint
-            }
-        }
         anchors.right: parent.right; anchors.rightMargin: 32; y: 112; spacing: 6; z: 1
         Button {
             id: platformButton
+            PadHint { symbol: "□" }
             tip: "Filter by platform (P)"
             width: 158; caption: root.systems[root.platform] + "     "
             selected: root.platformOpen || root.platform !== 0
@@ -369,14 +363,8 @@ Rectangle {
             }
             onClicked: root.openPlatforms()
         }
-        Label {
-            visible: root.controller
-            height: 36; width: 28; verticalAlignment: Text.AlignVCenter
-            horizontalAlignment: Text.AlignHCenter
-            text: "△"; color: root.mint; font.pixelSize: 19
-        }
-        ViewButton { rows: false }
-        ViewButton { rows: true }
+        ViewButton { rows: false; PadHint { symbol: "△"; visible: root.controller && root.list } }
+        ViewButton { rows: true; PadHint { symbol: "△"; visible: root.controller && !root.list } }
     }
     Item {
         visible: root.platformOpen; anchors.fill: parent; z: 4
@@ -561,7 +549,7 @@ Rectangle {
         Label {
             visible: root.controller && !root.platformOpen
             color: root.quiet
-            text: "Favourite     ×   Details     Hold L2   Exit"
+            text: "Favourite     ×   Details     Hold " + (root.hasTouchpad ? "touchpad" : "RT") + "   Exit"
         }
     }
     Rectangle {
@@ -569,7 +557,7 @@ Rectangle {
         visible: root.exitProgress > 0
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom; anchors.bottomMargin: 18
-        width: 206; height: 64; radius: 12
+        width: 264; height: 64; radius: 12
         color: "#10151f"; border.color: "#40516a"
         Canvas {
             id: exitRing
@@ -591,7 +579,7 @@ Rectangle {
                 ctx.stroke()
             }
         }
-        Label { x: 70; y: 10; text: "Hold L2 to exit"; font.weight: Font.DemiBold }
+        Label { x: 70; y: 10; text: root.hasTouchpad ? "Hold touchpad to exit" : "Hold RT to exit"; font.weight: Font.DemiBold }
         Label { x: 70; y: 34; text: "Release to cancel"; color: root.quiet; font.pixelSize: 13 }
     }
     DropArea {

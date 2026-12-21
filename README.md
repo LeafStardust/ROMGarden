@@ -13,8 +13,10 @@ Open **ROMGarden.exe** in the extracted folder. Opening it again restores and fo
 | Favourite, grid/list | F, V | Create, Triangle |
 | Previous / next platform | Page Up / Page Down | Square, then D-pad and Cross |
 | Open platform dropdown, refresh | P, F5 | Square, Options |
+| Import | I | L2 |
+| Selected game screenshots | S | R3 |
 | Open Recycle Bin | B | L3 |
-| Exit library | Alt+F4 | Hold L2 for two seconds until the ring fills. Release early to cancel. |
+| Exit library | Alt+F4 | Hold the touchpad (RT without a touchpad) for two seconds until the ring fills. Release early to cancel. |
 | Search titles | / then type, Enter to finish | Use a keyboard |
 
 Hold the D-pad or left stick to scroll. Direction changes take effect without returning the stick to centre. Release held inputs after switching back to the library. Refresh keeps the selected game when it is still listed.
@@ -50,7 +52,7 @@ Both deletion actions start with Cancel selected. Confirmed deletion bypasses th
 
 ## Import and manage a game
 
-Choose **Import** (I or R3), then **Import ROM**, **Apply patch to a base ROM** or **Scan folder**. You can also drop one local file or folder on the library. Folder scans review supported files at the top level individually. Use the keyboard or mouse in file and confirmation dialogs. Cancel stops the remaining scan.
+Choose **Import** (I or L2), then **Import ROM**, **Apply patch to a base ROM** or **Scan folder**. You can also drop one local file or folder on the library. Folder scans review supported files at the top level individually. Use the keyboard or mouse in file and confirmation dialogs. Cancel stops the remaining scan.
 
 - Import copies the game into a new folder with a permanent ID. It leaves the source untouched. A loose file beside the launcher will still appear as a separate card. Confirm duplicate titles or identical files only when you want another entry. If the Player has matching progress, you can copy it or start fresh. Close the game first.
 - Select the **Managed** card and choose **Play**. Use **Show active ROM** to locate the file for direct startup. The managed game has independent profiles, saves and screenshots. Playing the original file still uses the original progress.
@@ -101,7 +103,7 @@ Existing desktop shortcuts keep their previous icons. To update one, remove only
 | Pause and configure | F1 | Touchpad click or unassigned RT on controllers without a touchpad |
 | Take screenshot | F12 | Right-stick click (R3) |
 | Fast-forward | Hold Space | Hold L3 (left stick click) |
-| Exit during gameplay | Esc | Hold L2 for one second |
+| Exit during gameplay | Esc | Hold the touchpad for one second (free RT without a touchpad) |
 
 ## Fast-forward and direct shortcuts
 
@@ -123,7 +125,7 @@ For four seconds at launch, a hint in the lower-right corner shows settings, exi
 
 Press **F1** during gameplay. The game pauses. Prompts follow the last input. Switch pages with Shift+Tab and Tab or L1 and R1. Use arrows, the D-pad or the left stick to move and adjust. Enter or × selects a row. **Save and exit** (Esc or ○) closes settings and resumes gameplay. Closing the window discards unapplied settings.
 
-A progress ring fills during the one-second controller exit hold. Release early to cancel. **Exit game** and both gameplay shortcuts ask for confirmation. Press Enter or × to close the Player. Esc or ○ cancels back to the game or the settings page you came from. On Keyboard and Gamepad, remap the shortcut to an unused key, button or trigger. **Exit game (hold)** requires a one-second hold on the controller. Reset the page to restore Esc or L2. Save in-game first, as closing only writes existing save RAM.
+A progress ring fills during the one-second controller exit hold. Tap and release within 350 ms to open Settings. Release after that but before the ring fills to cancel. **Exit game** and both gameplay shortcuts ask for confirmation. Press Enter or × to close the Player. Esc or ○ cancels back to the game or the settings page you came from. On Keyboard and Gamepad, remap the shortcut to an unused key, button or trigger. **Exit game (hold)** requires a one-second hold on the controller. Reset the page to restore Esc or touchpad hold. The default Player layout leaves L2 free. Older L2 exit bindings move to the touchpad once. Gameplay remaps are preserved. Save in-game first, as closing only writes existing save RAM.
 
 - **Playback** starts at 70% volume. Adjust in 5% steps or mute. Choose a resizable window or borderless fullscreen at desktop resolution. Earlier borderless and fullscreen preferences both open in borderless fullscreen. Integer scaling uses whole pixels. Background play and sound continue by default. Minimizing pauses playback. You can change these behaviors independently.
 - **Keyboard** and **Gamepad** each map one input per action. Select an action, then press its new key or button. Reusing a binding swaps the two actions. Esc or a settings shortcut cancels capture. Menu controls stay fixed. Adjust left-stick movement and deadzone on Playback.
