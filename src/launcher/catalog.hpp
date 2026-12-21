@@ -14,7 +14,8 @@ public:
     QVariantList games() const { return results; }
     QString status() const { return message; }
     Q_INVOKABLE void filter(QString text, QString platform, int section);
-    Q_INVOKABLE void rebuild();
+    Q_INVOKABLE bool rebuild();
+    void removeGame(const QString& id);
     Q_INVOKABLE void favourite(const QString& id);
     QString path(const QString& id) const { return paths.value(id); }
     QString duplicate(const QString& title, const QString& hash, const QString& ignore = {}) const;

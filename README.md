@@ -28,9 +28,12 @@ Play boots normally. Use the Player menu to change profiles or load a state. Ope
 
 ## Remove a game from the library
 
-There is no in-app removal command yet. Close the game first. For a loose ROM, use **Show ROM** and move the file out of the folder beside ROMGarden.exe. Leave Data in place to keep progress.
+Close the game. Open its card, choose **Remove from library**, then **Move to Removed**. Cancel is selected first. Each removal gets a separate folder under **Removed** beside ROMGarden.exe. This frees no disk space.
 
-For a managed game, choose **Show active ROM** to identify the entry. Move the entire **Library/<game folder>** outside Library, including game.json, Game and Backups. Moving only the active ROM breaks the entry. Keep the folder intact to preserve saves and version history. Choose **Refresh library** after moving it. To restore it, move the folder back without overwriting another entry and refresh again.
+- For a managed game the entire game folder moves, including saves, states and backups. Its original import source stays in place. Restore the folder containing game.json to **Library**.
+- For a loose game the ROM itself moves. Progress stays in **Data**. Restore the ROM beside ROMGarden.exe.
+
+Restore without overwriting another entry, then choose **Refresh library**. The button reports success or failure. Shortcuts to moved files will not work until their original paths are restored.
 
 ## Import and manage a game
 

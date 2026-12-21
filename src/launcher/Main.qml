@@ -18,18 +18,22 @@ Rectangle {
     property bool details: false
     property bool importing: false
     property real exitProgress: 0
-    function dismiss() { details = false; importing = false }
+    property string removalId: ""
+    readonly property bool removing: removalId !== ""
+    function dismiss() { removalId = ""; details = false; importing = false }
     property int choice: 0
     property bool managed: !!game && game.source === "Managed"
-    property var commands: importing ? [["Import ROM","import"],["Apply patch to a base ROM","patched"],["Scan folder","folder"]] :
+    property var commands: removing ? [["Cancel","cancel"],["Move to Removed","remove"]] :
+        importing ? [["Import ROM","import"],["Apply patch to a base ROM","patched"],["Scan folder","folder"]] :
         managed ? [["Play","play"],["Show active ROM","show"],["Update ROM","update"],["Apply patch","patch"],["Roll back","rollback"],
-                   ["Rename","rename"],["Change cover","cover"],["Toggle favourite","star"]] :
-                  [["Play","play"],["Import a managed copy","import"],["Show ROM","show"],["Toggle favourite","star"]]
+                   ["Rename","rename"],["Change cover","cover"],["Toggle favourite","star"],["Remove from library","askRemove"]] :
+                  [["Play","play"],["Import a managed copy","import"],["Show ROM","show"],["Toggle favourite","star"],["Remove from library","askRemove"]]
     function perform(action, url) {
         if (action === "cancel") { dismiss(); return }
         let id = importing || action === "drop" || !game ? "" : game.id
-        details = false
-        importing = false
+        if (action === "askRemove") { removalId = id; choice = 0; return }
+        if (action === "remove" && (!removing || id !== removalId)) { dismiss(); return }
+        dismiss()
         if (action === "star") { star(); return }
         if (action === "play") { sessions.play(id); root.forceActiveFocus(); return }
         if (actions.run(action,id,url || "")) {
@@ -39,7 +43,8 @@ Rectangle {
         }
         root.forceActiveFocus()
     }
-    onDetailsChanged: choice = 0
+    onDetailsChanged: { choice = 0; if (!details) removalId = "" }
+    onGameChanged: if (removing && (!game || game.id !== removalId)) dismiss()
     onImportingChanged: choice = 0
     property var systems: ["All platforms", "GB", "GBC", "GBA"]
     property var game: grid.currentItem ? grid.currentItem.modelData : null
@@ -57,7 +62,23 @@ Rectangle {
         grid.currentIndex = Math.min(grid.count - 1, i)
         details = false
     }
-    function rebuild() { catalog.rebuild(); update() }
+    property string refreshText: ""
+    function rebuild() {
+        if (refreshDelay.running) return
+        resetRefresh.stop()
+        refreshText = "Refreshing…"
+        refreshDelay.start()
+    }
+    Timer {
+        id: refreshDelay
+        interval: 60
+        onTriggered: {
+            root.refreshText = catalog.rebuild() ? "Refreshed" : "Refresh failed"
+            root.update()
+            resetRefresh.start()
+        }
+    }
+    Timer { id: resetRefresh; interval: 1800; onTriggered: root.refreshText = "" }
     Keys.onPressed: event => {
         if (event.nativeScanCode) controller = false
         if (platformOpen) {
@@ -71,7 +92,7 @@ Rectangle {
             return
         }
         if (details || importing) {
-            let count = commands.length + 1
+            let count = commands.length + (removing ? 0 : 1)
             switch (event.key) {
             case Qt.Key_Escape: dismiss(); break
             case Qt.Key_Down: choice = (choice+1)%count; break
@@ -79,7 +100,7 @@ Rectangle {
             case Qt.Key_Return: case Qt.Key_Enter:
                 if (!event.isAutoRepeat) perform(choice === commands.length ? "cancel" : commands[choice][1])
                 break
-            case Qt.Key_F: if (details) star(); break
+            case Qt.Key_F: if (details && !removing) star(); break
             }
             event.accepted = true
             return
@@ -229,8 +250,10 @@ Rectangle {
     Button {
         id: refreshButton
         x: parent.width-width-32; y: 25; z: 2
-        caption: "Refresh library"
-        tip: "Refresh library (F5 / Options). Rescan local games and artwork."
+        width: 130
+        caption: root.refreshText || "Refresh library"
+        selected: root.refreshText !== ""
+        tip: "Rescan local games and artwork (F5)"
         onClicked: root.rebuild()
     }
     Column {
@@ -512,12 +535,13 @@ Rectangle {
         anchors.fill: parent; color: "#bb080c14"
         MouseArea { anchors.fill: parent; onClicked: root.dismiss() }
         Rectangle {
-            anchors.centerIn: parent; width: 520; height: 194 + 42*root.commands.length
+            readonly property int step: root.commands.length > 8 && root.height < 600 ? 37 : 42
+            anchors.centerIn: parent; width: 520; height: (root.removing ? 156 : 194) + step*root.commands.length
             radius: 14; color: "#1b2533"; border.color: "#34465c"
             MouseArea { anchors.fill: parent }
             Label {
                 x: 28; y: 20; color: root.mint
-                text: root.importing ? "ROMGARDEN   /   LIBRARY" : root.game ? root.game.platform + "   /   " + root.game.source : ""
+                text: root.removing ? "REMOVE FROM LIBRARY?" : root.importing ? "ROMGARDEN   /   LIBRARY" : root.game ? root.game.platform + "   /   " + root.game.source : ""
             }
             Label {
                 x: 28; y: 50; width: 464; font.pixelSize: 21; font.weight: Font.DemiBold
@@ -525,12 +549,13 @@ Rectangle {
             }
             Label {
                 x: 28; y: 86; width: 464; color: root.quiet
-                text: root.importing ? "Import a copy. Your original files stay where they are." :
+                text: root.removing ? (root.managed ? "Move the game folder, saves and backups to Removed." : "Move this ROM to Removed. Saves stay in Data.") :
+                      root.importing ? "Import a copy. Your original files stay where they are." :
                       root.game && root.game.available ? "Play starts the game with your last selected profile." : "ROM file missing"
             }
             Column {
                 objectName: "menuRows"
-                x: 28; y: 124; spacing: 6
+                x: 28; y: 124; spacing: parent.step - 36
                 Repeater {
                     model: root.commands
                     Button {
@@ -545,6 +570,7 @@ Rectangle {
             }
             Button {
                 x: 28; y: parent.height-54; width: 464; caption: "Close"
+                visible: !root.removing
                 selected: root.choice === root.commands.length
                 onHovered: root.choice = root.commands.length
                 onClicked: root.dismiss()

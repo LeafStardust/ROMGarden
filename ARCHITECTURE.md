@@ -52,6 +52,8 @@ Use C++20, CMake and GitHub Actions on Windows x64. The library uses Qt 6.8.3 Qu
 
 ### Launch and exit
 
+Library removal in v0.7.0 is reversible. Confirming moves the managed entry or loose ROM into a unique subfolder of Removed on the same volume. Check identity, content and game locks first. Preserve managed save and version history together and leave loose progress in Data. Restoration is manual. Permanent deletion is outside this action.
+
 In v0.7.0, Play resolves the selected catalog ID to the active ROM path. The detached Player checks the managed revision and locks the last selected profile as it does for direct launches. A per-launch Windows event signals the first rendered frame. The library tracks only its own child process handles, stops controller polling while hidden and stores both tray preferences in Config/library.ini. Closing the library releases monitoring handles without terminating games. Reopening the library does not attach to existing games. Explicit Resume, passing IDs across processes and persistent session reconciliation remain proposals.
 
 In v0.5.0 each portable directory has one library window per Windows session. Reopening the launcher restores and focuses that window. Player processes remain independent.

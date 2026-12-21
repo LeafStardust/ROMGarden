@@ -70,6 +70,10 @@ bool Actions::importOne(const QString& source, const QString& patch) {
 bool Actions::manage(const QString& action, const QString& id) {
     auto file = catalog.path(id);
     if (file.isEmpty()) throw std::runtime_error("Game unavailable. Refresh the library.");
+    if (action == "remove") {
+        catalog.removeGame(id);
+        return true;
+    }
     if (action == "import") return importOne(file,{});
     if (action == "show") {
         QProcess explorer;

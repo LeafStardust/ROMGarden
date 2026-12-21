@@ -208,6 +208,14 @@ int main(int argc, char** argv) {
         ok &= view.rootObject()->property("details").toBool();
         ok &= view.rootObject()->property("managed").toBool();
         if (preview) view.grabWindow().save("managed.png");
+        key(Qt::Key_Up); // Close
+        key(Qt::Key_Up); // Remove from library
+        key(Qt::Key_Return);
+        ok &= view.rootObject()->property("removing").toBool();
+        if (preview) view.grabWindow().save("remove.png");
+        key(Qt::Key_Return); // Cancel is the default.
+        ok &= !view.rootObject()->property("details").toBool() && catalog.games().size() == 4;
+        key(Qt::Key_Return);
         // Launch the generated managed game via the same menu used on desktop.
         QEventLoop session;
         bool hidden = false;
@@ -293,6 +301,21 @@ int main(int argc, char** argv) {
             view.grabWindow().save("refresh.png");
         }
         auto progress = [&] { return view.rootObject()->property("exitProgress").toDouble(); };
+        key(Qt::Key_F5);
+        ok &= view.rootObject()->property("refreshText").toString().startsWith("Refreshing");
+        QEventLoop refreshWait;
+        QTimer::singleShot(200,&refreshWait,&QEventLoop::quit);
+        refreshWait.exec();
+        ok &= view.rootObject()->property("refreshText").toString() == "Refreshed";
+        // Only the disposable smoke catalog is in scope here.
+        key(Qt::Key_Return);
+        key(Qt::Key_Up);
+        key(Qt::Key_Up);
+        key(Qt::Key_Return);
+        if (!view.rootObject()->property("removing").toBool()) { app.exit(12); return; }
+        key(Qt::Key_Down);
+        key(Qt::Key_Return);
+        ok &= catalog.games().size() == 3 && QDir(temp->path()).exists("Removed");
         holdL2(true,100);
         holdL2(true,1100);
         ok &= progress() == 0.5 && view.isVisible();
