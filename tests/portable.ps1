@@ -1,4 +1,4 @@
-param([Parameter(Mandatory)][string]$Package)
+param([Parameter(Mandatory)][string]$Package, [scriptblock]$BeforePlayer)
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path -LiteralPath $Package).Path
 foreach ($folder in 'Data','Library','Config','Removed') {
@@ -24,7 +24,7 @@ try {
     $env:SDL_VIDEODRIVER = 'dummy'
     $env:SDL_AUDIODRIVER = 'dummy'
     $env:SDL_RENDER_DRIVER = 'software'
-    & "$PSScriptRoot\smoke.ps1" $root
+    & "$PSScriptRoot\smoke.ps1" $root -BeforePlayer $BeforePlayer
     & "$root\ROMGarden.exe" --smoke | Out-Host
     if ($LASTEXITCODE) { throw "Packaged launcher failed ($LASTEXITCODE)" }
 } finally {

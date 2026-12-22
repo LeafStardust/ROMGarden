@@ -28,3 +28,43 @@ jobs:
           name: ROMGarden-Windows-x64
           path: dist/
           if-no-files-found: error
+
+  offline:
+    needs: build
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          sparse-checkout: tests
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: ROMGarden-Windows-x64
+          path: portable
+      - name: Test downloaded applications with outbound connections blocked
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $profiles = @(Get-NetFirewallProfile -PolicyStore ActiveStore)
+          if (!$profiles.Count -or ($profiles | Where-Object Enabled -ne 'True')) {
+              throw 'Windows Firewall must be active for the offline test.'
+          }
+          $rules = [Collections.Generic.List[string]]::new()
+          $block = {
+              param($program)
+              $path = (Resolve-Path -LiteralPath $program).Path
+              $name = "ROMGarden-$([guid]::NewGuid())"
+              New-NetFirewallRule -Name $name -DisplayName $name -Direction Outbound -Action Block -Profile Any -Program $path | Out-Null
+              $rules.Add($name)
+              $rule = Get-NetFirewallRule -PolicyStore ActiveStore -Name $name
+              if ($rule.Enabled -ne 'True' -or $rule.Action -ne 'Block') { throw 'Missing outbound block.' }
+              Write-Host "Blocked outbound access for $(Split-Path $path -Leaf)"
+          }
+          try {
+              & $block .\portable\ROMGarden.exe
+              & $block .\portable\ROMGarden.Player.exe
+              .\tests\portable.ps1 portable -BeforePlayer $block
+          } finally {
+              foreach ($name in $rules) { Remove-NetFirewallRule -Name $name }
+          }

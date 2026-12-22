@@ -1,4 +1,4 @@
-param([Parameter(Mandatory)][string]$Package, [switch]$Desktop)
+param([Parameter(Mandatory)][string]$Package, [switch]$Desktop, [scriptblock]$BeforePlayer)
 $ErrorActionPreference = 'Stop'
 $dir = Join-Path ([IO.Path]::GetTempPath()) ("ROMGarden " + [guid]::NewGuid())
 New-Item -ItemType Directory -Path $dir | Out-Null
@@ -20,6 +20,7 @@ function Invoke-PlayerTest($rom, $pattern, $success = $true, $number = 0) {
 }
 try {
     Copy-Item "$Package/ROMGarden.Player.exe","$Package/SDL3.dll" -Destination $dir
+    if ($BeforePlayer) { & $BeforePlayer $exe }
     $gb = Join-Path $dir 'counter.gb'
     $bytes = New-Object byte[] 32768
     # Jump to $0150. Four detection bytes and an MBC1 cartridge with 8 KiB battery RAM.
