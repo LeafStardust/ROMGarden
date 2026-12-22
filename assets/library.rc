@@ -1,1 +1,4 @@
 1 ICON "library.ico"
+#define APP_FILE "ROMGarden.exe"
+#define APP_DESCRIPTION "ROMGarden Library"
+#include "version.rcinc"

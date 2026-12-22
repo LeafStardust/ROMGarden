@@ -1,0 +1,20 @@
+ROMGarden for Windows x64
+
+Extract the entire ZIP into a writable folder. Keep both applications, the
+DLLs, Cores and Licenses together. No account or internet connection is needed.
+
+Open ROMGarden.exe and choose Import to copy a GB, GBC or GBA game you own.
+You can also place a game beside the applications and refresh with F5.
+Select a game and choose Play. No games or firmware are included.
+
+During play, press F1 or tap the DualSense touchpad for settings and controls.
+Press Esc or hold the touchpad for one second to request exit.
+Save in the game before closing. Save states are separate snapshots and
+may be incompatible with another core version.
+
+Before updating, close both apps and back up the whole folder, including
+loose games, Library, Data, Config and Removed. Extract the new ZIP over a
+copy of the old folder and keep your backup until you verify your saves.
+Moving a folder can break desktop shortcuts. Recreate them if needed.
+
+Third-party notices and source links are in Licenses/THIRD_PARTY.md.
