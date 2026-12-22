@@ -1,0 +1,26 @@
+param([Parameter(Mandatory)][string]$Source, [Parameter(Mandatory)][string]$Destination)
+$ErrorActionPreference = 'Stop'
+$archives = @(Get-ChildItem -LiteralPath $Source -File -Filter '*.zip')
+if ($archives.Count -ne 1 -or $archives[0].Name -notmatch '^ROMGarden-v(\d+\.\d+\.\d+)-Windows-x64\.zip$') {
+    throw 'Expected exactly one versioned ROMGarden ZIP.'
+}
+$version = $Matches[1]
+$zip = $archives[0]
+$expected = (Get-Content -LiteralPath ($zip.FullName + '.sha256') -Raw).Trim()
+$hash = (Get-FileHash -LiteralPath $zip.FullName -Algorithm SHA256).Hash
+if ($expected -ne "$hash  $($zip.Name)") { throw 'ZIP checksum or filename mismatch.' }
+if (Test-Path -LiteralPath $Destination) { throw 'Extract to a new directory.' }
+Expand-Archive -LiteralPath $zip.FullName -DestinationPath $Destination
+foreach ($file in 'ROMGarden.exe','ROMGarden.Player.exe') {
+    $info = (Get-Item -LiteralPath (Join-Path $Destination $file)).VersionInfo
+    if ($info.ProductVersion -ne $version -or $info.FileVersion -ne $version -or $info.OriginalFilename -ne $file) {
+        throw "Unexpected version metadata for $file"
+    }
+}
+foreach ($file in 'QUICKSTART.txt','Cores/mgba_libretro.dll','SDL3.dll','platforms/qwindows.dll',
+    'Licenses/THIRD_PARTY.md','Licenses/GPL-3.0-only.txt','Licenses/LGPL-3.0-only.txt',
+    'Licenses/mGBA.txt','Licenses/json.txt','Licenses/SDL3.txt','Licenses/libretro.h',
+    'Licenses/qtbase-6.8.3.spdx','Licenses/qtdeclarative-6.8.3.spdx','Licenses/qtsvg-6.8.3.spdx') {
+    if (!(Get-Item -LiteralPath (Join-Path $Destination $file)).Length) { throw "Empty file $file" }
+}
+Write-Host "Verified $($zip.Name) SHA256 $hash"

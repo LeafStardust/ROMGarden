@@ -125,6 +125,8 @@ Every development version gets its own branch, including patches. Use version/vX
 
 Open a pull request to main. Build, test and package a portable Windows artifact on GitHub Actions for playtesting. Record what was tested and remaining limitations. Merge after review and acceptance, then tag the accepted commit vX.Y.Z for release. Never publish user data. The current workflow builds artifacts only. Release automation remains future work.
 
+For v1.0.0 the CMake project version supplies both executable version resources and the portable ZIP name. CPack stages the install separately from local playtest data. The workflow verifies the archive checksum, executable metadata, guide, core and notices before running the extracted applications. A second Windows runner downloads that same archive and exercises it with outbound application traffic blocked. Keep publication separate from these checks.
+
 ## Proposed milestones
 
 | Version | Playtest goal |

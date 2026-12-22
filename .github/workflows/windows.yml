@@ -6,12 +6,12 @@ jobs:
   build:
     runs-on: windows-2022
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - run: cmake -P cmake/QtSdk.cmake
       - run: cmake -S . -B build -A x64
       - run: cmake --build build --config Release
       - run: ctest --test-dir build -C Release --output-on-failure
-      - run: cmake --install build --config Release --prefix dist
+      - run: cpack --config build/CPackConfig.cmake -C Release -B build/portable
       - name: Measure frame pacing with the generated GBA program
         shell: powershell
         run: |
@@ -20,13 +20,18 @@ jobs:
           $env:SDL_RENDER_DRIVER = "software"
           .\build\Release\player_tests.exe --benchmark
           exit $LASTEXITCODE
-      - name: Exercise packaged Player and library without SDK paths
+      - name: Check archive, executable versions and portable operation
         shell: powershell
-        run: .\tests\portable.ps1 dist
-      - uses: actions/upload-artifact@v4
+        run: |
+          .\tests\unpack.ps1 build/portable dist
+          .\tests\portable.ps1 dist
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: ROMGarden-Windows-x64
-          path: dist/
+          path: |
+            build/portable/*.zip
+            build/portable/*.zip.sha256
+          compression-level: 0
           if-no-files-found: error
 
   offline:
@@ -41,7 +46,10 @@ jobs:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: ROMGarden-Windows-x64
-          path: portable
+          path: download
+      - name: Verify and extract the candidate ZIP
+        shell: powershell
+        run: .\tests\unpack.ps1 download portable
       - name: Test downloaded applications with outbound connections blocked
         shell: powershell
         run: |
