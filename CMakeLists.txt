@@ -1,5 +1,6 @@
 cmake_minimum_required(VERSION 3.24)
-project(ROMGarden VERSION 0.9.0 LANGUAGES CXX)
+project(ROMGarden VERSION 1.0.0 LANGUAGES CXX)
+configure_file(assets/version.rc.in version.rcinc @ONLY)
 enable_language(RC)
 include(FetchContent)
 include(ExternalProject)
@@ -43,7 +44,7 @@ target_link_libraries(ROMGarden.Player PRIVATE "${sdl_bin}/SDL3.lib" bcrypt ole3
 set(core_file "${CMAKE_BINARY_DIR}/core/$<CONFIG>/mgba_libretro.dll")
 add_dependencies(ROMGarden.Player core)
 target_sources(ROMGarden.Player PRIVATE assets/player.rc)
-target_include_directories(ROMGarden.Player PRIVATE assets)
+target_include_directories(ROMGarden.Player PRIVATE assets "${CMAKE_CURRENT_BINARY_DIR}")
 add_custom_command(TARGET ROMGarden.Player POST_BUILD
   COMMAND ${CMAKE_COMMAND} -E copy_if_different "${sdl_bin}/SDL3.dll" "$<TARGET_FILE_DIR:ROMGarden.Player>"
   COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:ROMGarden.Player>/Cores"
@@ -90,7 +91,7 @@ target_include_directories(catalog PUBLIC src/launcher)
 target_link_libraries(catalog PUBLIC Qt6::Sql Qt6::Gui)
 add_executable(ROMGarden WIN32 src/launcher/main.cpp src/launcher/actions.cpp src/launcher/actions.hpp src/launcher/sessions.hpp)
 target_sources(ROMGarden PRIVATE assets/library.rc)
-target_include_directories(ROMGarden PRIVATE assets)
+target_include_directories(ROMGarden PRIVATE assets "${CMAKE_CURRENT_BINARY_DIR}")
 qt_add_resources(ROMGarden icons PREFIX "/" FILES assets/library.ico)
 set_target_properties(ROMGarden PROPERTIES AUTOMOC ON)
 target_include_directories(ROMGarden PRIVATE "${sdl_SOURCE_DIR}/include")
@@ -117,6 +118,12 @@ set_tests_properties(catalog versions launcher PROPERTIES TIMEOUT 45
   ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:${qt_bin}"
   ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software;SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy;SDL_RENDER_DRIVER=software")
 install(FILES licenses/GPL-3.0-only.txt licenses/LGPL-3.0-only.txt DESTINATION Licenses)
+install(FILES QUICKSTART.txt LICENSE.txt DESTINATION .)
+set(CPACK_GENERATOR ZIP)
+set(CPACK_PACKAGE_FILE_NAME "ROMGarden-v${PROJECT_VERSION}-Windows-x64")
+set(CPACK_INCLUDE_TOPLEVEL_DIRECTORY OFF)
+set(CPACK_PACKAGE_CHECKSUM SHA256)
+include(CPack)
 foreach(module qtbase qtdeclarative qtsvg)
   install(FILES "${qt_bin}/../sbom/${module}-6.8.3.spdx" DESTINATION Licenses)
 endforeach()

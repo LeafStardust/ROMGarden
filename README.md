@@ -1,6 +1,14 @@
 # ROMGarden
 
-An offline, single-player Windows x64 ROM player. The v0.9.0 draft runs GB, GBC and GBA games directly with SDL3 and mGBA. The Qt library manages local copies, patches, version backups and the Recycle Bin. See the [architecture and roadmap](ARCHITECTURE.md).
+ROMGarden is an offline, single-player Windows x64 app for GB, GBC and GBA games. The Qt library manages games, patches, backups and the Recycle Bin. The independent Player uses SDL3 and mGBA. See the [architecture and roadmap](ARCHITECTURE.md).
+
+## Try the v1.0.0 candidate
+
+Download **ROMGarden-Windows-x64** from a successful [Windows workflow](https://github.com/LeafStardust/ROMGarden/actions/workflows/windows.yml) on `version/v1.0.0`. Extract the Actions download to find **ROMGarden-v1.0.0-Windows-x64.zip** and its SHA-256 file. Extract that inner ZIP to a writable folder and open **ROMGarden.exe**. No installation, account or internet connection is needed to play. Supply your own games.
+
+To check the download, run `Get-FileHash .\ROMGarden-v1.0.0-Windows-x64.zip -Algorithm SHA256` in PowerShell and compare the hash with the adjacent checksum file. Both executables show the version in Windows Properties under Details.
+
+For an upgrade, close both apps and back up the entire old folder. Extract the candidate over a copy of that folder. Verify your library, profiles and in-game saves before relying on the new copy. Keep the original folder for rollback. See [Quick start](QUICKSTART.txt).
 
 ## Browse the library
 
@@ -90,7 +98,7 @@ Existing desktop shortcuts keep their previous icons. To update one, remove only
 
 ## Play a local game
 
-1. Download **ROMGarden-Windows-x64** from a successful [Windows workflow](https://github.com/LeafStardust/ROMGarden/actions/workflows/windows.yml) on version/v0.9.0. Extract the entire ZIP to a writable folder.
+1. Extract the portable ZIP as described above.
 2. Drop a local, uncompressed .gb, .gbc or .gba file onto **ROMGarden.Player.exe**, or pass the file path as its only argument. No games or external firmware are included.
 3. Save through the game, then press Esc or close the game window normally. Reopen the same game and choose Continue.
 
@@ -175,6 +183,20 @@ powershell -NoProfile -File tests/portable.ps1 dist
 
 Use a clean install destination for packaging. If dist contains personal files, substitute a fresh folder such as build/package in both commands. The portable check rejects user data, removes SDK search paths for the test process and exercises both applications. The Player runs generated GB, GBC and GBA programs, checks audio and video, and verifies SRAM across separate processes. It also checks missing cores, invalid content, profile locking and incompatible saves. Run `powershell -NoProfile -File tests/smoke.ps1 dist -Desktop` for a separate check with desktop SDL drivers and hidden windows.
 
-For the v0.9.0 offline playtest, extract the artifact on a clean Windows x64 system without developer tools and disconnect networking. Start the library, import a local test game, save in-game, exit and relaunch. Check Quick and a numbered state slot, including cancellation and overwrite. On a spare profile, back up an in-game save, advance and restore the backup. Check audio and frame pacing at normal speed and during fast-forward. Keep ROMs and saves local. Record the Windows version and any missing dependencies or failures.
+To package a candidate, use a fresh output directory and a new extraction path. CPack stages the install independently of any personal dist folder.
 
-Use a dedicated version branch and review its draft PR before merging. Project licensing remains undecided. See [third-party notices](THIRD_PARTY.md).
+```powershell
+cpack --config build/CPackConfig.cmake -C Release -B build/portable
+powershell -NoProfile -File tests/unpack.ps1 build/portable build/verify
+powershell -NoProfile -File tests/portable.ps1 build/verify
+```
+
+For the offline playtest, extract the artifact on a clean Windows x64 system without developer tools and disconnect networking. Start the library, import a local test game, save in-game, exit and relaunch. Check Quick and a numbered state slot, including cancellation and overwrite. On a spare profile, back up an in-game save, advance and restore the backup. Check audio and frame pacing at normal speed and during fast-forward. Keep ROMs and saves local. Record the Windows version and any missing dependencies or failures.
+
+Use a dedicated version branch and review its draft PR before merging.
+
+## License
+
+ROMGarden is source-available and free for noncommercial use. You can build and modify it for your own noncommercial use and submit changes to this project. Commercial use and independent redistribution, including free reuploads and modified builds, require prior written permission. Please share the official download link instead.
+
+See the [ROMGarden Noncommercial License](LICENSE.txt) for the full terms. Bundled libraries and other third-party components keep their [own licenses](THIRD_PARTY.md).

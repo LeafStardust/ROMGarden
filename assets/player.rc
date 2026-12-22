@@ -1,1 +1,4 @@
 1 ICON "player.ico"
+#define APP_FILE "ROMGarden.Player.exe"
+#define APP_DESCRIPTION "ROMGarden Player"
+#include "version.rcinc"
