@@ -118,7 +118,7 @@ set_tests_properties(catalog versions launcher PROPERTIES TIMEOUT 45
   ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:${qt_bin}"
   ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software;SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy;SDL_RENDER_DRIVER=software")
 install(FILES licenses/GPL-3.0-only.txt licenses/LGPL-3.0-only.txt DESTINATION Licenses)
-install(FILES QUICKSTART.txt DESTINATION .)
+install(FILES QUICKSTART.txt LICENSE.txt DESTINATION .)
 set(CPACK_GENERATOR ZIP)
 set(CPACK_PACKAGE_FILE_NAME "ROMGarden-v${PROJECT_VERSION}-Windows-x64")
 set(CPACK_INCLUDE_TOPLEVEL_DIRECTORY OFF)

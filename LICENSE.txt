@@ -1,0 +1,50 @@
+ROMGarden Noncommercial License 1.0
+
+Copyright (c) ROMGarden contributors. All rights reserved except as granted below.
+
+Scope
+
+This license covers the original ROMGarden source code, executables, artwork
+and documentation distributed with it, collectively called ROMGarden. Each
+copyright holder grants these permissions for the material they own.
+
+Free use and modification
+
+You may download, install, run and make personal backup copies of ROMGarden
+free of charge for noncommercial purposes. You may study the source, build
+it and modify it for your own noncommercial use. Keep the copyright and
+license notices with your copies.
+
+You may submit changes to the official ROMGarden project for review through
+its issue tracker or pull requests. You may share links to the official
+repository and downloads. This license does not limit rights granted by
+GitHub's terms to view or fork a public repository on GitHub.
+
+Commercial use and redistribution
+
+Commercial use requires prior written permission from the relevant copyright
+holders. Commercial use means using ROMGarden or a modification primarily
+for commercial advantage or monetary compensation. Examples include selling
+copies, charging for access, bundling it with a paid product, offering it as
+a paid service, or monetizing a modified version through ads.
+
+Except as permitted above, distributing ROMGarden or modified versions to
+others, in whole or in part, requires prior written permission, even when
+no fee is charged. These restrictions apply to source and compiled copies.
+
+Third-party rights
+
+Third-party components remain under their own licenses. This license does
+not restrict any rights granted by those licenses or applicable law. In
+particular, you may replace or relink the Qt libraries with compatible
+modified versions, run the resulting application and reverse engineer it
+to debug those library modifications. See the bundled third-party notices.
+This license grants no rights to games, firmware or user-supplied content.
+
+Warranty and liability
+
+To the extent permitted by law, ROMGarden is provided as is, without any
+express or implied warranties, including merchantability, fitness for a
+particular purpose and noninfringement. To the extent permitted by law, the
+copyright holders and contributors are not liable for claims or damages
+arising from the use of ROMGarden, including loss of data.

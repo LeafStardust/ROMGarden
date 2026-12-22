@@ -127,6 +127,10 @@ Open a pull request to main. Build, test and package a portable Windows artifact
 
 For v1.0.0 the CMake project version supplies both executable version resources and the portable ZIP name. CPack stages the install separately from local playtest data. The workflow verifies the archive checksum, executable metadata, guide, core and notices before running the extracted applications. A second Windows runner downloads that same archive and exercises it with outbound application traffic blocked. Keep publication separate from these checks.
 
+## Licensing
+
+ROMGarden uses the [ROMGarden Noncommercial License](LICENSE.txt). The source stays visible for study, personal noncommercial builds and contributions. Commercial use and independent redistribution require written permission. Package the project license beside the executables and keep third-party notices separate. Changes to repository visibility and publication are separate decisions.
+
 ## Proposed milestones
 
 | Version | Playtest goal |

@@ -17,7 +17,7 @@ foreach ($file in 'ROMGarden.exe','ROMGarden.Player.exe') {
         throw "Unexpected version metadata for $file"
     }
 }
-foreach ($file in 'QUICKSTART.txt','Cores/mgba_libretro.dll','SDL3.dll','platforms/qwindows.dll',
+foreach ($file in 'LICENSE.txt','QUICKSTART.txt','Cores/mgba_libretro.dll','SDL3.dll','platforms/qwindows.dll',
     'Licenses/THIRD_PARTY.md','Licenses/GPL-3.0-only.txt','Licenses/LGPL-3.0-only.txt',
     'Licenses/mGBA.txt','Licenses/json.txt','Licenses/SDL3.txt','Licenses/libretro.h',
     'Licenses/qtbase-6.8.3.spdx','Licenses/qtdeclarative-6.8.3.spdx','Licenses/qtsvg-6.8.3.spdx') {

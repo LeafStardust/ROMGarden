@@ -17,4 +17,6 @@ loose games, Library, Data, Config and Removed. Extract the new ZIP over a
 copy of the old folder and keep your backup until you verify your saves.
 Moving a folder can break desktop shortcuts. Recreate them if needed.
 
+ROMGarden is free for noncommercial use. Commercial use and independent
+redistribution require written permission. See LICENSE.txt for the terms.
 Third-party notices and source links are in Licenses/THIRD_PARTY.md.

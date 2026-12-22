@@ -193,4 +193,10 @@ powershell -NoProfile -File tests/portable.ps1 build/verify
 
 For the offline playtest, extract the artifact on a clean Windows x64 system without developer tools and disconnect networking. Start the library, import a local test game, save in-game, exit and relaunch. Check Quick and a numbered state slot, including cancellation and overwrite. On a spare profile, back up an in-game save, advance and restore the backup. Check audio and frame pacing at normal speed and during fast-forward. Keep ROMs and saves local. Record the Windows version and any missing dependencies or failures.
 
-Use a dedicated version branch and review its draft PR before merging. Project licensing remains undecided. See [third-party notices](THIRD_PARTY.md).
+Use a dedicated version branch and review its draft PR before merging.
+
+## License
+
+ROMGarden is source-available and free for noncommercial use. You can build and modify it for your own noncommercial use and submit changes to this project. Commercial use and independent redistribution, including free reuploads and modified builds, require prior written permission. Please share the official download link instead.
+
+See the [ROMGarden Noncommercial License](LICENSE.txt) for the full terms. Bundled libraries and other third-party components keep their [own licenses](THIRD_PARTY.md).
