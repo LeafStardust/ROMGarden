@@ -1,6 +1,6 @@
 # ROMGarden
 
-An offline, single-player Windows x64 ROM player. The v0.8.0 draft runs GB, GBC and GBA games directly with SDL3 and mGBA. The Qt library manages local copies, patches, version backups and the Recycle Bin. See the [architecture and roadmap](ARCHITECTURE.md).
+An offline, single-player Windows x64 ROM player. The v0.9.0 draft runs GB, GBC and GBA games directly with SDL3 and mGBA. The Qt library manages local copies, patches, version backups and the Recycle Bin. See the [architecture and roadmap](ARCHITECTURE.md).
 
 ## Browse the library
 
@@ -90,7 +90,7 @@ Existing desktop shortcuts keep their previous icons. To update one, remove only
 
 ## Play a local game
 
-1. Download **ROMGarden-Windows-x64** from a successful [Windows workflow](https://github.com/LeafStardust/ROMGarden/actions/workflows/windows.yml) on version/v0.8.0. Extract the entire ZIP to a writable folder.
+1. Download **ROMGarden-Windows-x64** from a successful [Windows workflow](https://github.com/LeafStardust/ROMGarden/actions/workflows/windows.yml) on version/v0.9.0. Extract the entire ZIP to a writable folder.
 2. Drop a local, uncompressed .gb, .gbc or .gba file onto **ROMGarden.Player.exe**, or pass the file path as its only argument. No games or external firmware are included.
 3. Save through the game, then press Esc or close the game window normally. Reopen the same game and choose Continue.
 
@@ -141,7 +141,7 @@ Save through the game before switching profiles or restoring progress. Press F1 
 
 - **Switch profile** opens a list of nine profiles. Select a different profile, review the current and destination names, then confirm to restart. Cancel returns to the list without switching. The Player remembers the last profile. An explicit launch such as `ROMGarden.Player.exe "game.gba" --profile 2` lets you open another profile alongside the first. One profile can only have one writer.
 - **Rename** the highlighted profile with F2 or Square. Type up to 22 printable ASCII characters and press Enter. On a controller, choose characters with ×, use Triangle to delete, R1 to change case and Options to save the name. Renaming keeps the same profile ID and does not switch games.
-- **Save state** and **Load state** each open a slot list with Quick and 1–9. Select a slot, then confirm to save, overwrite or load. Cancel returns to the slot list. Load checks game, profile, core name/version and checksum. The game boots normally on the next launch. Native in-game saves remain separate.
+- **Save state** and **Load state** each open a slot list with Quick and 1–9. Select a slot, then confirm to save, overwrite or load. Cancel returns to the slot list. After saving, a green banner names the slot in the Saves menu. After loading, the slot appears over gameplay for two seconds. Load checks game, profile, core name/version and checksum. The game boots normally on the next launch. Native in-game saves remain separate.
 - **Back up in-game save** creates a timestamped, verified copy of the playing profile's native save. Open **Restore backup**, select a timestamp and confirm to restart. The Player protects existing native progress before a restore or state load. Backups stay on disk until manually removed.
 
 Existing saves retain their path under `Data/<ROM SHA-256>/Profiles/default/Saves/game.sav`. Profile 1 uses this folder and makes a verified backup on first adoption. Other profiles use numbered folders. Keep Data and Config when upgrading. The Player checks save RAM every five seconds, on pause and on normal exit. Forced termination can lose recent changes.
@@ -170,10 +170,11 @@ cmake -S . -B build -A x64
 cmake --build build --config Release
 ctest --test-dir build -C Release --output-on-failure
 cmake --install build --config Release --prefix dist
-powershell -NoProfile -File tests/smoke.ps1 dist
-.\dist\ROMGarden.exe --smoke | Out-Host
+powershell -NoProfile -File tests/portable.ps1 dist
 ```
 
-Use a clean install destination for packaging. Never distribute your personal Data folder. The smoke suite copies the Player and DLLs to a temporary directory, generates small original programs for each platform, checks video and audio delivery with dummy drivers and tests SRAM across separate processes. It also checks missing cores, invalid content, profile locking and incompatible saves. Add `-Desktop` to the last command to use local SDL drivers with hidden windows.
+Use a clean install destination for packaging. If dist contains personal files, substitute a fresh folder such as build/package in both commands. The portable check rejects user data, removes SDK search paths for the test process and exercises both applications. The Player runs generated GB, GBC and GBA programs, checks audio and video, and verifies SRAM across separate processes. It also checks missing cores, invalid content, profile locking and incompatible saves. Run `powershell -NoProfile -File tests/smoke.ps1 dist -Desktop` for a separate check with desktop SDL drivers and hidden windows.
+
+For the v0.9.0 offline playtest, extract the artifact on a clean Windows x64 system without developer tools and disconnect networking. Start the library, import a local test game, save in-game, exit and relaunch. Check Quick and a numbered state slot, including cancellation and overwrite. On a spare profile, back up an in-game save, advance and restore the backup. Check audio and frame pacing at normal speed and during fast-forward. Keep ROMs and saves local. Record the Windows version and any missing dependencies or failures.
 
 Use a dedicated version branch and review its draft PR before merging. Project licensing remains undecided. See [third-party notices](THIRD_PARTY.md).

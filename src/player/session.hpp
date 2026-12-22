@@ -26,6 +26,9 @@ struct Session {
     void processMenu() {
         auto& menu = player.menu;
         auto action = std::exchange(menu.action, SaveAction::None);
+        if (action == SaveAction::Store || action == SaveAction::Load)
+            player.notificationUntil = 0;
+        bool screenshotSaved = false;
         bool restart = false;
         try {
             if (action == SaveAction::ReadCodes) {
@@ -58,7 +61,6 @@ struct Session {
             } else if (action == SaveAction::OpenScreenshots) {
                 shortcuts::openFolder(game / "Screenshots");
             } else if (action == SaveAction::Screenshot) {
-                player.shotSaved = false;
                 if (player.frame.empty()) throw std::runtime_error("Wait for the first game frame.");
                 auto dir = game / "Screenshots";
                 fs::create_directories(dir);
@@ -71,7 +73,7 @@ struct Session {
                 bool ok = SDL_SaveBMP(image, reinterpret_cast<const char*>(path.u8string().c_str()));
                 SDL_DestroySurface(image);
                 check(ok);
-                player.shotSaved = true;
+                screenshotSaved = true;
                 menu.notice = "Saved. Choose Open screenshots folder to view.";
             } else if (action == SaveAction::Rename) {
                 save->renameProfile(menu.target, menu.editName);
@@ -92,7 +94,7 @@ struct Session {
                 menu.notice = "In-game save backed up and verified.";
             } else if (action == SaveAction::Store) {
                 save->writeState(menu.slot, core->snapshot());
-                menu.notice = "State saved.";
+                menu.notice = "State saved to " + (menu.slot ? "Slot " + std::to_string(menu.slot) : "Quick") + ".";
             } else if (action == SaveAction::Load) {
                 auto state = save->readState(menu.slot);
                 auto before = core->snapshot();
@@ -105,6 +107,8 @@ struct Session {
                     throw std::runtime_error("Core rejected this state.");
                 }
                 player.resume();
+                if (!menu.active)
+                    player.notify(menu.slot ? "Loaded Slot " + std::to_string(menu.slot) : "Loaded Quick");
             }
             if (!restart && menu.active && menu.page == 3 &&
                 (refresh || action != SaveAction::None)) {
@@ -121,7 +125,7 @@ struct Session {
             menu.notice = e.what();
         }
         if (!menu.active && action == SaveAction::Screenshot)
-            player.shotUntil = SDL_GetTicks() + 1500;
+            player.notify(screenshotSaved ? "Screenshot saved" : "Screenshot failed");
         if (restart) {
             // Unload all mGBA globals before opening another profile.
             core.reset();

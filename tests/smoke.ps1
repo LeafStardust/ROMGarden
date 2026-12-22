@@ -1,4 +1,4 @@
-param([Parameter(Mandatory)][string]$Package, [switch]$Desktop)
+param([Parameter(Mandatory)][string]$Package, [switch]$Desktop, [scriptblock]$BeforePlayer)
 $ErrorActionPreference = 'Stop'
 $dir = Join-Path ([IO.Path]::GetTempPath()) ("ROMGarden " + [guid]::NewGuid())
 New-Item -ItemType Directory -Path $dir | Out-Null
@@ -20,6 +20,7 @@ function Invoke-PlayerTest($rom, $pattern, $success = $true, $number = 0) {
 }
 try {
     Copy-Item "$Package/ROMGarden.Player.exe","$Package/SDL3.dll" -Destination $dir
+    if ($BeforePlayer) { & $BeforePlayer $exe }
     $gb = Join-Path $dir 'counter.gb'
     $bytes = New-Object byte[] 32768
     # Jump to $0150. Four detection bytes and an MBC1 cartridge with 8 KiB battery RAM.
@@ -57,6 +58,13 @@ try {
     $bytes[0x143] = 0xc0
     [IO.File]::WriteAllBytes("$gb.gbc",$bytes)
     Invoke-PlayerTest "$gb.gbc" '160x144 audio OK'
+    $colorSaves = @(Get-ChildItem "$dir/Data" -Recurse -Filter game.sav |
+        Where-Object { $_.FullName -notin @($save, $second) })
+    if ($colorSaves.Count -ne 1 -or $colorSaves[0].Length -ne 8192) { throw 'Expected separate 8 KiB GBC save' }
+    $colorPath = $colorSaves[0].FullName
+    $before = [IO.File]::ReadAllBytes($colorPath)[0]
+    Invoke-PlayerTest "$gb.gbc" '160x144 audio OK'
+    if ([IO.File]::ReadAllBytes($colorPath)[0] -ne (($before+1) % 256)) { throw 'GBC restore failed' }
     $arm = New-Object byte[] 32768
     [IO.File]::WriteAllBytes("$gb.gba",$arm)
     Invoke-PlayerTest "$gb.gba" 'could not load' $false
