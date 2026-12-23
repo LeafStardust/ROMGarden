@@ -162,7 +162,7 @@ void migrate(const Entry& from, const Entry& to, const QDir& stage, int capacity
             verified(dest.filePath("profile.json"), QJsonDocument(meta).toJson());
         }
         if (profile.exists("Saves/game.sav")) {
-            auto save = read(profile.filePath("Saves/game.sav"),131072);
+            auto save = read(profile.filePath("Saves/game.sav"),8*1024*1024);
             check(compatibleSave(save.size(),capacity), "Incompatible in-game save size. Update cancelled.");
             verified(subdir(dest,"Saves").filePath("game.sav"),save);
         }
@@ -233,7 +233,7 @@ Entry load(const QDir& dir) {
 QString moveRemoved(const QDir& root, const QString& id, const QString& file, const QString& hash) {
     const QFileInfo rom(file);
     const bool loose = id.startsWith("file:");
-    check(rom.isFile() && !hash.isEmpty() && digest(read(file,32*1024*1024)) == hash,
+    check(rom.isFile() && !hash.isEmpty() && fileHash(file) == hash,
           "ROM changed or missing. Refresh the library first.");
     QString source = file;
     if (loose) {
@@ -297,7 +297,7 @@ Removed inspectSlot(const QDir& root, const QString& slot) {
         check(!result.title.isEmpty() && fileHash(game.romPath()) == result.hash);
     } else {
         const QFileInfo rom(path);
-        check(rom.isFile() && QStringList{"gb","gbc","gba"}.contains(rom.suffix().toLower()));
+        check(rom.isFile() && QStringList{"gb","gbc","gba","nds"}.contains(rom.suffix().toLower()));
         result.title = result.name;
         result.hash = fileHash(path);
     }
@@ -394,14 +394,16 @@ void purgeRemoved(const QDir& root, const QList<Removed>& items) {
 Rom inspect(const QString& path, const QString& patchPath) {
     QFileInfo info(path);
     auto type = info.suffix().toUpper();
-    check(type == "GB" || type == "GBC" || type == "GBA", "Choose a GB, GBC or GBA ROM.");
-    auto bytes = read(path,patch::limit);
+    const bool ds = type == "NDS";
+    check(ds || type == "GB" || type == "GBC" || type == "GBA", "Choose a GB, GBC, GBA or NDS ROM.");
+    check(!ds || patchPath.isEmpty(), "DS patching is not supported. Import a complete .nds file.");
+    auto bytes = read(path,ds ? 512*1024*1024 : patch::limit);
     if (!patchPath.isEmpty()) bytes = patch::apply(bytes,read(patchPath,2*patch::limit));
     check(bytes.size() >= 0x150, "ROM too small.");
     // mGBA can autodetect a game despite an incorrect extension.
     bool gba = static_cast<unsigned char>(bytes[0xb2]) == 0x96;
     bool gb = bytes.mid(0x104,4) == QByteArray::fromHex("ceed6666");
-    check(type == "GBA" ? gba && !gb : gb, "ROM header does not match the selected platform.");
+    check(ds || (type == "GBA" ? gba && !gb : gb), "ROM header does not match the selected platform.");
     QTemporaryDir temp;
     check(temp.isValid());
     auto file = temp.filePath("check."+type.toLower());
@@ -411,7 +413,8 @@ Rom inspect(const QString& path, const QString& patchPath) {
     check(probe.waitForFinished(15000) && probe.exitStatus() == QProcess::NormalExit && !probe.exitCode(),
           "The Player could not validate this ROM. Check the file and installed core.");
     bool ok = false;
-    int capacity = probe.readAllStandardOutput().trimmed().toInt(&ok);
+    // SkyEmu logs startup diagnostics before the Player's capacity line.
+    int capacity = probe.readAllStandardOutput().trimmed().split('\n').last().trimmed().toInt(&ok);
     check(ok && capacity >= 0, "Cannot determine save capacity.");
     return {bytes, info.fileName(), digest(bytes), type, capacity};
 }

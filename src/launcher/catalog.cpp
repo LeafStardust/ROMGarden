@@ -15,7 +15,7 @@
 namespace {
 QString platform(const QFileInfo& file) {
     auto ext = file.suffix().toUpper();
-    return ext == "GB" || ext == "GBC" || ext == "GBA" ? ext : QString{};
+    return ext == "GB" || ext == "GBC" || ext == "GBA" || ext == "NDS" ? ext : QString{};
 }
 
 QJsonDocument read(const QString& path) {
@@ -136,8 +136,10 @@ bool Catalog::scan() {
         files.insert("game:"+id,file);
         if (!file.isEmpty()) {
             QFile src(file);
-            if (src.size() <= 32*1024*1024 && src.open(QIODevice::ReadOnly))
-                keys.insert("game:"+id,library::digest(src.readAll()));
+            QCryptographicHash hash(QCryptographicHash::Sha256);
+            if (src.size() <= (platform(QFileInfo(file)) == "NDS" ? 512 : 32)*1024*1024 &&
+                src.open(QIODevice::ReadOnly) && hash.addData(&src))
+                keys.insert("game:"+id,QString::fromLatin1(hash.result().toHex()));
         }
         if (!add("game:" + id, game["title"].toString().trimmed(),
                  platform(QFileInfo(rom)), art.isEmpty() ? QString{} : root.relativeFilePath(art),
@@ -150,7 +152,7 @@ bool Catalog::scan() {
         if (type.isEmpty()) continue;
         QFile rom(file.absoluteFilePath());
         QCryptographicHash hash(QCryptographicHash::Sha256);
-        if (file.size() > 32*1024*1024 || !rom.open(QIODevice::ReadOnly) || !hash.addData(&rom)) {
+        if (file.size() > (type == "NDS" ? 512 : 32)*1024*1024 || !rom.open(QIODevice::ReadOnly) || !hash.addData(&rom)) {
             ++skipped;
             continue;
         }

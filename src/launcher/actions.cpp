@@ -55,7 +55,7 @@ QString Actions::changeBin(QString action, QString slot) {
 }
 
 namespace {
-const QString roms = "Game Boy ROMs (*.gb *.gbc *.gba)";
+const QString roms = "Game Boy and Nintendo DS ROMs (*.gb *.gbc *.gba *.nds)";
 const QString patches = "Local patches (*.ips *.bps *.ups)";
 
 bool confirm(QString title, QString message) {
@@ -210,8 +210,8 @@ bool Actions::run(QString action, QString id, QUrl dropped) {
         if (action == "folder" || QFileInfo(input).isDir()) {
             if (input.isEmpty()) input = QFileDialog::getExistingDirectory(nullptr,"Scan ROM folder");
             if (input.isEmpty()) return false;
-            auto files = QDir(input).entryInfoList({"*.gb","*.gbc","*.gba"},QDir::Files | QDir::NoSymLinks);
-            if (files.isEmpty()) throw std::runtime_error("No GB, GBC or GBA files in this folder.");
+            auto files = QDir(input).entryInfoList({"*.gb","*.gbc","*.gba","*.nds"},QDir::Files | QDir::NoSymLinks);
+            if (files.isEmpty()) throw std::runtime_error("No GB, GBC, GBA or DS files in this folder.");
             if (!confirm("Scan folder",QString("Review %1 games individually? Cancel any import to stop.").arg(files.size())))
                 return false;
             bool changed = false;

@@ -1,4 +1,5 @@
 #include "catalog.hpp"
+#include "ds_fixture.hpp"
 #include "library.hpp"
 #include "patch.hpp"
 #include "../src/shared/game_lock.hpp"
@@ -221,9 +222,31 @@ void versions() {
     CHECK(get(root.filePath("Removed/keep.txt")) == "untouched");
 }
 
+void dsLibrary() {
+    using namespace library;
+    QTemporaryDir dir;
+    CHECK(dir.isValid());
+    QDir root(dir.path());
+    auto source = dir.filePath("Fixture.NDS");
+    auto fixture = dsFixture();
+    QByteArray bytes(fixture.data(),fixture.size());
+    put(source,bytes.left(1024));
+    fails([&]{ inspect(source); });
+    put(source,bytes);
+    auto rom = inspect(source);
+    CHECK(rom.platform == "NDS" && rom.capacity == 8*1024*1024);
+    auto entry = importRom(root,rom,"Test DS",{},false);
+    CHECK(get(entry.romPath()) == bytes);
+    put(entry.dataPath()+"/Profiles/default/Saves/game.sav",QByteArray(rom.capacity,'d'));
+    bytes[0] = 'T';
+    put(source,bytes);
+    auto updated = update(entry,inspect(source));
+    CHECK(get(updated.dataPath()+"/Profiles/default/Saves/game.sav").size() == rom.capacity);
+}
+
 int main(int argc,char** argv) {
     QCoreApplication app(argc,argv);
-    try { patches(); versions(); }
+    try { patches(); versions(); dsLibrary(); }
     catch (const std::exception& error) { std::cerr << error.what() << '\n'; return 1; }
     return 0;
 }
