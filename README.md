@@ -2,17 +2,25 @@
 
 ROMGarden is an offline, single-player Windows x64 app for GB, GBC and GBA games. The Qt library manages games, patches, backups and the Recycle Bin. The independent Player uses SDL3 and mGBA. See the [architecture and roadmap](ARCHITECTURE.md).
 
-## Try the v1.0.0 candidate
+## Nintendo DS preview
 
-Download **ROMGarden-Windows-x64** from a successful [Windows workflow](https://github.com/LeafStardust/ROMGarden/actions/workflows/windows.yml) on `version/v1.0.0`. Extract the Actions download to find **ROMGarden-v1.0.0-Windows-x64.zip** and its SHA-256 file. Extract that inner ZIP to a writable folder and open **ROMGarden.exe**. No installation, account or internet connection is needed to play. Supply your own games.
+The v1.1.0 development build adds experimental Nintendo DS support through SkyEmu v5. For the stable GB, GBC and GBA build, use the [v1.0.0 release](https://github.com/LeafStardust/ROMGarden/releases/tag/v1.0.0).
 
-To check the download, run `Get-FileHash .\ROMGarden-v1.0.0-Windows-x64.zip -Algorithm SHA256` in PowerShell and compare the hash with the adjacent checksum file. Both executables show the version in Windows Properties under Details.
+Import a local uncompressed **.nds** file, place it beside the executables, or open it directly with the Player. Choose **NDS** in the platform filter. Both 256×192 screens appear vertically. Click and drag on the lower screen, or use the right stick to aim and L2 to touch. Leave L2 unassigned to other actions to use the stylus. DS X and Y default to C and V on the keyboard or Triangle and Square on DualSense. Remap them under Keyboard or Gamepad. The DS Player uses **Config/player-nds.json** to keep your existing bindings intact.
+
+The core uses replacement BIOS code and an 8 MiB save buffer. Test with a spare profile and save in-game before closing. Do not assume other emulators' save files are interchangeable. DS-specific cheats, patching, DSi, microphone input, additional screen layouts and multiplayer are unavailable. Game compatibility and performance still need real-game testing.
+
+## Try the v1.1.0 candidate
+
+Download **ROMGarden-Windows-x64** from a successful [Windows workflow](https://github.com/LeafStardust/ROMGarden/actions/workflows/windows.yml) on `version/v1.1.0`. Extract the Actions download to find **ROMGarden-v1.1.0-Windows-x64.zip** and its SHA-256 file. Extract that inner ZIP to a writable folder and open **ROMGarden.exe**. No installation, account or internet connection is needed to play. Supply your own games.
+
+To check the download, run `Get-FileHash .\ROMGarden-v1.1.0-Windows-x64.zip -Algorithm SHA256` in PowerShell and compare the hash with the adjacent checksum file. Both executables show the version in Windows Properties under Details.
 
 For an upgrade, close both apps and back up the entire old folder. Extract the candidate over a copy of that folder. Verify your library, profiles and in-game saves before relying on the new copy. Keep the original folder for rollback. See [Quick start](QUICKSTART.txt).
 
 ## Browse the library
 
-Open **ROMGarden.exe** in the extracted folder. Opening it again restores and focuses the existing library window for that folder. The browser finds loose GB, GBC and GBA files beside it. Use **Refresh library** after adding or moving files. This rescans the local files and rebuilds the search database. For a cover, place a matching PNG or JPEG beside the ROM, such as `Orchard.png` beside `Orchard.gba`. The sprout appears when artwork is missing or unreadable. Use the adjacent grid and list icons to change views. The browser reads files locally without moving ROMs or changing saves. Click a card for details or its star to toggle a favourite. Choose **Play** to start a separate Player with the last selected profile. With a game highlighted, press Enter or Cross twice to open details and choose Play.
+Open **ROMGarden.exe** in the extracted folder. Opening it again restores and focuses the existing library window for that folder. The browser finds loose GB, GBC, GBA and NDS files beside it. Use **Refresh library** after adding or moving files. This rescans the local files and rebuilds the search database. For a cover, place a matching PNG or JPEG beside the ROM, such as `Orchard.png` beside `Orchard.gba`. The sprout appears when artwork is missing or unreadable. Use the adjacent grid and list icons to change views. The browser reads files locally without moving ROMs or changing saves. Click a card for details or its star to toggle a favourite. Choose **Play** to start a separate Player with the last selected profile. With a game highlighted, press Enter or Cross twice to open details and choose Play.
 
 | Library action | Keyboard | DualSense |
 | --- | --- | --- |
@@ -99,7 +107,7 @@ Existing desktop shortcuts keep their previous icons. To update one, remove only
 ## Play a local game
 
 1. Extract the portable ZIP as described above.
-2. Drop a local, uncompressed .gb, .gbc or .gba file onto **ROMGarden.Player.exe**, or pass the file path as its only argument. No games or external firmware are included.
+2. Drop a local, uncompressed .gb, .gbc, .gba or .nds file onto **ROMGarden.Player.exe**, or pass the file path as its only argument. No games or external firmware are included.
 3. Save through the game, then press Esc or close the game window normally. Reopen the same game and choose Continue.
 
 | Action | Keyboard position | DualSense / SDL gamepad |
@@ -156,7 +164,7 @@ Existing saves retain their path under `Data/<ROM SHA-256>/Profiles/default/Save
 
 If the Player cannot read a native save and a compatible backup exists, it offers startup recovery. Cancel leaves the original untouched. Restore requires preserving the current file first. Files with invalid sizes are kept as .damaged copies. Damage within an otherwise valid raw save may require manual selection of an older backup from the Saves tab.
 
-Byte-identical loose files share profiles. Managed imports have independent profiles. The Player accepts files up to 32 MiB. State thumbnails, profile import/export and independent RTC files are deferred. Test new builds with a spare profile.
+Byte-identical loose files share profiles. Managed imports have independent profiles. The Player accepts files up to 32 MiB for GB, GBC and GBA, or 512 MiB for DS. State thumbnails, profile import/export and independent RTC files are deferred. Test new builds with a spare profile.
 
 ## Cheat codes
 
@@ -170,7 +178,7 @@ Open **Saves → Cheat codes** on a spare profile. Back up first. Codes can dama
 
 ## Build and test
 
-Use Windows x64, Visual Studio 2022 or 2026 C++ tools with the Windows SDK and a compatible CMake (3.24 minimum). Run from a Developer PowerShell with CMake on PATH. The SDK script downloads and verifies Qt 6.8.3 into build-qt. Run it once per checkout. Configuration downloads checksum-pinned SDL 3.2.28, mGBA 0.10.5 and nlohmann/json 3.11.3 archives into the build tree. Gameplay needs no network connection.
+Use Windows x64, Visual Studio 2022 or 2026 C++ tools with the Windows SDK and a compatible CMake (3.24 minimum). Run from a Developer PowerShell with CMake on PATH. The SDK script downloads and verifies Qt 6.8.3 into build-qt. Run it once per checkout. Configuration downloads checksum-pinned SDL 3.2.28, mGBA 0.10.5, SkyEmu v5 and nlohmann/json 3.11.3 archives into the build tree. Gameplay needs no network connection.
 
 ```powershell
 cmake -P cmake/QtSdk.cmake

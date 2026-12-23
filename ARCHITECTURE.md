@@ -147,6 +147,9 @@ ROMGarden uses the [ROMGarden Noncommercial License](LICENSE.txt). The source st
 | v0.8.0 | Refine artwork, controller navigation and visual consistency. |
 | v0.9.0 | Test compatibility, recovery, offline operation and performance on clean Windows systems. |
 | v1.0.0 | Publish a stable portable Windows x64 build. |
+| v1.1.0 | Prototype offline Nintendo DS gameplay with the SkyEmu v5 Libretro core. |
+
+The v1.1.0 prototype routes .nds files to SkyEmu and leaves GB, GBC and GBA on mGBA. The Player converts stacked DS frames to its existing RGB565 format. The lower half accepts pointer input. Separate DS settings preserve existing custom controls. The adapter identifies SkyEmu states by the pinned upstream revision. Save backups support the core's 8 MiB buffer. DS patching, cheats, DSi, microphone, networking and alternate layouts are outside this milestone.
 
 For v0.7.1, confirm permanent deletion and identify affected saves and backups. Limit deletion to verified removed entries. Preserve imported source files and shared loose-game progress. Never overwrite an entry on restore or purge automatically.
 
