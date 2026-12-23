@@ -3,13 +3,11 @@
 #include <windows.h>
 #include <libretro.h>
 #include <stdexcept>
-#include <cstring>
 #include <map>
 
 namespace {
 // Libretro callbacks have no context parameter. Each Player owns exactly one core.
 Host* output;
-bool melon;
 std::string systemDir;
 std::map<std::string,std::string,std::less<>> options;
 
@@ -33,7 +31,7 @@ retro_pixel_format format = RETRO_PIXEL_FORMAT_UNKNOWN;
 void RETRO_CALLCONV quietLog(retro_log_level, const char*, ...) {}
 
 bool environment(unsigned cmd, void* data) {
-    if (melon) switch (cmd) {
+    if (output->ds) switch (cmd) {
     case RETRO_ENVIRONMENT_GET_SYSTEM_DIRECTORY:
     case RETRO_ENVIRONMENT_GET_SAVE_DIRECTORY:
         *static_cast<const char**>(data) = systemDir.c_str();
@@ -57,8 +55,6 @@ bool environment(unsigned cmd, void* data) {
         auto geometry = static_cast<retro_game_geometry*>(data);
         return geometry->base_width == 256 && geometry->base_height == 384;
     }
-    }
-    if (output->ds) switch (cmd) {
     case RETRO_ENVIRONMENT_GET_LOG_INTERFACE:
         static_cast<retro_log_callback*>(data)->log = quietLog;
         return true;
@@ -68,14 +64,6 @@ bool environment(unsigned cmd, void* data) {
     case RETRO_ENVIRONMENT_GET_AUDIO_VIDEO_ENABLE:
         *static_cast<int*>(data) = 3;
         return true;
-    case RETRO_ENVIRONMENT_GET_SYSTEM_DIRECTORY:
-        *static_cast<const char**>(data) = nullptr;
-        return false;
-    case RETRO_ENVIRONMENT_GET_VARIABLE: {
-        auto var = static_cast<retro_variable*>(data);
-        var->value = std::strcmp(var->key,"system_core_override") == 0 ? "Nintendo DS" : "OFF";
-        return true;
-    }
     }
     switch (cmd) {
     case RETRO_ENVIRONMENT_SET_PIXEL_FORMAT:
@@ -149,8 +137,8 @@ struct Core::Api {
 };
 
 Core::Core(const std::filesystem::path& dll, Host& host) : api(nullptr) {
-    melon = dll.filename() == L"melondsds_libretro.dll";
-    if (melon) {
+    host.ds = dll.filename() == L"melondsds_libretro.dll";
+    if (host.ds) {
         const auto dir = dll.parent_path().parent_path() / "Data" / "melon-system";
         std::filesystem::create_directories(dir);
         auto utf8 = dir.u8string();
@@ -170,7 +158,6 @@ Core::Core(const std::filesystem::path& dll, Host& host) : api(nullptr) {
         throw;
     }
     output = &host;
-    host.ds = melon || dll.filename() == L"skyemu_libretro.dll";
     format = RETRO_PIXEL_FORMAT_UNKNOWN;
     api->set_environment(environment);
     api->set_video_refresh([](const void* data, unsigned w, unsigned h, size_t pitch) {
@@ -202,6 +189,10 @@ Timing Core::load(std::span<const char> rom) {
     retro_game_info game{output->ds ? "game.nds" : nullptr, rom.data(), rom.size(), ""};
     loaded = api->load_game(&game);
     if (!loaded) throw std::runtime_error(version() + " could not load this ROM");
+    // In DS mode the pinned core can report success for its error screen.
+    // Homebrew may have no save chip, but a running DS still has a state.
+    if (output->ds && !api->serialize_size())
+        throw std::runtime_error("melonDS could not start this game with the built-in DS firmware.");
     if (format != (output->ds ? RETRO_PIXEL_FORMAT_XRGB8888 : RETRO_PIXEL_FORMAT_RGB565))
         throw std::runtime_error("Unexpected core video format");
     retro_system_av_info info{};

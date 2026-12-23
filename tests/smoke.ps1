@@ -87,8 +87,8 @@ try {
     [Text.Encoding]::ASCII.GetBytes('ROMGARDEN   RGM1').CopyTo($image,0)
     [IO.File]::WriteAllBytes($ds,$image)
     Invoke-PlayerTest $ds 'Invalid or truncated Nintendo DS' $false
-    foreach ($offset in 0x4000,0x8000) {
-        $header = if ($offset -eq 0x4000) { 0x20 } else { 0x30 }
+    foreach ($offset in 0x200,0x8000) {
+        $header = if ($offset -eq 0x200) { 0x20 } else { 0x30 }
         $address = if ($header -eq 0x20) { 0x02000000 } else { 0x03800000 }
         foreach ($value in $offset,$address,$address,4) {
             [BitConverter]::GetBytes([int]$value).CopyTo($image,$header)
@@ -97,6 +97,10 @@ try {
         ([byte[]](0xfe,0xff,0xff,0xea)).CopyTo($image,$offset)
     }
     [IO.File]::WriteAllBytes($ds,$image)
+    $dsCore = Join-Path $dir 'Cores/melondsds_libretro.dll'
+    Move-Item -LiteralPath $dsCore -Destination "$dsCore.disabled"
+    Invoke-PlayerTest $ds 'Cannot load Cores/melondsds_libretro.dll' $false
+    Move-Item -LiteralPath "$dsCore.disabled" -Destination $dsCore
     Invoke-PlayerTest $ds '256x384 audio OK'
 } finally {
     if ((Split-Path $dir -Parent) -eq [IO.Path]::GetTempPath().TrimEnd('\') -and

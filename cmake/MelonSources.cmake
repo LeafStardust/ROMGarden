@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Upstream v1.4.0 FetchDependencies.cmake, with the engine branch pinned.
+melon_source(melonDS JesseTG/melonDS 16f127dbb587a73371827ce79689c5d237c4b59b
+  77b54ea2bc33ef524e2149364db7dc00124e411a2c279493dd68fa7d7370d4f2)
+melon_source(libretro-common libretro/libretro-common fa8a1b5
+  c77b5b626e0d476cfe49b7d05179dbaaeb1f7dff5c02ab0f5a91f9e37652d60a)
+melon_source(embed-binaries andoalon/embed-binaries 078b62b
+  7d39d8c93726e69caf57176c07dd91e07b87b1da16ef7d35b64d7d126e9916c5)
+melon_source(glm g-truc/glm 6f14f47
+  7847534dc4dc29129a86893942105e6220b34743de0ee829c7786e0cab1f3408)
+melon_source(libslirp JesseTG/libslirp-mirror e61dbd4
+  eecd849767d2a3ffd286fa447d75bb2e9521c50ae50155ec07b18b3f48d3b902)
+melon_source(pntr robloach/pntr a47fe16
+  9e9c1c9a72db110ef7e5964644cd98c63051519f21fb7fcb678cb4c201cde126)
+melon_source(fmt fmtlib/fmt 12.2.0
+  8bc0dfbeccc1ba96dc9c0f9bf0bbc95f3c7a35308122618638c5755f389e5e72)
+melon_source(yamc yohhoy/yamc 4e015a7
+  cd73c9c18cfd13fd4f7d48e7e53c4bdf97c7c5d47884f5d73ad45d0128f630e6)
+melon_source(span-lite martinmoene/span-lite f63fe29
+  eeebc44f4705d38373aa237fbfd362c63299cbd01ad2ca3ce76bccb9531775b4)
+melon_source(date HowardHinnant/date v3.0.5
+  10a18a056e6dab4cc8c20a4b3c54112e29ccaa5c389ade8fd7457a80c47b9c6d)
+melon_source(zlib madler/zlib v1.3.2
+  31fd9fee98812abcf147d0e103bc4d2f983c35a8d7a807a328a299f3a74e0050)

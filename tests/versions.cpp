@@ -234,14 +234,19 @@ void dsLibrary() {
     fails([&]{ inspect(source); });
     put(source,bytes);
     auto rom = inspect(source);
-    CHECK(rom.platform == "NDS" && rom.capacity == 8*1024*1024);
+    CHECK(rom.platform == "NDS" && rom.capacity == 0); // Homebrew has no save chip.
     auto entry = importRom(root,rom,"Test DS",{},false);
     CHECK(get(entry.romPath()) == bytes);
-    put(entry.dataPath()+"/Profiles/default/Saves/game.sav",QByteArray(rom.capacity,'d'));
+    const QByteArray save(1024*1024,'d');
+    put(entry.dataPath()+"/Profiles/default/Saves/game.sav",save);
     bytes[0] = 'T';
     put(source,bytes);
-    auto updated = update(entry,inspect(source));
-    CHECK(get(updated.dataPath()+"/Profiles/default/Saves/game.sav").size() == rom.capacity);
+    auto next = inspect(source);
+    fails([&]{ update(entry,next); });
+    CHECK(get(entry.dataPath()+"/Profiles/default/Saves/game.sav") == save);
+    next.capacity = save.size(); // Model a compatible cartridge for the migration test.
+    auto updated = update(entry,next);
+    CHECK(get(updated.dataPath()+"/Profiles/default/Saves/game.sav") == save);
 }
 
 int main(int argc,char** argv) {

@@ -13,6 +13,7 @@ Covered material
 
   ROMGarden.Player.exe and src/player/
   assets/player.rc, assets/player.ico and assets/player_icon.py
+  cmake/MelonDS.cmake and cmake/MelonSources.cmake
   tests/player.cpp, tests/shortcut.cpp, tests/storage.cpp,
   tests/ds_fixture.hpp and tests/smoke.ps1
 
@@ -40,7 +41,9 @@ From PlayerSource in PowerShell, run
   cmake --install build --config Release --prefix player
 
 CMake downloads checksum-pinned dependencies at configuration time. The
-launcher and Qt are unnecessary. From a complete repository checkout add
+portable archive also includes upstream melonDS DS source and its dependency
+archives in CoreSource/. See THIRD_PARTY.md for the separate core build.
+The launcher and Qt are unnecessary. From a complete repository checkout add
 -DROMGARDEN_BUILD_LAUNCHER=OFF to the first command for the same build.
 To regenerate the cartridge icon, run python assets/player_icon.py with
 Python 3. Normal builds use the included ICO directly.

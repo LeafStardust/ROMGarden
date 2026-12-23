@@ -18,8 +18,9 @@ foreach ($file in 'ROMGarden.exe','ROMGarden.Player.exe') {
     }
 }
 foreach ($file in 'LICENSE.txt','QUICKSTART.txt','Cores/mgba_libretro.dll','SDL3.dll','platforms/qwindows.dll',
-    'Cores/skyemu_libretro.dll','Licenses/SkyEmu.txt','Licenses/drastic_bios_readme.txt',
-    'Licenses/DS-database.txt','Licenses/SkyEmu-libretro.h',
+    'Cores/melondsds_libretro.dll','Licenses/melondsds-LICENSE.txt',
+    'CoreSource/melonds-ds/CMakeLists.txt','CoreSource/melonds-ds/src/libretro/core/core.cpp',
+    'CoreSource/melonds-ds/LICENSE','PlayerSource/cmake/MelonDS.cmake','PlayerSource/cmake/MelonSources.cmake',
     'Licenses/THIRD_PARTY.md','Licenses/GPL-3.0-only.txt','Licenses/LGPL-3.0-only.txt',
     'Licenses/PLAYER-LICENSE.txt','PlayerSource/PLAYER-LICENSE.txt','PlayerSource/CMakeLists.txt',
     'PlayerSource/licenses/GPL-3.0-only.txt','PlayerSource/src/player/main.cpp',
@@ -28,6 +29,18 @@ foreach ($file in 'LICENSE.txt','QUICKSTART.txt','Cores/mgba_libretro.dll','SDL3
     'Licenses/mGBA.txt','Licenses/json.txt','Licenses/SDL3.txt','Licenses/libretro.h',
     'Licenses/qtbase-6.8.3.spdx','Licenses/qtdeclarative-6.8.3.spdx','Licenses/qtsvg-6.8.3.spdx') {
     if (!(Get-Item -LiteralPath (Join-Path $Destination $file)).Length) { throw "Empty file $file" }
+}
+if ((Get-FileHash "$Destination/Cores/melondsds_libretro.dll").Hash -ne
+    'C7E6B58C667075A2A9868F2C3BA7A98E24200410A6DA3051A7C555F1F0EEF8EF') { throw 'Unexpected DS runtime' }
+if (Test-Path "$Destination/Cores/skyemu_libretro.dll") { throw 'Obsolete DS core bundled' }
+$manifest = Get-Content "$Destination/PlayerSource/cmake/MelonSources.cmake" -Raw
+$pins = [regex]::Matches($manifest,'melon_source\((\S+) \S+ \S+\s+([0-9a-f]{64})\)')
+if ($pins.Count -ne 11) { throw 'Incomplete DS source manifest' }
+foreach ($pin in $pins) {
+    $sourceZip = Join-Path $Destination ("CoreSource/dependencies/" + $pin.Groups[1].Value + ".zip")
+    if ((Get-FileHash -LiteralPath $sourceZip).Hash -ne $pin.Groups[2].Value) {
+        throw "Incorrect DS dependency source $sourceZip"
+    }
 }
 foreach ($excluded in 'src/launcher','assets/library.ico','assets/icons.py','cmake/Launcher.cmake') {
     if (Test-Path -LiteralPath (Join-Path $Destination "PlayerSource/$excluded")) {

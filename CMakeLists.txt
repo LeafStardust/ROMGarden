@@ -21,30 +21,8 @@ FetchContent_Declare(json
   URL https://codeload.github.com/nlohmann/json/zip/9cca280a4d0ccf0c08f47a99aa71d1b0e52f8d03
   URL_HASH SHA256=42013e884a8a38d2a974619844a294de614dab4bc14e0ad23711ef4dacbb24c1
   SOURCE_SUBDIR unused)
-FetchContent_Declare(skyemu
-  URL https://codeload.github.com/skylersaleh/SkyEmu/zip/46efbcbdb3b902373a09f4724e6d3b1a5acc4af3
-  URL_HASH SHA256=ddc679b0e91702a294799635c7d3eb771d65cfb224910218abf8f921c69614ce
-  SOURCE_SUBDIR unused)
-FetchContent_MakeAvailable(sdl mgba json skyemu)
-# SkyEmu v5 core only. Avoid upstream's Git lookup in the enclosing checkout.
-add_library(skyemu_libretro SHARED
-  "${skyemu_SOURCE_DIR}/src/libretro.c" "${skyemu_SOURCE_DIR}/src/shared.c"
-  "${skyemu_SOURCE_DIR}/src/localization.c")
-target_compile_features(skyemu_libretro PRIVATE c_std_11)
-target_compile_definitions(skyemu_libretro PRIVATE SE_PLATFORM_WINDOWS=1 USE_SDL=1
-  GIT_COMMIT_HASH="46efbcbdb3b902373a09f4724e6d3b1a5acc4af3" GIT_TAG="v5" GIT_BRANCH="v5")
-set_target_properties(skyemu_libretro PROPERTIES C_STANDARD 11
-  RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/$<CONFIG>/Cores"
-  MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
-install(TARGETS skyemu_libretro RUNTIME DESTINATION Cores)
-install(FILES "${skyemu_SOURCE_DIR}/LICENSE" DESTINATION Licenses RENAME SkyEmu.txt)
-install(FILES "${skyemu_SOURCE_DIR}/src/libretro.h" DESTINATION Licenses RENAME SkyEmu-libretro.h)
-install(FILES "${skyemu_SOURCE_DIR}/src/freebios/drastic_bios_readme.txt" DESTINATION Licenses)
-file(READ "${skyemu_SOURCE_DIR}/src/nds_rom_database.h" ds_header LIMIT 4096)
-string(FIND "${ds_header}" "*/" ds_end)
-string(SUBSTRING "${ds_header}" 0 ${ds_end} ds_notice)
-file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/DS-database.txt" "${ds_notice}*/\n")
-install(FILES "${CMAKE_CURRENT_BINARY_DIR}/DS-database.txt" DESTINATION Licenses)
+FetchContent_MakeAvailable(sdl mgba json)
+include(cmake/MelonDS.cmake)
 ExternalProject_Add(core
   SOURCE_DIR "${mgba_SOURCE_DIR}"
   BINARY_DIR "${CMAKE_BINARY_DIR}/core"
@@ -66,7 +44,7 @@ target_include_directories(ROMGarden.Player PRIVATE "${sdl_SOURCE_DIR}/include"
 set(sdl_bin "${sdl_SOURCE_DIR}/lib/x64")
 target_link_libraries(ROMGarden.Player PRIVATE "${sdl_bin}/SDL3.lib" bcrypt ole32 shell32 uuid gdiplus)
 set(core_file "${CMAKE_BINARY_DIR}/core/$<CONFIG>/mgba_libretro.dll")
-add_dependencies(ROMGarden.Player core skyemu_libretro)
+add_dependencies(ROMGarden.Player core melonds_runtime)
 target_sources(ROMGarden.Player PRIVATE assets/player.rc)
 target_include_directories(ROMGarden.Player PRIVATE assets "${CMAKE_CURRENT_BINARY_DIR}")
 add_custom_command(TARGET ROMGarden.Player POST_BUILD

@@ -29,7 +29,7 @@ jobs:
         shell: powershell
         run: |
           $deps = (Resolve-Path build/_deps).Path
-          cmake -S dist/PlayerSource -B player-check -A x64 -DFETCHCONTENT_SOURCE_DIR_SDL="$deps/sdl-src" -DFETCHCONTENT_SOURCE_DIR_JSON="$deps/json-src" -DFETCHCONTENT_SOURCE_DIR_MGBA="$deps/mgba-src" -DFETCHCONTENT_SOURCE_DIR_SKYEMU="$deps/skyemu-src"
+          cmake -S dist/PlayerSource -B player-check -A x64 -DFETCHCONTENT_SOURCE_DIR_SDL="$deps/sdl-src" -DFETCHCONTENT_SOURCE_DIR_JSON="$deps/json-src" -DFETCHCONTENT_SOURCE_DIR_MGBA="$deps/mgba-src" -DFETCHCONTENT_SOURCE_DIR_MELONDSDS="$deps/melondsds-src" -DFETCHCONTENT_SOURCE_DIR_MELONDS_SOURCE="$deps/melonds_source-src" -DROMGARDEN_SOURCE_CACHE="$pwd/dist/CoreSource/dependencies"
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           cmake --build player-check --config Release
           if ($LASTEXITCODE) { exit $LASTEXITCODE }

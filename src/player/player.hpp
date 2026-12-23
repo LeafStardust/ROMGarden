@@ -390,7 +390,7 @@ struct Player : Host {
     void touch(float x, float y, bool down) {
         penDown = down && x >= 0 && x < 256 && y >= 192 && y < 384;
         if (!penDown) return;
-        // SkyEmu uses full-frame Libretro coordinates and treats Y=0 as pen up.
+        // Map the lower screen into the stacked Libretro pointer range.
         penX = static_cast<int16_t>((int(x)*2+1)*128-32768);
         penY = static_cast<int16_t>(((int(y)-192)*2+1)*32767/384);
         hint.dismissed = true;

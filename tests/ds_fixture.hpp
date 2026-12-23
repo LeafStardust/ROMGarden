@@ -13,7 +13,8 @@ inline std::vector<char> dsFixture() {
         uint32_t loop = 0xeafffffe;
         std::memcpy(rom.data()+offset,&loop,sizeof loop);
     };
-    program(0x20,0x4000,0x02000000);
+    // A homebrew image starts its ARM9 program immediately after the header.
+    program(0x20,0x200,0x02000000);
     program(0x30,0x8000,0x03800000);
     return rom;
 }

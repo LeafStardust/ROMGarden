@@ -53,9 +53,7 @@ void play(const fs::path& inputPath, bool test, int profile, bool inspect) {
     fs::path root = fs::u8path(SDL_GetBasePath());
     Player player;
     player.config = root / (ds ? "Config/player-nds.json" : "Config/player.json");
-    const bool melon = ds && fs::exists(root / "Config/melonds-preview.flag");
-    const auto dll = root / (melon ? "Cores/melondsds_libretro.dll" :
-                             ds ? "Cores/skyemu_libretro.dll" : "Cores/mgba_libretro.dll");
+    const auto dll = root / (ds ? "Cores/melondsds_libretro.dll" : "Cores/mgba_libretro.dll");
     auto core = std::make_unique<Core>(dll, player);
     auto timing = core->load(rom);
     const size_t capacity = core->saveRam().size();

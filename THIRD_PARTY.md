@@ -7,14 +7,42 @@ https://github.com/mgba-emu/mgba/tree/26b7884bc25a5933960f3cdcd98bac1ae14d42e2
 or download https://codeload.github.com/mgba-emu/mgba/zip/26b7884bc25a5933960f3cdcd98bac1ae14d42e2 .
 The core is built with LIBMGBA_ONLY and BUILD_LIBRETRO enabled.
 
-## SkyEmu v5
+## melonDS DS 1.4.0
 
-The Nintendo DS Player uses the Libretro target from SkyEmu v5, pinned to
-https://github.com/skylersaleh/SkyEmu/tree/46efbcbdb3b902373a09f4724e6d3b1a5acc4af3 .
-The package includes the SkyEmu MIT license (SkyEmu.txt), the Libretro API
-notice (SkyEmu-libretro.h), the replacement BIOS license and documentation
-(drastic_bios_readme.txt), and the melonDS team's MIT notice for the DS
-ROM database (DS-database.txt). No Nintendo BIOS or firmware is supplied.
+The Player uses the unmodified [upstream Windows x64 Release DLL](https://github.com/JesseTG/melonds-ds/releases/tag/v1.4.0).
+See Licenses/melondsds-LICENSE.txt for the GPLv3 terms and embedded library
+notices. Retain this notice and the corresponding sources when redistributing
+the portable archive. No Nintendo firmware or game files are supplied.
+
+CoreSource/melonds-ds contains [the tagged source](https://github.com/JesseTG/melonds-ds/tree/f394adbacb5722ee97c1b37c8064da9a25818310)
+and build scripts, excluding the upstream test cartridges. CoreSource/dependencies
+contains the source ZIPs listed in PlayerSource/cmake/MelonSources.cmake.
+The engine dependency branch jtg/fix-uninitialized-opengl resolved to
+[16f127d](https://github.com/JesseTG/melonDS/tree/16f127dbb587a73371827ce79689c5d237c4b59b)
+when packaging. The engine and the Libretro integration have separate source trees.
+
+To rebuild the core separately, use the upstream Windows job in
+`.github/workflows/main.yaml` and `pipeline.yaml` under CoreSource/melonds-ds.
+It uses the MSYS2 MINGW64 toolchain, CMake, Git and pkgconf. From CoreSource
+in a MINGW64 shell with unzip and Ninja installed, use a new build directory.
+The commands below use the supplied dependencies and omit the optional
+upstream test suite and compiler cache.
+
+```bash
+set -e
+mkdir -p build/_deps
+for archive in dependencies/*.zip; do
+  name=$(basename "$archive" .zip)
+  unpack=$(mktemp -d)
+  unzip -q "$archive" -d "$unpack"
+  mv "$unpack"/* "build/_deps/${name,,}-src"
+  rmdir "$unpack"
+done
+cmake -S melonds-ds -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+  -DFETCHCONTENT_FULLY_DISCONNECTED=ON -DENABLE_LTO_RELEASE=OFF \
+  -DMELONDS_REPOSITORY_TAG=16f127dbb587a73371827ce79689c5d237c4b59b
+cmake --build build --parallel
+```
 
 ## Qt 6.8.3
 

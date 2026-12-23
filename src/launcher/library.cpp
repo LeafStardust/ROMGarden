@@ -413,7 +413,7 @@ Rom inspect(const QString& path, const QString& patchPath) {
     check(probe.waitForFinished(15000) && probe.exitStatus() == QProcess::NormalExit && !probe.exitCode(),
           "The Player could not validate this ROM. Check the file and installed core.");
     bool ok = false;
-    // SkyEmu logs startup diagnostics before the Player's capacity line.
+    // Core diagnostics may precede the Player's capacity line.
     int capacity = probe.readAllStandardOutput().trimmed().split('\n').last().trimmed().toInt(&ok);
     check(ok && capacity >= 0, "Cannot determine save capacity.");
     return {bytes, info.fileName(), digest(bytes), type, capacity};
