@@ -3,17 +3,38 @@
 #include <windows.h>
 #include <libretro.h>
 #include <stdexcept>
+#include <cstring>
 
 namespace {
 // Libretro callbacks have no context parameter. Each Player owns exactly one core.
 Host* output;
-bool rgb565;
+retro_pixel_format format = RETRO_PIXEL_FORMAT_UNKNOWN;
+void RETRO_CALLCONV quietLog(retro_log_level, const char*, ...) {}
 
 bool environment(unsigned cmd, void* data) {
+    if (output->ds) switch (cmd) {
+    case RETRO_ENVIRONMENT_GET_LOG_INTERFACE:
+        static_cast<retro_log_callback*>(data)->log = quietLog;
+        return true;
+    case RETRO_ENVIRONMENT_GET_LANGUAGE:
+        *static_cast<unsigned*>(data) = RETRO_LANGUAGE_ENGLISH;
+        return true;
+    case RETRO_ENVIRONMENT_GET_AUDIO_VIDEO_ENABLE:
+        *static_cast<int*>(data) = 3;
+        return true;
+    case RETRO_ENVIRONMENT_GET_SYSTEM_DIRECTORY:
+        *static_cast<const char**>(data) = nullptr;
+        return false;
+    case RETRO_ENVIRONMENT_GET_VARIABLE: {
+        auto var = static_cast<retro_variable*>(data);
+        var->value = std::strcmp(var->key,"system_core_override") == 0 ? "Nintendo DS" : "OFF";
+        return true;
+    }
+    }
     switch (cmd) {
     case RETRO_ENVIRONMENT_SET_PIXEL_FORMAT:
-        rgb565 = *static_cast<retro_pixel_format*>(data) == RETRO_PIXEL_FORMAT_RGB565;
-        return rgb565;
+        format = *static_cast<retro_pixel_format*>(data);
+        return format == (output->ds ? RETRO_PIXEL_FORMAT_XRGB8888 : RETRO_PIXEL_FORMAT_RGB565);
     case RETRO_ENVIRONMENT_GET_CAN_DUPE:
         *static_cast<bool*>(data) = true;
         return true;
@@ -23,10 +44,18 @@ bool environment(unsigned cmd, void* data) {
 }
 
 int16_t input(unsigned port, unsigned device, unsigned index, unsigned id) {
-    if (port || device != RETRO_DEVICE_JOYPAD || index) return 0;
+    if (port || index) return 0;
+    if (device == RETRO_DEVICE_POINTER && output->ds) {
+        if (id == RETRO_DEVICE_ID_POINTER_X) return output->penX;
+        if (id == RETRO_DEVICE_ID_POINTER_Y) return output->penY;
+        return id == RETRO_DEVICE_ID_POINTER_PRESSED && output->penDown;
+    }
+    if (device != RETRO_DEVICE_JOYPAD) return 0;
     switch (id) {
     case RETRO_DEVICE_ID_JOYPAD_A: return output->pressed[A];
     case RETRO_DEVICE_ID_JOYPAD_B: return output->pressed[B];
+    case RETRO_DEVICE_ID_JOYPAD_X: return output->pressed[DsX];
+    case RETRO_DEVICE_ID_JOYPAD_Y: return output->pressed[DsY];
     case RETRO_DEVICE_ID_JOYPAD_SELECT: return output->pressed[Select];
     case RETRO_DEVICE_ID_JOYPAD_START: return output->pressed[Start];
     case RETRO_DEVICE_ID_JOYPAD_UP: return output->pressed[Up];
@@ -76,7 +105,7 @@ struct Core::Api {
 Core::Core(const std::filesystem::path& dll, Host& host) : api(nullptr) {
     auto module = LoadLibraryExW(dll.c_str(), nullptr,
         LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32);
-    if (!module) throw std::runtime_error("Cannot load Cores/mgba_libretro.dll (Windows error "
+    if (!module) throw std::runtime_error("Cannot load Cores/" + dll.filename().string() + " (Windows error "
         + std::to_string(GetLastError()) + "). Extract the complete x64 package.");
     try {
         api = new Api{module};
@@ -88,9 +117,20 @@ Core::Core(const std::filesystem::path& dll, Host& host) : api(nullptr) {
         throw;
     }
     output = &host;
+    host.ds = dll.filename() == L"skyemu_libretro.dll";
+    format = RETRO_PIXEL_FORMAT_UNKNOWN;
     api->set_environment(environment);
     api->set_video_refresh([](const void* data, unsigned w, unsigned h, size_t pitch) {
-        if (data) output->video(data, w, h, pitch);
+        if (!data) return;
+        if (!output->ds) return output->video(data,w,h,pitch);
+        if (w != 256 || h != 384 || pitch < w*4) return;
+        static uint16_t frame[256*384];
+        for (unsigned y=0; y<h; ++y) {
+            auto row = static_cast<const unsigned char*>(data) + y*pitch;
+            for (unsigned x=0; x<w; ++x, row+=4)
+                frame[y*w+x] = uint16_t((row[2]>>3)<<11 | (row[1]>>2)<<5 | row[0]>>3);
+        }
+        output->video(frame,w,h,w*2);
     });
     api->set_audio_sample([](int16_t l, int16_t r) {
         int16_t pair[]{l, r};
@@ -106,10 +146,11 @@ Core::Core(const std::filesystem::path& dll, Host& host) : api(nullptr) {
 }
 
 Timing Core::load(std::span<const char> rom) {
-    retro_game_info game{nullptr, rom.data(), rom.size(), nullptr};
+    retro_game_info game{output->ds ? "game.nds" : nullptr, rom.data(), rom.size(), ""};
     loaded = api->load_game(&game);
-    if (!loaded) throw std::runtime_error("mGBA could not load this ROM");
-    if (!rgb565) throw std::runtime_error("Expected mGBA RGB565 video");
+    if (!loaded) throw std::runtime_error(output->ds ? "SkyEmu could not load this ROM" : "mGBA could not load this ROM");
+    if (format != (output->ds ? RETRO_PIXEL_FORMAT_XRGB8888 : RETRO_PIXEL_FORMAT_RGB565))
+        throw std::runtime_error("Unexpected core video format");
     retro_system_av_info info{};
     api->get_system_av_info(&info);
     return {info.timing.fps, info.timing.sample_rate};

@@ -1,4 +1,5 @@
 #include "core.hpp"
+#include "ds_fixture.hpp"
 #include "save.hpp"
 #include <algorithm>
 #include <fstream>
@@ -132,6 +133,7 @@ int wmain(int argc, wchar_t** argv) {
         std::ranges::copy(arm,gba.begin()+192);
         gba[0xb2] = char(0x96);
         exercise(argv[1], root, gba);
+        exercise(fs::path(argv[1]).parent_path() / "skyemu_libretro.dll", root, dsFixture());
     } catch (const std::exception& e) {
         std::cerr << e.what() << '\n';
         result = 1;

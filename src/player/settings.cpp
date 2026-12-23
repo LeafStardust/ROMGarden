@@ -10,7 +10,7 @@ namespace fs = std::filesystem;
 using Json = nlohmann::json;
 
 namespace {
-constexpr const char* actions[Count] = {"B","Select","Start","Up","Down","Left","Right","A","L","R"};
+constexpr const char* actions[DsCount] = {"B","Select","Start","Up","Down","Left","Right","A","L","R","X","Y"};
 
 void require(bool condition) {
     if (!condition) throw std::runtime_error("Invalid setting");
@@ -23,8 +23,8 @@ int number(const Json& j, const char* name, int min, int max) {
 }
 }
 
-Settings Settings::load(const fs::path& file) {
-    Settings s;
+Settings Settings::load(const fs::path& file, bool ds) {
+    Settings s(ds);
     if (!fs::exists(file)) return s;
     try {
         std::ifstream input(file);
@@ -42,13 +42,13 @@ Settings Settings::load(const fs::path& file) {
         j.at("pauseMinimized").get_to(s.pauseMinimized);
         j.at("pauseDisconnect").get_to(s.pauseDisconnect);
         j.at("stick").get_to(s.stick);
-        for (int i = 0; i < Count; ++i) {
+        for (size_t i = 0; i < s.keys.size(); ++i) {
             s.keys[i] = static_cast<SDL_Scancode>(number(j.at("keyboard"), actions[i], 1, SDL_SCANCODE_COUNT-1));
             s.buttons[i] = static_cast<SDL_GamepadButton>(number(j.at("gamepad"), actions[i], 0, SDL_GAMEPAD_BUTTON_COUNT-1));
             require(!reserved(s.keys[i]) && !reserved(s.buttons[i]) && *SDL_GetScancodeName(s.keys[i]));
         }
-        require(std::set(s.keys.begin(), s.keys.end()).size() == Count);
-        require(std::set(s.buttons.begin(), s.buttons.end()).size() == Count);
+        require(std::set(s.keys.begin(), s.keys.end()).size() == s.keys.size());
+        require(std::set(s.buttons.begin(), s.buttons.end()).size() == s.buttons.size());
         if (j.contains("exitKey")) s.exitKey = static_cast<SDL_Scancode>(
             number(j, "exitKey", 1, SDL_SCANCODE_COUNT-1));
         if (j.contains("exitPad")) s.exitPad = number(j, "exitPad", Settings::rightTrigger, SDL_GAMEPAD_BUTTON_COUNT-1);
@@ -85,7 +85,7 @@ Settings Settings::load(const fs::path& file) {
             s.speedPad = SDL_GAMEPAD_BUTTON_LEFT_STICK;
         return s;
     } catch (const std::exception&) {
-        throw std::runtime_error("Cannot read Config/player.json. Move it aside to restore defaults.");
+        throw std::runtime_error("Cannot read Config/" + file.filename().string() + ". Move it aside to restore defaults.");
     }
 }
 
@@ -94,7 +94,7 @@ void Settings::save(const fs::path& file) const {
         {"muted",muted}, {"integerScale",integerScale}, {"pauseBackground",pauseBackground},
         {"muteBackground",muteBackground}, {"pauseMinimized",pauseMinimized},
         {"pauseDisconnect",pauseDisconnect}, {"stick",stick}};
-    for (int i = 0; i < Count; ++i) {
+    for (size_t i = 0; i < keys.size(); ++i) {
         j["keyboard"][actions[i]] = int(keys[i]);
         j["gamepad"][actions[i]] = int(buttons[i]);
     }

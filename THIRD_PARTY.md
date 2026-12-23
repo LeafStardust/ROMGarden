@@ -7,6 +7,15 @@ https://github.com/mgba-emu/mgba/tree/26b7884bc25a5933960f3cdcd98bac1ae14d42e2
 or download https://codeload.github.com/mgba-emu/mgba/zip/26b7884bc25a5933960f3cdcd98bac1ae14d42e2 .
 The core is built with LIBMGBA_ONLY and BUILD_LIBRETRO enabled.
 
+## SkyEmu v5
+
+The Nintendo DS Player uses the Libretro target from SkyEmu v5, pinned to
+https://github.com/skylersaleh/SkyEmu/tree/46efbcbdb3b902373a09f4724e6d3b1a5acc4af3 .
+The package includes the SkyEmu MIT license (SkyEmu.txt), the Libretro API
+notice (SkyEmu-libretro.h), the replacement BIOS license and documentation
+(drastic_bios_readme.txt), and the melonDS team's MIT notice for the DS
+ROM database (DS-database.txt). No Nintendo BIOS or firmware is supplied.
+
 ## Qt 6.8.3
 
 ROMGarden.exe dynamically links Qt 6.8.3, copyright The Qt Company Ltd. and other contributors.

@@ -29,11 +29,11 @@ struct Settings {
     bool stick = true;
     int deadzone = 45;
 
-    std::array<SDL_Scancode, Count> keys{
+    std::vector<SDL_Scancode> keys{
         SDL_SCANCODE_X, SDL_SCANCODE_BACKSPACE, SDL_SCANCODE_RETURN,
         SDL_SCANCODE_UP, SDL_SCANCODE_DOWN, SDL_SCANCODE_LEFT, SDL_SCANCODE_RIGHT,
         SDL_SCANCODE_Z, SDL_SCANCODE_A, SDL_SCANCODE_S};
-    std::array<SDL_GamepadButton, Count> buttons{
+    std::vector<SDL_GamepadButton> buttons{
         SDL_GAMEPAD_BUTTON_EAST, SDL_GAMEPAD_BUTTON_BACK, SDL_GAMEPAD_BUTTON_START,
         SDL_GAMEPAD_BUTTON_DPAD_UP, SDL_GAMEPAD_BUTTON_DPAD_DOWN,
         SDL_GAMEPAD_BUTTON_DPAD_LEFT, SDL_GAMEPAD_BUTTON_DPAD_RIGHT,
@@ -51,7 +51,14 @@ struct Settings {
         for (auto b : buttons) if (b == stick) return false;
         return exitPad != stick && speedPad != stick && shotPad != stick;
     }
-    static Settings load(const std::filesystem::path& file);
+    Settings(bool ds = false) {
+        if (ds) {
+            keys.insert(keys.end(), {SDL_SCANCODE_C, SDL_SCANCODE_V});
+            buttons.insert(buttons.end(), {SDL_GAMEPAD_BUTTON_NORTH, SDL_GAMEPAD_BUTTON_WEST});
+        }
+    }
+    bool isDS() const { return keys.size() == DsCount; }
+    static Settings load(const std::filesystem::path& file, bool ds = false);
     void save(const std::filesystem::path& file) const;
     bool operator==(const Settings&) const = default;
 };

@@ -94,7 +94,7 @@ void Save::remember() const {
     if (!fs::exists(metadata)) {
         // Preserve the original native save before the first profile-aware launch.
         if (fs::exists(file)) {
-            auto data = readBytes(file, 131072);
+            auto data = readBytes(file, 8*1024*1024);
             validateSize(data.size(), previous.size());
             backup();
         }
@@ -232,7 +232,7 @@ void Save::protect() {
 
 void Save::backup() const {
     if (!fs::exists(file)) throw std::runtime_error("Save in-game first");
-    auto bytes = readBytes(file, 131072);
+    auto bytes = readBytes(file, 8*1024*1024);
     auto name = stamp();
     auto path = folder / "Backups" / (name + ".backup");
     for (int i = 1; fs::exists(path); ++i)

@@ -5,10 +5,12 @@
 #include <string>
 #include <vector>
 
-enum Button { B, Select, Start, Up, Down, Left, Right, A, L, R, Count };
+enum Button { B, Select, Start, Up, Down, Left, Right, A, L, R, Count, DsX = Count, DsY, DsCount };
 
 struct Host {
-    bool pressed[Count]{};
+    bool pressed[DsCount]{};
+    bool ds{}, penDown{};
+    int16_t penX{}, penY{};
     virtual void video(const void*, unsigned, unsigned, size_t) = 0;
     virtual void audio(const int16_t*, size_t) = 0;
 };
