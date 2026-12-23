@@ -12,7 +12,8 @@ function Invoke-PlayerTest($rom, $pattern, $success = $true, $number = 0) {
     $ErrorActionPreference = 'Continue'
     $params = @()
     if ($number) { $params = @('--profile', $number) }
-    $output = & $exe $rom @params --smoke 2>&1 | Out-String
+    # Preserve native stderr lines even in narrow PowerShell job hosts.
+    $output = (& $exe $rom @params --smoke 2>&1 | ForEach-Object { $_.ToString() }) -join "`n"
     if (($LASTEXITCODE -eq 0) -ne $success -or $output -notmatch $pattern) {
         throw "Unexpected Player result ($LASTEXITCODE) $output"
     }
