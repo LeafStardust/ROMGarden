@@ -1,6 +1,7 @@
 #pragma once
 #include "core.hpp"
 #include "menu.hpp"
+#include "tempo.hpp"
 #include <SDL3/SDL.h>
 #include <algorithm>
 #include <stdexcept>
@@ -25,6 +26,8 @@ struct Player : Host {
     Settings settings;
     FastForward speed;
     float audioRate = 1.f;
+    Tempo tempo;
+    bool correctingPitch{};
     Uint64 lastVideo{};
     void pace(Uint64& next, Uint64 interval) const {
         auto period = speed.period(interval, settings.speedSteps);
@@ -143,6 +146,7 @@ struct Player : Host {
         display();
         SDL_AudioSpec spec{SDL_AUDIO_S16, 2, static_cast<int>(timing.sampleRate)};
         recent.resize((spec.freq / 2) * 2);
+        tempo.configure(spec.freq);
         stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, nullptr, nullptr);
         if (stream) check(SDL_ResumeAudioStreamDevice(stream));
         else SDL_Log("Playing without audio: %s", SDL_GetError());
@@ -226,6 +230,12 @@ struct Player : Host {
             if (cursor == recent.size()) cursor = 0;
         }
         // Bound latency if playback stalls.
+        if (correctingPitch) {
+            const auto& clip = tempo.push(data, frames, settings.speedSteps);
+            if (clip.empty()) return;
+            data = clip.data();
+            frames = clip.size() / 2;
+        }
         if (SDL_GetAudioStreamQueued(stream) > 32768) return;
         if (SDL_PutAudioStreamData(stream, data, static_cast<int>(frames * 4))) heard = true;
         else failed = true;
@@ -453,9 +463,12 @@ struct Player : Host {
         if (speed.active) hint.dismissed = true;
         float rate = !paused && speed.active && settings.speedAudio && settings.speedSteps ? settings.speedSteps / 2.f : 1.f;
         if (!paused && speed.active && rate == 1.f) state.gain = 0;
-        if (stream && rate != audioRate) {
+        const bool correct = rate > 1.f && settings.keepPitch;
+        if (stream && (rate != audioRate || correct != correctingPitch)) {
             check(SDL_ClearAudioStream(stream));
-            check(SDL_SetAudioStreamFrequencyRatio(stream, rate));
+            tempo.reset();
+            correctingPitch = correct;
+            check(SDL_SetAudioStreamFrequencyRatio(stream, correct ? 1.f : rate));
             audioRate = rate;
         }
         if (previewing) {

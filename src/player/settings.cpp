@@ -66,6 +66,7 @@ Settings Settings::load(const fs::path& file, bool ds) {
             s.speedPad = number(j, "speedPad", rightTrigger, SDL_GAMEPAD_BUTTON_COUNT-1);
             j.at("toggleSpeed").get_to(s.toggleSpeed);
             j.at("speedAudio").get_to(s.speedAudio);
+            if (j.contains("keepPitch")) j.at("keepPitch").get_to(s.keepPitch);
             j.at("speedIndicator").get_to(s.speedIndicator);
         }
         // Never take over an existing gameplay or exit binding during an upgrade.
@@ -110,6 +111,7 @@ void Settings::save(const fs::path& file) const {
     j["shotPad"] = int(shotPad);
     j["toggleSpeed"] = toggleSpeed;
     j["speedAudio"] = speedAudio;
+    j["keepPitch"] = keepPitch;
     j["speedIndicator"] = speedIndicator;
     fs::create_directories(file.parent_path());
     auto temp = file;

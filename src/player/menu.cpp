@@ -326,7 +326,12 @@ void Menu::handleSpeed(SDL_Scancode key, SDL_GamepadButton pad, bool select, boo
         else if (draft.speedSteps) draft.speedSteps = draft.speedSteps == 16 ? 0 : draft.speedSteps+1;
         break;
     case 1: draft.toggleSpeed = !draft.toggleSpeed; break;
-    case 2: if (draft.speedSteps) draft.speedAudio = !draft.speedAudio; break;
+    case 2: if (draft.speedSteps) {
+        int mode = !draft.speedAudio ? 2 : draft.keepPitch ? 0 : 1;
+        mode = (mode + (left ? 2 : 1)) % 3;
+        draft.speedAudio = mode != 2;
+        draft.keepPitch = mode == 0;
+    } break;
     case 3: draft.speedIndicator = !draft.speedIndicator; break;
     case 4: case 5: capturing = select; break;
     }
@@ -722,7 +727,8 @@ void Menu::paint(ui::Canvas& r, SDL_Gamepad* pad) const {
             if (capturing && i == speedRow) value = "Press a binding...";
             else if (i == 0) value = draft.speedLabel();
             else if (i == 1) value = draft.toggleSpeed ? "Toggle" : "Hold";
-            else if (i == 2) value = draft.speedAudio && draft.speedSteps ? "Accelerated" : "Muted";
+            else if (i == 2) value = !draft.speedAudio || !draft.speedSteps ? "Muted" :
+                                    draft.keepPitch ? "Keep pitch" : "Accelerated";
             else if (i == 3) value = draft.speedIndicator ? "On" : "Off";
             else if (i == 4) value = draft.speedKey ? SDL_GetScancodeName(draft.speedKey) : "Unassigned";
             else if (i == 5) {

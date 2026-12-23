@@ -13,6 +13,7 @@ struct Settings {
     SDL_GamepadButton shotPad = SDL_GAMEPAD_BUTTON_RIGHT_STICK;
     int speedSteps = 6; // half-speed units, zero is uncapped
     bool toggleSpeed = true, speedAudio = true, speedIndicator = true;
+    bool keepPitch = true;
     std::string speedLabel() const {
         if (!speedSteps) return "Unlimited";
         return std::to_string(speedSteps / 2) + (speedSteps % 2 ? ".5x" : "x");

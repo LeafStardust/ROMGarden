@@ -32,7 +32,37 @@ SDL_JoystickID attach() {
     return id;
 }
 
+void pitchTest() {
+    Tempo tempo;
+    for (int rate : {32768, 48000}) {
+        tempo.configure(rate);
+        for (int steps : {3, 6, 16}) {
+            tempo.reset();
+            int frames = 0, crossings = 0, last = 0;
+            const int total = rate * steps / 2;
+            int16_t block[514];
+            for (int offset = 0; offset < total; offset += 257) {
+                int count = std::min(257, total - offset);
+                for (int i = 0; i < count; ++i) {
+                    block[2*i] = int16_t(12000 * std::sin(6.28318530718 * 440 * (offset+i) / rate));
+                    block[2*i+1] = -block[2*i];
+                }
+                const auto& out = tempo.push(block, count, steps);
+                for (size_t i = 0; i < out.size(); i += 2) {
+                    EXPECT(out[i] == -out[i+1]);
+                    if (last <= 0 && out[i] > 0) ++crossings;
+                    last = out[i];
+                    ++frames;
+                }
+            }
+            EXPECT(std::abs(frames - rate) < rate / 25);
+            EXPECT(std::abs(double(crossings) * rate / frames - 440) < 3);
+        }
+    }
+}
+
 void exercise(const fs::path& file) {
+    pitchTest();
     Player p;
     p.config = file;
     p.open("ROMGarden test", {60, 48000}, true);
@@ -70,6 +100,14 @@ void exercise(const fs::path& file) {
     EXPECT(speed.speedMenu);
     speed.handle(key(SDL_SCANCODE_RIGHT));
     EXPECT(speed.draft.speedLabel() == "3.5x");
+    speed.speedRow = 2;
+    EXPECT(speed.draft.keepPitch);
+    speed.handle(key(SDL_SCANCODE_RIGHT));
+    EXPECT(speed.draft.speedAudio && !speed.draft.keepPitch);
+    speed.handle(key(SDL_SCANCODE_RIGHT));
+    EXPECT(!speed.draft.speedAudio);
+    speed.handle(key(SDL_SCANCODE_RIGHT));
+    EXPECT(speed.draft.speedAudio && speed.draft.keepPitch);
     speed.speedRow = 4;
     speed.handle(key(SDL_SCANCODE_RETURN));
     speed.handle(key(SDL_SCANCODE_Z));
@@ -84,6 +122,7 @@ void exercise(const fs::path& file) {
     Settings nds(true);
     EXPECT(nds.volume == 50 && nds.toggleSpeed && nds.speedLabel() == "3x");
     EXPECT(nds.buttons[DsX] == SDL_GAMEPAD_BUTTON_NORTH && nds.buttons[DsY] == SDL_GAMEPAD_BUTTON_WEST);
+    nds.keepPitch = false;
     nds.save(file);
     EXPECT(Settings::load(file,true) == nds);
     p.touch(10,191,true);
@@ -326,6 +365,7 @@ void exercise(const fs::path& file) {
     trigger(-32768);
     trigger(32767);
     EXPECT(p.speed.active && p.audioRate == 3.f && p.gain > 0);
+    EXPECT(p.correctingPitch && SDL_GetAudioStreamFrequencyRatio(p.stream) == 1.f);
     p.updateInput(false,false);
     EXPECT(!p.speed.active);
     trigger(32767);
