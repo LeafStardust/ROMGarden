@@ -44,3 +44,28 @@ and independent build targets support this interpretation but do not decide it.
 - Run the archive checks, rebuild PlayerSource, test offline startup and
   retain the final ZIP checksum and build logs. A passing test establishes
   technical behavior, not a legal determination.
+
+## Windows distribution review
+
+- Omit Microsoft runtime DLLs and installers. Direct users who need the
+  runtime to Microsoft as described in QUICKSTART.txt. Verify the build
+  environment's license separately against [Microsoft's distribution terms](https://learn.microsoft.com/en-us/cpp/windows/redistributing-visual-cpp-files?view=msvc-170).
+- Compare deployed Qt DLLs against the pinned SDK with tests/notices.ps1.
+  Include the matching Qt source archives, notices and replacement rights.
+  Keep the mGBA source and both inih and blip_buf notices with the binary.
+  Check [Qt's LGPL guidance](https://www.qt.io/development/open-source-lgpl-obligations)
+  again when changing modules or linking options.
+- Review the final archive and promotional material for unauthorized game
+  content, firmware, screenshots, artwork and claims of endorsement. Check
+  the product name and logo for conflicting marks in intended markets.
+  Record permission for third-party contributions before relicensing them.
+
+## Earlier downloads
+
+The original v1.0.0 Windows ZIP (SHA-256
+`05b46ba7379a800f79add30b64bee1a766d5aaedeebc771b640f78a8e66705fe`)
+includes Microsoft runtime DLLs and lacks separate inih and blip_buf
+notices. For a correction, preserve the original tag and project license,
+identify the repack with a distinct filename and checksum, and make matching
+sources and notices available to previous recipients. Review the handling of
+past downloads with counsel. Replacing a download cannot recall existing copies.

@@ -47,4 +47,5 @@ foreach ($excluded in 'src/launcher','assets/library.ico','assets/icons.py','cma
         throw "Launcher material in Player source package: $excluded"
     }
 }
+& "$PSScriptRoot/notices.ps1" $Destination
 Write-Host "Verified $($zip.Name) SHA256 $hash"
