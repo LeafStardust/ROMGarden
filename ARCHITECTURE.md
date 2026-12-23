@@ -4,7 +4,7 @@ ROMGarden is a strictly offline Windows library for single-player ROMs. Its firs
 
 The v0.6.0 draft adds managed ROM imports, patching, verified updates and rollback. The README describes the current build. Launch from library cards and tray behaviour remain future work.
 
-The v0.4.0 overlay opens on Saves with F1, the touchpad or an unassigned L3. F12 and R3 capture a screenshot during gameplay. Esc retains exit confirmation. The Player creates local Windows shell links with an absolute ROM path and profile number until managed imports provide stable game IDs. Game-specific sprout icons are generated locally. Native-resolution screenshots exclude the overlay. Space and R2 default to 2× hold. Fast-forward supports muted or accelerated sound. Pitch preservation is deferred pending audio quality testing.
+The v0.4.0 overlay opens on Saves with F1, the touchpad or an unassigned L3. F12 and R3 capture a screenshot during gameplay. Esc retains exit confirmation. The Player creates local Windows shell links with an absolute ROM path and profile number until managed imports provide stable game IDs. Game-specific sprout icons are generated locally. Native-resolution screenshots exclude the overlay. In v1.1.0 new configurations default to 50% volume and 3× toggle on Space or L3. Saved preferences take precedence. Fast-forward supports muted or accelerated sound. Pitch preservation is deferred pending audio quality testing.
 
 For v0.2.0, F1, touchpad click and right-stick click open settings. Esc still exits during gameplay until the full overlay is implemented. Start at 70% volume following v0.1.0 playtesting. Store global playback and control preferences in Config/player.json. Each session loads preferences at startup and writes changed settings atomically on resume. Simultaneous edits use the last saved configuration. Per-game overrides and device assignment remain future work.
 
@@ -26,7 +26,7 @@ In v0.3.0 settings opens on the leftmost Saves tab. A profile switch requires a 
 
 The library executable, window and tray share a mint pixel sprout with a gold star. The standalone Player executable uses a cartridge with the same sprout. The checked-in Windows icons can be regenerated with `python assets/icons.py`. Normal builds use the ICO files directly.
 
-In v0.8.0 managed game.json stores optional relative cover and icon filenames. Loose ROMs can use a matching .icon.png and PNG or JPEG cover. Grid view uses the cover. List thumbnails, running games and new shortcuts use the icon. Each falls back independently to a sprout. The Player resolves local files independently with Windows GDI+ and caches shortcut icons by rendered pixels. Changing artwork leaves existing links and previous image copies intact.
+In v0.8.0 managed game.json stores optional relative cover and icon filenames. Loose ROMs can use a matching .icon.png and PNG or JPEG cover. As of v1.1.0, grid and list thumbnails use the cover. Running games and new shortcuts use the icon. Each falls back independently to a sprout. The Player resolves local files independently with Windows GDI+ and caches shortcut icons by rendered pixels. Changing artwork leaves existing links and previous image copies intact.
 
 For v0.4.1, keep the 480 × 344 menu layout in logical units. Rasterize the settings panel to its actual output pixels with Windows GDI+ and composite it over the paused frame without stretching. Keep this independent of gameplay scaling and screenshot capture.
 

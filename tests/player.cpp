@@ -37,6 +37,7 @@ void exercise(const fs::path& file) {
     p.config = file;
     p.open("ROMGarden test", {60, 48000}, true);
     EXPECT(p.settings.startupHints);
+    EXPECT(p.settings.toggleSpeed && p.settings.speedLabel() == "3x");
     p.hint.started = 100;
     EXPECT(p.hint.opacity(3500) == 1.f);
     EXPECT(p.hint.opacity(3800) == 0.5f);
@@ -44,11 +45,11 @@ void exercise(const fs::path& file) {
     p.hint.started = 0;
     p.testing = false;
     p.updateInput(true, false);
-    EXPECT(!p.paused && p.stream && SDL_GetAudioStreamGain(p.stream) == 0.7f);
+    EXPECT(!p.paused && p.stream && SDL_GetAudioStreamGain(p.stream) == 0.5f);
     p.updateInput(false, true);
     EXPECT(p.paused && SDL_GetAudioStreamGain(p.stream) == 0);
     p.updateInput(false, false);
-    EXPECT(!p.paused && p.gain == 0.7f);
+    EXPECT(!p.paused && p.gain == 0.5f);
 
     auto& menu = p.menu;
     FastForward fast;
@@ -68,7 +69,7 @@ void exercise(const fs::path& file) {
     speed.handle(key(SDL_SCANCODE_RETURN));
     EXPECT(speed.speedMenu);
     speed.handle(key(SDL_SCANCODE_RIGHT));
-    EXPECT(speed.draft.speedLabel() == "2.5x");
+    EXPECT(speed.draft.speedLabel() == "3.5x");
     speed.speedRow = 4;
     speed.handle(key(SDL_SCANCODE_RETURN));
     speed.handle(key(SDL_SCANCODE_Z));
@@ -81,6 +82,7 @@ void exercise(const fs::path& file) {
     EXPECT(p.settings.buttons[Start] == SDL_GAMEPAD_BUTTON_START);
     EXPECT(p.settings.buttons[Select] == SDL_GAMEPAD_BUTTON_BACK);
     Settings nds(true);
+    EXPECT(nds.volume == 50 && nds.toggleSpeed && nds.speedLabel() == "3x");
     EXPECT(nds.buttons[DsX] == SDL_GAMEPAD_BUTTON_NORTH && nds.buttons[DsY] == SDL_GAMEPAD_BUTTON_WEST);
     nds.save(file);
     EXPECT(Settings::load(file,true) == nds);
@@ -210,14 +212,14 @@ void exercise(const fs::path& file) {
     check(menu.draw(p.renderer, nullptr));
     menu.handle(key(SDL_SCANCODE_DOWN));
     menu.handle(key(SDL_SCANCODE_LEFT));
-    EXPECT(menu.draft.volume == 65);
+    EXPECT(menu.draft.volume == 45);
     menu.row = 11;
     menu.handle(key(SDL_SCANCODE_RETURN));
     EXPECT(!menu.draft.startupHints);
     check(SDL_PauseAudioStreamDevice(p.stream));
     p.previewVolume();
     p.updateInput(true, false);
-    EXPECT(p.paused && p.previewing && SDL_GetAudioStreamGain(p.stream) == 0.65f);
+    EXPECT(p.paused && p.previewing && SDL_GetAudioStreamGain(p.stream) == 0.45f);
     EXPECT(SDL_GetAudioStreamQueued(p.stream) > 0);
     menu.draft.muted = true;
     p.previewVolume();
@@ -320,9 +322,10 @@ void exercise(const fs::path& file) {
     trigger(-32768);
     p.settings = beforeDS;
     p.ds = false;
+    p.settings.toggleSpeed = false;
     trigger(-32768);
     trigger(32767);
-    EXPECT(p.speed.active && p.audioRate == 2.f && p.gain > 0);
+    EXPECT(p.speed.active && p.audioRate == 3.f && p.gain > 0);
     p.updateInput(false,false);
     EXPECT(!p.speed.active);
     trigger(32767);

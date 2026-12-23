@@ -98,7 +98,7 @@ Keep IDs unique and stable. Cover (PNG or JPEG) and ISO date are optional. Missi
 
 For a managed game, close the Player and open **Artwork** in game details. Click **Cover** on the left or **Icon** on the right. You can also select a preview with Left or Right and open it with Enter or Cross. Choose **Change cover** or **Change icon** to pick a PNG or JPEG up to 16 MiB and 32 megapixels in the Windows file dialog.
 
-**Use default** appears on a custom image. Confirm to reset only that preview. Cancel is selected first. The cover appears in grid view. The icon appears in list view, gameplay and new shortcuts. Each defaults independently to a sprout. Resetting keeps the original file and earlier image copies.
+**Use default** appears on a custom image. Confirm to reset only that preview. Cancel is selected first. Grid and list views both show the cover. Gameplay and new shortcuts use the icon. Each defaults independently to a sprout. Resetting keeps the original file and earlier image copies.
 
 For a loose file called `Orchard.gba`, place `Orchard.icon.png` and an optional `Orchard.png`, `Orchard.jpg` or `Orchard.jpeg` beside it. Refresh the library after changing files. Import copies matching images into the managed folder. Patched imports use the patch filename for matching. No artwork is downloaded.
 
@@ -118,12 +118,12 @@ Existing desktop shortcuts keep their previous icons. To update one, remove only
 | Start / Select | Enter / Backspace | Options / Create |
 | Pause and configure | F1 | Touchpad click or unassigned RT on controllers without a touchpad |
 | Take screenshot | F12 | Right-stick click (R3) |
-| Fast-forward | Hold Space | Hold L3 (left stick click) |
+| Fast-forward | Space | L3 (left stick click) |
 | Exit during gameplay | Esc | Hold the touchpad for one second (free RT without a touchpad) |
 
 ## Fast-forward and direct shortcuts
 
-Hold Space or L3 for 2× speed. Open **Playback → Fast-forward** to select Hold or Toggle, change bindings, hide the indicator or adjust speed in 0.5× steps from 1.5× to 8×. One step above 8× selects Unlimited. Speed depends on the PC and game. Fast-forward uses accelerated audio by default, which raises pitch. Choose Muted for silence. Unlimited always mutes. Toggle mode keeps your selection through Settings, Alt+Tab and minimization. Background pause still applies. Disconnecting the controller cancels fast-forward. In Hold mode, release and press the binding again after using settings.
+Press Space or L3 to toggle 3× speed by default. Existing settings are preserved. Open **Playback → Fast-forward** to select Hold or Toggle, change bindings, hide the indicator or adjust speed in 0.5× steps from 1.5× to 8×. One step above 8× selects Unlimited. Speed depends on the PC and game. Fast-forward uses accelerated audio by default, which raises pitch. Choose Muted for silence. Unlimited always mutes. Toggle mode keeps your selection through Settings, Alt+Tab and minimization. Background pause still applies. Disconnecting the controller cancels fast-forward. In Hold mode, release and press the binding again after using settings.
 
 Change the speed only in **Playback → Fast-forward → Speed**. L1 and R1 keep their game bindings even while L3 is held. Older settings move fast-forward from R2 to L3 if L3 is free. You can reassign R2 afterward.
 
@@ -143,7 +143,7 @@ Press **F1** during gameplay. The game pauses. Prompts follow the last input. Sw
 
 A progress ring fills during the one-second controller exit hold. Tap and release within 350 ms to open Settings. Release after that but before the ring fills to cancel. **Exit game** and both gameplay shortcuts ask for confirmation. Press Enter or × to close the Player. Esc or ○ cancels back to the game or the settings page you came from. On Keyboard and Gamepad, remap the shortcut to an unused key, button or trigger. **Exit game (hold)** requires a one-second hold on the controller. Reset the page to restore Esc or touchpad hold. The default Player layout leaves L2 free. Older L2 exit bindings move to the touchpad once. Gameplay remaps are preserved. Save in-game first, as closing only writes existing save RAM.
 
-- **Playback** starts at 70% volume. Adjust in 5% steps or mute. Choose a resizable window or borderless fullscreen at desktop resolution. Earlier borderless and fullscreen preferences both open in borderless fullscreen. Integer scaling uses whole pixels. Background play and sound continue by default. Minimizing pauses playback. You can change these behaviors independently.
+- **Playback** starts at 50% volume. Adjust in 5% steps or mute. Choose a resizable window or borderless fullscreen at desktop resolution. Earlier borderless and fullscreen preferences both open in borderless fullscreen. Integer scaling uses whole pixels. Background play and sound continue by default. Minimizing pauses playback. You can change these behaviors independently.
 - **Keyboard** and **Gamepad** each map one input per action. Select an action, then press its new key or button. Reusing a binding swaps the two actions. Esc or a settings shortcut cancels capture. Menu controls stay fixed. Adjust left-stick movement and deadzone on Playback.
 - **Disconnect** pauses by default. Reconnect and press Circle or resume with Esc on the keyboard. Background input is ignored. Release held controls when returning to the game.
 

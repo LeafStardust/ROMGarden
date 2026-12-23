@@ -11,13 +11,13 @@ struct Settings {
     int speedPad = SDL_GAMEPAD_BUTTON_LEFT_STICK;
     SDL_Scancode shotKey = SDL_SCANCODE_F12;
     SDL_GamepadButton shotPad = SDL_GAMEPAD_BUTTON_RIGHT_STICK;
-    int speedSteps = 4; // half-speed units, zero is uncapped
-    bool toggleSpeed{}, speedAudio = true, speedIndicator = true;
+    int speedSteps = 6; // half-speed units, zero is uncapped
+    bool toggleSpeed = true, speedAudio = true, speedIndicator = true;
     std::string speedLabel() const {
         if (!speedSteps) return "Unlimited";
         return std::to_string(speedSteps / 2) + (speedSteps % 2 ? ".5x" : "x");
     }
-    int volume = 70;
+    int volume = 50;
     bool startupHints = true;
     bool muted = false;
     int display = 0; // windowed or desktop borderless fullscreen
