@@ -25,6 +25,15 @@ jobs:
         run: |
           .\tests\unpack.ps1 build/portable dist
           .\tests\portable.ps1 dist
+      - name: Rebuild packaged Player source without the launcher
+        shell: powershell
+        run: |
+          $deps = (Resolve-Path build/_deps).Path
+          cmake -S dist/PlayerSource -B player-check -A x64 -DFETCHCONTENT_SOURCE_DIR_SDL="$deps/sdl-src" -DFETCHCONTENT_SOURCE_DIR_JSON="$deps/json-src" -DFETCHCONTENT_SOURCE_DIR_MGBA="$deps/mgba-src" -DFETCHCONTENT_SOURCE_DIR_SKYEMU="$deps/skyemu-src"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cmake --build player-check --config Release
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          ctest --test-dir player-check -C Release --output-on-failure
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: ROMGarden-Windows-x64

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only OR LicenseRef-ROMGarden-Noncommercial-1.0
 cmake_minimum_required(VERSION 3.24)
 project(ROMGarden VERSION 1.1.0 LANGUAGES C CXX)
 configure_file(assets/version.rc.in version.rcinc @ONLY)
@@ -104,49 +105,25 @@ add_test(NAME player COMMAND powershell -NoProfile -ExecutionPolicy Bypass
   -File "${CMAKE_CURRENT_SOURCE_DIR}/tests/smoke.ps1" "$<TARGET_FILE_DIR:ROMGarden.Player>")
 set_tests_properties(player PROPERTIES TIMEOUT 60)
 
-# Qt stays entirely on the launcher side of the process boundary.
-list(PREPEND CMAKE_PREFIX_PATH "${CMAKE_CURRENT_SOURCE_DIR}/build-qt/qt")
-find_package(Qt6 6.8.3 EXACT REQUIRED COMPONENTS Quick Sql Widgets)
-add_library(catalog STATIC src/launcher/library.cpp src/launcher/patch.cpp src/launcher/catalog.cpp src/launcher/catalog.hpp)
-set_target_properties(catalog PROPERTIES AUTOMOC ON)
-target_compile_features(catalog PUBLIC cxx_std_20)
-target_include_directories(catalog PUBLIC src/launcher)
-target_link_libraries(catalog PUBLIC Qt6::Sql Qt6::Gui)
-add_executable(ROMGarden WIN32 src/launcher/main.cpp src/launcher/actions.cpp src/launcher/actions.hpp src/launcher/sessions.hpp)
-target_sources(ROMGarden PRIVATE assets/library.rc)
-target_include_directories(ROMGarden PRIVATE assets "${CMAKE_CURRENT_BINARY_DIR}")
-qt_add_resources(ROMGarden icons PREFIX "/" FILES assets/library.ico)
-set_target_properties(ROMGarden PROPERTIES AUTOMOC ON)
-target_include_directories(ROMGarden PRIVATE "${sdl_SOURCE_DIR}/include")
-target_link_libraries(ROMGarden PRIVATE catalog Qt6::Quick Qt6::Widgets "${sdl_bin}/SDL3.lib")
-qt_add_resources(ROMGarden ui PREFIX "/" BASE src/launcher FILES src/launcher/Main.qml)
-add_custom_command(TARGET ROMGarden POST_BUILD
-  COMMAND ${CMAKE_COMMAND} -E copy_if_different "${sdl_bin}/SDL3.dll" "$<TARGET_FILE_DIR:ROMGarden>")
-install(TARGETS ROMGarden RUNTIME DESTINATION .)
-get_target_property(qt_core Qt6::Core IMPORTED_LOCATION_RELEASE)
-get_filename_component(qt_bin "${qt_core}" DIRECTORY)
-configure_file(src/launcher/deploy.cmake.in deploy.cmake @ONLY)
-install(SCRIPT "${CMAKE_CURRENT_BINARY_DIR}/deploy.cmake")
-set(CMAKE_INSTALL_SYSTEM_RUNTIME_DESTINATION .)
-include(InstallRequiredSystemLibraries)
-add_executable(catalog_tests tests/catalog.cpp)
-target_link_libraries(catalog_tests PRIVATE catalog)
-add_test(NAME catalog COMMAND catalog_tests)
-add_executable(version_tests tests/versions.cpp)
-target_link_libraries(version_tests PRIVATE catalog)
-add_dependencies(version_tests ROMGarden.Player)
-add_test(NAME versions COMMAND version_tests)
-add_test(NAME launcher COMMAND ROMGarden --smoke)
-set_tests_properties(catalog versions launcher PROPERTIES TIMEOUT 45
-  ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:${qt_bin}"
-  ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software;SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy;SDL_RENDER_DRIVER=software")
-install(FILES licenses/GPL-3.0-only.txt licenses/LGPL-3.0-only.txt DESTINATION Licenses)
-install(FILES QUICKSTART.txt LICENSE.txt DESTINATION .)
-set(CPACK_GENERATOR ZIP)
-set(CPACK_PACKAGE_FILE_NAME "ROMGarden-v${PROJECT_VERSION}-Windows-x64")
-set(CPACK_INCLUDE_TOPLEVEL_DIRECTORY OFF)
-set(CPACK_PACKAGE_CHECKSUM SHA256)
-include(CPack)
-foreach(module qtbase qtdeclarative qtsvg)
-  install(FILES "${qt_bin}/../sbom/${module}-6.8.3.spdx" DESTINATION Licenses)
-endforeach()
+# The Player and its matching source package build without the Qt application.
+install(FILES licenses/GPL-3.0-only.txt PLAYER-LICENSE.txt DESTINATION Licenses)
+install(FILES CMakeLists.txt PLAYER-LICENSE.txt THIRD_PARTY.md DESTINATION PlayerSource)
+install(FILES licenses/GPL-3.0-only.txt DESTINATION PlayerSource/licenses)
+install(FILES assets/player.rc assets/player.ico assets/player_icon.py assets/version.rc.in
+  DESTINATION PlayerSource/assets)
+install(FILES src/shared/game_lock.hpp src/shared/save_size.hpp DESTINATION PlayerSource/src/shared)
+install(FILES tests/player.cpp tests/shortcut.cpp tests/storage.cpp tests/ds_fixture.hpp
+  tests/smoke.ps1 DESTINATION PlayerSource/tests)
+install(FILES
+  src/player/cheats.hpp src/player/core.cpp src/player/core.hpp src/player/main.cpp
+  src/player/menu.cpp src/player/menu.hpp src/player/menu_canvas.hpp src/player/player.hpp
+  src/player/save.cpp src/player/save.hpp src/player/session.hpp src/player/settings.cpp
+  src/player/settings.hpp src/player/shortcut.cpp src/player/shortcut.hpp src/player/tempo.hpp
+  DESTINATION PlayerSource/src/player)
+
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/cmake/Launcher.cmake")
+  option(ROMGARDEN_BUILD_LAUNCHER "Build the separately licensed Qt launcher" ON)
+  if(ROMGARDEN_BUILD_LAUNCHER)
+    include(cmake/Launcher.cmake)
+  endif()
+endif()

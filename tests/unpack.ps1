@@ -21,8 +21,17 @@ foreach ($file in 'LICENSE.txt','QUICKSTART.txt','Cores/mgba_libretro.dll','SDL3
     'Cores/skyemu_libretro.dll','Licenses/SkyEmu.txt','Licenses/drastic_bios_readme.txt',
     'Licenses/DS-database.txt','Licenses/SkyEmu-libretro.h',
     'Licenses/THIRD_PARTY.md','Licenses/GPL-3.0-only.txt','Licenses/LGPL-3.0-only.txt',
+    'Licenses/PLAYER-LICENSE.txt','PlayerSource/PLAYER-LICENSE.txt','PlayerSource/CMakeLists.txt',
+    'PlayerSource/licenses/GPL-3.0-only.txt','PlayerSource/src/player/main.cpp',
+    'PlayerSource/assets/player.ico','PlayerSource/assets/player_icon.py',
+    'PlayerSource/src/shared/game_lock.hpp','PlayerSource/src/shared/save_size.hpp',
     'Licenses/mGBA.txt','Licenses/json.txt','Licenses/SDL3.txt','Licenses/libretro.h',
     'Licenses/qtbase-6.8.3.spdx','Licenses/qtdeclarative-6.8.3.spdx','Licenses/qtsvg-6.8.3.spdx') {
     if (!(Get-Item -LiteralPath (Join-Path $Destination $file)).Length) { throw "Empty file $file" }
+}
+foreach ($excluded in 'src/launcher','assets/library.ico','assets/icons.py','cmake/Launcher.cmake') {
+    if (Test-Path -LiteralPath (Join-Path $Destination "PlayerSource/$excluded")) {
+        throw "Launcher material in Player source package: $excluded"
+    }
 }
 Write-Host "Verified $($zip.Name) SHA256 $hash"
