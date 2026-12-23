@@ -1,5 +1,9 @@
 # ROMGarden architecture and product decisions
 
+The local v1.1.0 melonDS DS evaluation pins the upstream Windows x64 1.4.0 Release ZIP (SHA-256 `f03af0318fee91a83880f438b369a1368fea6b5c1524a09dde849ca8fa68603f`). It uses DS mode, JIT, stacked software video and pointer input with networking, microphone capture and SD cards disabled. The preview flag requires the selected core so a missing DLL cannot silently change save formats. Keep the evaluation in a separate portable root. The normal build remains on SkyEmu pending playtesting and a redistribution decision.
+
+For an opt-in local check, set `ROMGARDEN_TEST_DLL` and `ROMGARDEN_TEST_NDS` to absolute paths to the preview core and a local game. Run `player_tests.exe --ds-preview` with SDL dummy video and audio drivers and the software renderer. The test uses a temporary profile, exercises capped 3× playback and reopens native save memory and a serialized state. It does not verify in-game Continue or perceived audio quality.
+
 ROMGarden is a strictly offline Windows library for single-player ROMs. Its first audience is a player who wants Pokémon ROM hacks to feel like standalone PC fangames. The test is simple. Double-click a game, see its own title screen, choose Continue and play with a controller without touching an emulator menu.
 
 The v0.6.0 draft adds managed ROM imports, patching, verified updates and rollback. The README describes the current build. Launch from library cards and tray behaviour remain future work.

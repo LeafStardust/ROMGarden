@@ -6,6 +6,8 @@ ROMGarden is an offline, single-player Windows x64 app for GB, GBC and GBA games
 
 The v1.1.0 development build adds experimental Nintendo DS support through SkyEmu v5. For the stable GB, GBC and GBA build, use the [v1.0.0 release](https://github.com/LeafStardust/ROMGarden/releases/tag/v1.0.0).
 
+The local melonDS DS 1.4.0 evaluation uses a separate portable folder with its own games and profiles. Its Player selects `Cores/melondsds_libretro.dll` when `Config/melonds-preview.flag` is present. Neither file is installed by the standard build. Keep the two libraries separate. Native save sizes can differ and states are core-specific. Use the original folder to return to SkyEmu.
+
 Import a local uncompressed **.nds** file, place it beside the executables, or open it directly with the Player. Choose **NDS** in the platform filter. Both 256×192 screens appear vertically. Click and drag on the lower screen, or use the right stick to aim and L2 to touch. Leave L2 unassigned to other actions to use the stylus. DS X and Y default to C and V on the keyboard or Triangle and Square on DualSense. Remap them under Keyboard or Gamepad. The DS Player uses **Config/player-nds.json** to keep your existing bindings intact.
 
 The core uses replacement BIOS code and an 8 MiB save buffer. Test with a spare profile and save in-game before closing. Do not assume other emulators' save files are interchangeable. DS-specific cheats, patching, DSi, microphone input, additional screen layouts and multiplayer are unavailable. Game compatibility and performance still need real-game testing.

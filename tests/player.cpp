@@ -720,6 +720,65 @@ void switchProfiles(const fs::path& root, bool benchmark) {
     }
 }
 
+// Local opt-in only. Never open a user's profile or write beside their ROM.
+void dsPreview(const fs::path& root) {
+    auto dll = _wgetenv(L"ROMGARDEN_TEST_DLL");
+    auto path = _wgetenv(L"ROMGARDEN_TEST_NDS");
+    EXPECT(dll && path);
+    std::ifstream source(path, std::ios::binary | std::ios::ate);
+    EXPECT(source && source.tellg() > 1024 && source.tellg() <= 512*1024*1024);
+    std::vector<char> rom(static_cast<size_t>(source.tellg()));
+    EXPECT(source.seekg(0).read(rom.data(), rom.size()));
+    auto game = Save::gameFolder(root,rom);
+    {
+        Player p;
+        Core core(dll,p);
+        auto timing = core.load(rom);
+        Save save(game,1,core.version());
+        save.restore(core.saveRam());
+        // melonDS copies frontend save RAM into its cartridge on the first frame.
+        EXPECT(!core.saveRam().empty());
+        core.saveRam().front() = 10;
+        save.flush(core.saveRam());
+        p.config = root / "preview.json";
+        p.open("DS test",timing,true);
+        p.testing = false;
+        for (int i = 0; i < 180; ++i) core.run();
+        EXPECT(p.texture && p.heard && p.width == 256 && p.height == 384);
+        p.speed.active = true;
+        p.updateInput(true,false);
+        EXPECT(p.correctingPitch && p.audioRate == 3.f);
+        auto start = SDL_GetTicksNS(), next = start;
+        for (int i = 0; i < 1080; ++i) {
+            core.run();
+            p.pace(next, Uint64(1e9 / timing.fps));
+        }
+        std::cout << "3x test, 1080 frames in " << (SDL_GetTicksNS()-start)/1000000 << " ms\n";
+        p.speed.active = false;
+        p.updateInput(true,false);
+        EXPECT(!p.failed && !p.correctingPitch);
+        EXPECT(core.saveRam().front() == 10);
+        save.backup();
+        save.writeState(1,core.snapshot());
+        EXPECT(core.loadState(save.readState(1)));
+        core.run();
+        EXPECT(core.saveRam().front() == 10);
+    }
+    Player second;
+    Core reopened(dll,second);
+    auto timing = reopened.load(rom);
+    Save save(game,1,reopened.version());
+    save.restore(reopened.saveRam());
+    EXPECT(reopened.saveRam().front() == 10);
+    second.config = root / "preview.json";
+    second.open("Reopen",timing,true);
+    reopened.run();
+    EXPECT(reopened.loadState(save.readState(1)));
+    reopened.run();
+    EXPECT(reopened.saveRam().front() == 10);
+    std::cout << "Save and state reopened\n";
+}
+
 int main(int argc, char** argv) {
     SDL_SetMainReady();
     auto dir = fs::temp_directory_path() / ("ROMGarden-test-" + std::to_string(_getpid()));
@@ -729,7 +788,9 @@ int main(int argc, char** argv) {
         // The dummy window cannot receive OS focus. Exercise the Player's own focus gate.
         check(SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1"));
         check(SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMEPAD));
-        if (argc == 2 && std::string_view(argv[1]) == "--preview") {
+        if (argc == 2 && std::string_view(argv[1]) == "--ds-preview") {
+            dsPreview(dir);
+        } else if (argc == 2 && std::string_view(argv[1]) == "--preview") {
             auto surface = SDL_CreateSurface(960, 688, SDL_PIXELFORMAT_RGBA32);
             auto renderer = SDL_CreateSoftwareRenderer(surface);
             Menu preview;
@@ -802,8 +863,10 @@ int main(int argc, char** argv) {
             SDL_DestroyRenderer(renderer);
             SDL_DestroySurface(surface);
         }
-        exercise(dir / "player.json");
-        switchProfiles(dir, argc == 2 && std::string_view(argv[1]) == "--benchmark");
+        if (argc != 2 || std::string_view(argv[1]) != "--ds-preview") {
+            exercise(dir / "player.json");
+            switchProfiles(dir, argc == 2 && std::string_view(argv[1]) == "--benchmark");
+        }
     } catch (const std::exception& e) {
         std::cerr << e.what() << '\n';
         status = 1;
