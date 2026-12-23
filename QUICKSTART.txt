@@ -1,5 +1,10 @@
 ROMGarden for Windows x64
 
+The launcher needs the Microsoft Visual C++ v14 x64 runtime. If Windows
+reports a missing MSVCP140 or VCRUNTIME140 DLL, install the official x64
+Redistributable from https://aka.ms/vc14/vc_redist.x64.exe before playing.
+The runtime installer and its DLLs are not bundled.
+
 Extract the entire ZIP into a writable folder. Keep both applications, the
 DLLs, Cores and Licenses together. No account or internet connection is needed.
 

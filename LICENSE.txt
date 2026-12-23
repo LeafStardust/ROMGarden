@@ -45,9 +45,9 @@ Third-party rights
 
 Third-party components remain under their own licenses. This license does
 not restrict any rights granted by those licenses or applicable law. In
-particular, you may replace or relink the Qt libraries with compatible
-modified versions, run the resulting application and reverse engineer it
-to debug those library modifications. See the bundled third-party notices.
+particular, you may modify, replace or relink LGPL-covered components with
+compatible versions, run the resulting application and reverse engineer it
+to debug those modifications. See the bundled third-party notices.
 This license grants no rights to games, firmware or user-supplied content.
 
 Warranty and liability

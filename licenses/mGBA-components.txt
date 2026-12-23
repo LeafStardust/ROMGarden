@@ -1,0 +1,27 @@
+mGBA 0.10.5 Windows Libretro core
+
+The binary is distributed under Mozilla Public License 2.0 (mGBA.txt).
+The Windows build includes the following third-party components.
+
+inih
+Copyright (c) 2009-2020, Ben Hoyt. BSD 3-Clause. See inih.txt.
+
+blip_buf 1.1.0
+Library Copyright (C) 2003-2009 Shay Green. GNU Lesser General Public
+License version 2.1 or, at your option, any later version.
+See blip_buf-LGPL-2.1.txt. Modification for your own use, replacement,
+relinking and reverse engineering to debug such modifications are
+permitted. These components are provided without warranty.
+
+The source for this target is provided under its original licenses in
+CoreSource/mgba. The full upstream tree, including other ports, is at
+https://github.com/mgba-emu/mgba/tree/26b7884bc25a5933960f3cdcd98bac1ae14d42e2
+
+From the package root with MSVC, the Windows SDK and CMake installed, run
+
+  cmake -S CoreSource/mgba -B mgba-build -A x64 "-DCMAKE_POLICY_VERSION_MINIMUM=3.5" -DLIBMGBA_ONLY=ON -DBUILD_LIBRETRO=ON -DCMAKE_POLICY_DEFAULT_CMP0091=NEW -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded
+  cmake --build mgba-build --config Release --target mgba_libretro
+
+You can modify the files under src/third-party/blip_buf and rebuild.
+Close the Player and use a separate copy of the application to test your
+replacement mgba-build/Release/mgba_libretro.dll in the Cores directory.

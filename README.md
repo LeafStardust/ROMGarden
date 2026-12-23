@@ -14,7 +14,9 @@ The core uses replacement BIOS code and cartridge-specific save sizes. Save in-g
 
 ## Try the v1.1.0 candidate
 
-Download **ROMGarden-Windows-x64** from a successful [Windows workflow](https://github.com/LeafStardust/ROMGarden/actions/workflows/windows.yml) on `version/v1.1.0`. Extract the Actions download to find **ROMGarden-v1.1.0-Windows-x64.zip** and its SHA-256 file. Extract that inner ZIP to a writable folder and open **ROMGarden.exe**. No installation, account or internet connection is needed to play. Supply your own games.
+Download **ROMGarden-Windows-x64** from a successful [Windows workflow](https://github.com/LeafStardust/ROMGarden/actions/workflows/windows.yml) on `version/v1.1.0`. Extract the Actions download to find **ROMGarden-v1.1.0-Windows-x64.zip** and its SHA-256 file. Extract that inner ZIP to a writable folder and open **ROMGarden.exe**. Supply your own games.
+
+The launcher requires the [Microsoft Visual C++ v14 x64 Redistributable](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist). If Windows reports a missing MSVCP140 or VCRUNTIME140 DLL, install the [official x64 package](https://aka.ms/vc14/vc_redist.x64.exe) once. ROMGarden itself runs offline. Keep the license and source folders with the download.
 
 To check the download, run `Get-FileHash .\ROMGarden-v1.1.0-Windows-x64.zip -Algorithm SHA256` in PowerShell and compare the hash with the adjacent checksum file. Both executables show the version in Windows Properties under Details.
 

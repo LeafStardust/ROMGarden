@@ -13,7 +13,7 @@ Covered material
 
   ROMGarden.Player.exe and src/player/
   assets/player.rc, assets/player.ico and assets/player_icon.py
-  cmake/MelonDS.cmake and cmake/MelonSources.cmake
+  cmake/MelonDS.cmake, cmake/MelonSources.cmake and cmake/PlayerNotices.cmake
   tests/player.cpp, tests/shortcut.cpp, tests/storage.cpp,
   tests/ds_fixture.hpp and tests/smoke.ps1
 

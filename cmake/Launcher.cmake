@@ -21,8 +21,7 @@ get_target_property(qt_core Qt6::Core IMPORTED_LOCATION_RELEASE)
 get_filename_component(qt_bin "${qt_core}" DIRECTORY)
 configure_file(src/launcher/deploy.cmake.in deploy.cmake @ONLY)
 install(SCRIPT "${CMAKE_CURRENT_BINARY_DIR}/deploy.cmake")
-set(CMAKE_INSTALL_SYSTEM_RUNTIME_DESTINATION .)
-include(InstallRequiredSystemLibraries)
+# Microsoft runtime DLLs are a system prerequisite, not package contents.
 add_executable(catalog_tests tests/catalog.cpp)
 target_link_libraries(catalog_tests PRIVATE catalog)
 add_test(NAME catalog COMMAND catalog_tests)
@@ -35,6 +34,7 @@ set_tests_properties(catalog versions launcher PROPERTIES TIMEOUT 45
   ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:${qt_bin}"
   ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software;SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy;SDL_RENDER_DRIVER=software")
 install(FILES licenses/LGPL-3.0-only.txt DESTINATION Licenses)
+include(cmake/QtNotices.cmake)
 install(FILES QUICKSTART.txt LICENSE.txt DESTINATION .)
 set(CPACK_GENERATOR ZIP)
 set(CPACK_PACKAGE_FILE_NAME "ROMGarden-v${PROJECT_VERSION}-Windows-x64")
