@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only OR LicenseRef-ROMGarden-Noncommercial-1.0
 #pragma once
 #include <cstddef>
 

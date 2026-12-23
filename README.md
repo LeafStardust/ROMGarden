@@ -207,6 +207,6 @@ Use a dedicated version branch and review its draft PR before merging.
 
 ## License
 
-ROMGarden is source-available and free for noncommercial use. You can build and modify it for your own noncommercial use and submit changes to this project. Commercial use and independent redistribution, including free reuploads and modified builds, require prior written permission. Please share the official download link instead.
+The **ROMGarden launcher** (`ROMGarden.exe`) is source-available for personal noncommercial use. Commercial use or redistribution of the launcher requires prior written permission under the [ROMGarden Noncommercial License](LICENSE.txt).
 
-See the [ROMGarden Noncommercial License](LICENSE.txt) for the full terms. Bundled libraries and other third-party components keep their [own licenses](THIRD_PARTY.md).
+The **standalone Player** (`ROMGarden.Player.exe`) is [GPLv3-only](PLAYER-LICENSE.txt). You can modify, redistribute and sell the Player under the [GPL](licenses/GPL-3.0-only.txt). The portable archive includes its matching source in `PlayerSource/`. To build just the Player from this repository, configure with `-DROMGARDEN_BUILD_LAUNCHER=OFF`. The two shared headers are dual-licensed. Bundled dependencies retain their [own licenses](THIRD_PARTY.md).

@@ -133,7 +133,7 @@ For v1.0.0 the CMake project version supplies both executable version resources 
 
 ## Licensing
 
-ROMGarden uses the [ROMGarden Noncommercial License](LICENSE.txt). The source stays visible for study, personal noncommercial builds and contributions. Commercial use and independent redistribution require written permission. Package the project license beside the executables and keep third-party notices separate. Changes to repository visibility and publication are separate decisions.
+From v1.1.0 the [launcher](LICENSE.txt) keeps its noncommercial terms. The [Player](PLAYER-LICENSE.txt) uses GPL-3.0-only and builds independently of Qt. The two shared headers carry alternative grants for each executable. The launcher starts a separate process with command-line arguments. Keep emulator calls in the Player. Include the matching Player source and build instructions in portable packages. Third-party source and notice obligations are separate.
 
 ## Proposed milestones
 
