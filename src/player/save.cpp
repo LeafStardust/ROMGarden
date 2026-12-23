@@ -176,7 +176,7 @@ void Save::pack(const fs::path& path, std::span<const char> bytes, bool state) c
 }
 
 std::vector<char> Save::unpack(const fs::path& path, bool state) const {
-    auto data = readBytes(path, 16 * 1024 * 1024 + 4096);
+    auto data = readBytes(path, (state ? 32 : 16) * 1024 * 1024 + 4096);
     auto end = std::ranges::find(data, '\n');
     if (end == data.end() || end - data.begin() > 4096) throw std::runtime_error("Invalid metadata");
     auto meta = Json::parse(data.begin(), end);
