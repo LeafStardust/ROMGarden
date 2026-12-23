@@ -2,6 +2,8 @@
 
 The standard v1.1.0 build compiles melonDS DS 1.4.0 (f394adb) with engine 16f127d using an isolated w64devkit 2.12.1 toolchain. The portable ZIP includes the same source inputs and generated notices. It uses DS mode, JIT, stacked software video and pointer input with networking, microphone capture and SD cards disabled. A missing core fails explicitly. See [distribution review](DISTRIBUTION.md) for the process boundary and source inventory.
 
+The tester confirmed gameplay, fast-forward audio, touch, saving and state loading on the source-built DS core. Large imports exposed a launcher stall. Import now runs the Player probe and verified copy on worker threads while modal progress windows keep the UI responsive. The launcher thread adds the published entry to SQLite using its verified hash. Explicit refresh still scans all games.
+
 For an opt-in local check, set `ROMGARDEN_TEST_DLL` and `ROMGARDEN_TEST_NDS` to absolute paths to the preview core and a local game. Run `player_tests.exe --ds-preview` with SDL dummy video and audio drivers and the software renderer. The test uses a temporary profile, exercises capped 3× playback and reopens native save memory and a serialized state. It does not verify in-game Continue or perceived audio quality.
 
 ROMGarden is a strictly offline Windows library for single-player ROMs. Its first audience is a player who wants Pokémon ROM hacks to feel like standalone PC fangames. The test is simple. Double-click a game, see its own title screen, choose Continue and play with a controller without touching an emulator menu.

@@ -74,7 +74,8 @@ Both deletion actions start with Cancel selected. Confirmed deletion bypasses th
 
 Choose **Import** (I or L2), then **Import ROM**, **Apply patch to a base ROM** or **Scan folder**. You can also drop one local file or folder on the library. Folder scans review supported files at the top level individually. Use the keyboard or mouse in file and confirmation dialogs. Cancel stops the remaining scan.
 
-- Import copies the game into a new folder with a permanent ID. It leaves the source untouched. A loose file beside the launcher will still appear as a separate card. Confirm duplicate titles or identical files only when you want another entry. If the Player has matching progress, you can copy it or start fresh. Close the game first.
+- Import checks the game and copies it into a new folder with a permanent ID. Progress windows show when the launcher is checking or copying a game. You can cancel at the title and confirmation prompts. The new card appears without rescanning other games. Refresh to pick up unrelated changes on disk.
+- Import leaves the source untouched. A loose file beside the launcher will still appear as a separate card. Confirm duplicate titles or identical files only when you want another entry. If the Player has matching progress, you can copy it or start fresh. Close the game first.
 - Select the **Managed** card and choose **Play**. Use **Show active ROM** to locate the file for direct startup. The managed game has independent profiles, saves and screenshots. Playing the original file still uses the original progress.
 - **Rename** edits the library title. **Artwork** manages the cover and game icon. These changes preserve the game ID.
 - **Apply patch** on a managed card uses its current ROM. To use another base, choose **Import** instead. IPS, BPS and UPS are supported. BPS and UPS verify checksums. IPS cannot identify the correct base. Use a trusted patch and match the required base version yourself.
