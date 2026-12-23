@@ -4,6 +4,7 @@
 #include <fstream>
 #include <iostream>
 #include <process.h>
+#include <atomic>
 
 #define EXPECT(cond) do { if (!(cond)) throw std::runtime_error(#cond); } while (false)
 
@@ -34,6 +35,18 @@ SDL_JoystickID attach() {
 
 void pitchTest() {
     Tempo tempo;
+    tempo.configure(48000);
+    std::vector<int16_t> chunk(2880 * 2, 100);
+    EXPECT(tempo.push(chunk.data(), 2880, 6).empty());
+    EXPECT(tempo.push(chunk.data(), 2880, 6).empty());
+    tempo.reset();
+    std::ranges::fill(chunk, 200);
+    EXPECT(tempo.push(chunk.data(), 2880, 6).empty());
+    EXPECT(tempo.push(chunk.data(), 2880, 6).empty());
+    const auto& first = tempo.push(chunk.data(), 2880, 6);
+    EXPECT(first.size() == 3 * 960 * 2);
+    EXPECT(std::ranges::all_of(first, [](int sample){return sample == 200;}));
+    EXPECT(tempo.push(chunk.data(), 2880, 6).size() == 960 * 2);
     for (int rate : {32768, 48000}) {
         tempo.configure(rate);
         for (int steps : {3, 6, 16}) {
@@ -731,6 +744,7 @@ void dsPreview(const fs::path& root) {
     EXPECT(source.seekg(0).read(rom.data(), rom.size()));
     auto game = Save::gameFolder(root,rom);
     {
+        std::atomic<int> shortReads{};
         Player p;
         Core core(dll,p);
         auto timing = core.load(rom);
@@ -748,11 +762,17 @@ void dsPreview(const fs::path& root) {
         p.speed.active = true;
         p.updateInput(true,false);
         EXPECT(p.correctingPitch && p.audioRate == 3.f);
+        check(SDL_SetAudioStreamGetCallback(p.stream, [](void* data, SDL_AudioStream*, int missing, int) {
+            if (missing > 0) ++*static_cast<std::atomic<int>*>(data);
+        }, &shortReads));
         auto start = SDL_GetTicksNS(), next = start;
         for (int i = 0; i < 1080; ++i) {
+            if (i == 36) shortReads = 0; // Ignore the first 200 ms of startup.
             core.run();
             p.pace(next, Uint64(1e9 / timing.fps));
         }
+        check(SDL_SetAudioStreamGetCallback(p.stream, nullptr, nullptr));
+        std::cout << "Audio requests short of samples after warmup: " << shortReads.load() << '\n';
         std::cout << "3x test, 1080 frames in " << (SDL_GetTicksNS()-start)/1000000 << " ms\n";
         p.speed.active = false;
         p.updateInput(true,false);

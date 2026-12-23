@@ -9,6 +9,7 @@
 class Tempo {
     using Samples = std::vector<int16_t>;
     Samples input, tail, output;
+    bool priming{};
     size_t hop{}, radius{}, next{};
 
     size_t match() const {
@@ -47,10 +48,11 @@ public:
         input.clear();
         tail.clear();
         output.clear();
+        priming = true;
     }
 
     const Samples& push(const int16_t* data, size_t frames, int speedSteps) {
-        output.clear();
+        if (!priming) output.clear();
         input.insert(input.end(), data, data + frames * 2);
         while (input.size() / 2 >= next + radius + 2 * hop) {
             const size_t start = tail.empty() ? 0 : match();
@@ -58,7 +60,9 @@ public:
             if (tail.empty()) output.insert(output.end(), slice, slice + 2 * hop);
             else {
                 for (size_t i = 0; i < hop; ++i) {
-                    const double weight = double(i) / hop;
+                    // Zero slope at both ends avoids an abrupt change in the mix.
+                    const double t = double(i) / (hop - 1);
+                    const double weight = t * t * (3 - 2 * t);
                     for (size_t c = 2 * i; c < 2 * i + 2; ++c)
                         output.push_back(static_cast<int16_t>(tail[c] + weight * (slice[c] - tail[c])));
                 }
@@ -72,6 +76,13 @@ public:
             input.erase(input.begin(), input.begin() + 2 * drop);
             next -= drop;
         }
+        // Deliver three 20 ms slices together on entry. This leaves two slices
+        // in reserve while the next one is produced in uneven emulator frames.
+        if (priming && output.size() < 6 * hop) {
+            static const Samples empty;
+            return empty;
+        }
+        priming = false;
         return output;
     }
 };
