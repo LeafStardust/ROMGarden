@@ -31,13 +31,10 @@ and independent build targets support this interpretation but do not decide it.
   source requirements against the final archive. It includes Player build
   inputs, the upstream melonDS DS integration source, eleven dependency source
   archives, upstream notices and [rebuild instructions](THIRD_PARTY.md).
-  The [upstream Windows Release job](https://github.com/JesseTG/melonds-ds/actions/runs/36334384364/job/108662417835)
-  records integration commit f394adb and the same dependency references as
-  the manifest. For the engine it logs branch `jtg/fix-uninitialized-opengl`,
-  not a commit. The branch resolved to 16f127d dated September 15, before the
-  September 27 build. This supports the source selection but does not prove
-  a byte-identical rebuild. Confirm the engine revision with upstream or
-  distribute a build compiled from the supplied sources if certainty is needed.
+  ROMGarden compiles integration f394adb with engine 16f127d directly from
+  these inputs. The packaging check compares the core DLL and generated
+  notices with the local build outputs. This avoids relying on the upstream
+  binary's branch history. Independent builds can differ in binary metadata.
 - Check the separate mGBA, SDL, Qt and runtime notices and source access.
   Verify rights for contributions, the shared build files and the cartridge
   design. The reserved launcher logo is excluded from PlayerSource.

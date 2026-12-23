@@ -182,7 +182,7 @@ Open **Saves → Cheat codes** on a spare profile. Back up first. Codes can dama
 
 ## Build and test
 
-Use Windows x64, Visual Studio 2022 or 2026 C++ tools with the Windows SDK and a compatible CMake (3.24 minimum). Run from a Developer PowerShell with CMake on PATH. The SDK script downloads and verifies Qt 6.8.3 into build-qt. Run it once per checkout. Configuration downloads checksum-pinned SDL 3.2.28, mGBA 0.10.5, melonDS DS 1.4.0 with its source dependencies and nlohmann/json 3.11.3 archives into the build tree. Gameplay needs no network connection.
+Use Windows x64, Git, Visual Studio 2022 or 2026 C++ tools with the Windows SDK and CMake 3.24 or newer. Run from a Developer PowerShell with CMake on PATH. The SDK script downloads and verifies Qt 6.8.3 into build-qt. Run it once per checkout. Configuration downloads checksum-pinned SDL 3.2.28, mGBA 0.10.5, melonDS DS 1.4.0 with its source dependencies and nlohmann/json 3.11.3 archives into the build tree. The first build downloads and verifies w64devkit 2.12.1 under build/tools and compiles the DS core locally. It leaves the system PATH unchanged. Gameplay needs no network connection.
 
 ```powershell
 cmake -P cmake/QtSdk.cmake
@@ -199,7 +199,7 @@ To package a candidate, use a fresh output directory and a new extraction path. 
 
 ```powershell
 cpack --config build/CPackConfig.cmake -C Release -B build/portable
-powershell -NoProfile -File tests/unpack.ps1 build/portable build/verify
+powershell -NoProfile -File tests/unpack.ps1 build/portable build/verify -CoreBuild build/ds
 powershell -NoProfile -File tests/portable.ps1 build/verify
 ```
 

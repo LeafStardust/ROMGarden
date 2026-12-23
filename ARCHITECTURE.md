@@ -1,6 +1,6 @@
 # ROMGarden architecture and product decisions
 
-The standard v1.1.0 build pins the upstream melonDS DS Windows x64 1.4.0 Release ZIP (SHA-256 `f03af0318fee91a83880f438b369a1368fea6b5c1524a09dde849ca8fa68603f`). It uses DS mode, JIT, stacked software video and pointer input with networking, microphone capture and SD cards disabled. A missing core fails explicitly. See [distribution review](DISTRIBUTION.md) for the process boundary and source inventory.
+The standard v1.1.0 build compiles melonDS DS 1.4.0 (f394adb) with engine 16f127d using an isolated w64devkit 2.12.1 toolchain. The portable ZIP includes the same source inputs and generated notices. It uses DS mode, JIT, stacked software video and pointer input with networking, microphone capture and SD cards disabled. A missing core fails explicitly. See [distribution review](DISTRIBUTION.md) for the process boundary and source inventory.
 
 For an opt-in local check, set `ROMGARDEN_TEST_DLL` and `ROMGARDEN_TEST_NDS` to absolute paths to the preview core and a local game. Run `player_tests.exe --ds-preview` with SDL dummy video and audio drivers and the software renderer. The test uses a temporary profile, exercises capped 3× playback and reopens native save memory and a serialized state. It does not verify in-game Continue or perceived audio quality.
 

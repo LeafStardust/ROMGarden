@@ -12,7 +12,7 @@ CoreSource/mgba contains the Windows target's source and build files.
 
 ## melonDS DS 1.4.0
 
-The Player uses the unmodified [upstream Windows x64 Release DLL](https://github.com/JesseTG/melonds-ds/releases/tag/v1.4.0).
+The Player loads a Windows x64 Release DLL built from [melonDS DS 1.4.0](https://github.com/JesseTG/melonds-ds/releases/tag/v1.4.0).
 See Licenses/melondsds-LICENSE.txt for the GPLv3 terms and embedded library
 notices. Retain this notice and the corresponding sources when redistributing
 the portable archive. No Nintendo firmware or game files are supplied.
@@ -20,31 +20,19 @@ the portable archive. No Nintendo firmware or game files are supplied.
 CoreSource/melonds-ds contains [the tagged source](https://github.com/JesseTG/melonds-ds/tree/f394adbacb5722ee97c1b37c8064da9a25818310)
 and build scripts, excluding the upstream test cartridges. CoreSource/dependencies
 contains the source ZIPs listed in PlayerSource/cmake/MelonSources.cmake.
-The engine dependency branch jtg/fix-uninitialized-opengl resolved to
+ROMGarden pins the engine to
 [16f127d](https://github.com/JesseTG/melonDS/tree/16f127dbb587a73371827ce79689c5d237c4b59b)
-when packaging. The engine and the Libretro integration have separate source trees.
+for both compilation and packaging. The engine and the Libretro integration have separate source trees.
 
-To rebuild the core separately, use the upstream Windows job in
-`.github/workflows/main.yaml` and `pipeline.yaml` under CoreSource/melonds-ds.
-It uses the MSYS2 MINGW64 toolchain, CMake, Git and pkgconf. From CoreSource
-in a MINGW64 shell with unzip and Ninja installed, use a new build directory.
-The commands below use the supplied dependencies and omit the optional
-upstream test suite and compiler cache.
+To rebuild just the core, run the following in PowerShell at the root of
+the extracted package with Git and CMake 3.24 or newer on PATH. Use a new
+build directory. The script downloads and verifies [w64devkit 2.12.1](https://github.com/skeeto/w64devkit/releases/tag/v2.12.1)
+in build/tools. It extracts the compiler locally, checks all eleven source
+archives and runs CMake with dependency downloads disabled. The output is
+build/ds/src/libretro/melondsds_libretro.dll.
 
-```bash
-set -e
-mkdir -p build/_deps
-for archive in dependencies/*.zip; do
-  name=$(basename "$archive" .zip)
-  unpack=$(mktemp -d)
-  unzip -q "$archive" -d "$unpack"
-  mv "$unpack"/* "build/_deps/${name,,}-src"
-  rmdir "$unpack"
-done
-cmake -S melonds-ds -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
-  -DFETCHCONTENT_FULLY_DISCONNECTED=ON -DENABLE_LTO_RELEASE=OFF \
-  -DMELONDS_REPOSITORY_TAG=16f127dbb587a73371827ce79689c5d237c4b59b
-cmake --build build --parallel
+```powershell
+cmake "-Dsrc=$pwd/CoreSource/melonds-ds" "-Dout=$pwd/build/ds" "-Darchives=$pwd/CoreSource/dependencies" "-Dcache=$pwd/build/tools" -P PlayerSource/cmake/BuildMelon.cmake
 ```
 
 ## Qt 6.8.3

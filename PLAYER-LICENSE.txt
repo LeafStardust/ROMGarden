@@ -13,7 +13,8 @@ Covered material
 
   ROMGarden.Player.exe and src/player/
   assets/player.rc, assets/player.ico and assets/player_icon.py
-  cmake/MelonDS.cmake, cmake/MelonSources.cmake and cmake/PlayerNotices.cmake
+  cmake/MelonDS.cmake, cmake/MelonSources.cmake, cmake/BuildMelon.cmake
+  and cmake/PlayerNotices.cmake
   tests/player.cpp, tests/shortcut.cpp, tests/storage.cpp,
   tests/ds_fixture.hpp and tests/smoke.ps1
 
@@ -40,7 +41,8 @@ From PlayerSource in PowerShell, run
   ctest --test-dir build -C Release --output-on-failure
   cmake --install build --config Release --prefix player
 
-CMake downloads checksum-pinned dependencies at configuration time. The
+CMake downloads checksum-pinned dependencies at configuration time and
+w64devkit 2.12.1 during the first build. Git must be on PATH. The
 portable archive also includes upstream melonDS DS source and its dependency
 archives in CoreSource/. See THIRD_PARTY.md for the separate core build.
 The launcher and Qt are unnecessary. From a complete repository checkout add

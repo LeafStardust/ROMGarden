@@ -1,4 +1,5 @@
-param([Parameter(Mandatory)][string]$Source, [Parameter(Mandatory)][string]$Destination)
+param([Parameter(Mandatory)][string]$Source, [Parameter(Mandatory)][string]$Destination,
+    [string]$CoreBuild)
 $ErrorActionPreference = 'Stop'
 $archives = @(Get-ChildItem -LiteralPath $Source -File -Filter '*.zip')
 if ($archives.Count -ne 1 -or $archives[0].Name -notmatch '^ROMGarden-v(\d+\.\d+\.\d+)-Windows-x64\.zip$') {
@@ -21,6 +22,7 @@ foreach ($file in 'LICENSE.txt','QUICKSTART.txt','Cores/mgba_libretro.dll','SDL3
     'Cores/melondsds_libretro.dll','Licenses/melondsds-LICENSE.txt',
     'CoreSource/melonds-ds/CMakeLists.txt','CoreSource/melonds-ds/src/libretro/core/core.cpp',
     'CoreSource/melonds-ds/LICENSE','PlayerSource/cmake/MelonDS.cmake','PlayerSource/cmake/MelonSources.cmake',
+    'PlayerSource/cmake/BuildMelon.cmake',
     'Licenses/THIRD_PARTY.md','Licenses/GPL-3.0-only.txt','Licenses/LGPL-3.0-only.txt',
     'Licenses/PLAYER-LICENSE.txt','PlayerSource/PLAYER-LICENSE.txt','PlayerSource/CMakeLists.txt',
     'PlayerSource/licenses/GPL-3.0-only.txt','PlayerSource/src/player/main.cpp',
@@ -30,8 +32,24 @@ foreach ($file in 'LICENSE.txt','QUICKSTART.txt','Cores/mgba_libretro.dll','SDL3
     'Licenses/qtbase-6.8.3.spdx','Licenses/qtdeclarative-6.8.3.spdx','Licenses/qtsvg-6.8.3.spdx') {
     if (!(Get-Item -LiteralPath (Join-Path $Destination $file)).Length) { throw "Empty file $file" }
 }
-if ((Get-FileHash "$Destination/Cores/melondsds_libretro.dll").Hash -ne
-    'C7E6B58C667075A2A9868F2C3BA7A98E24200410A6DA3051A7C555F1F0EEF8EF') { throw 'Unexpected DS runtime' }
+$coreHash = (Get-FileHash "$Destination/Cores/melondsds_libretro.dll").Hash
+if ($coreHash -eq 'C7E6B58C667075A2A9868F2C3BA7A98E24200410A6DA3051A7C555F1F0EEF8EF') {
+    throw 'Packaged the old prebuilt DS runtime'
+}
+if ($CoreBuild) {
+    if ($coreHash -ne (Get-FileHash "$CoreBuild/src/libretro/melondsds_libretro.dll").Hash) {
+        throw 'DS runtime does not match the source build'
+    }
+    $buildPath = (Resolve-Path -LiteralPath $CoreBuild).Path.Replace('\','/')
+    $dll = [IO.File]::ReadAllBytes((Resolve-Path "$Destination/Cores/melondsds_libretro.dll").Path)
+    if ([Text.Encoding]::UTF8.GetString($dll).Replace('\','/').Contains($buildPath)) {
+        throw 'DS runtime exposes the local build path'
+    }
+    if ((Get-FileHash "$Destination/Licenses/melondsds-LICENSE.txt").Hash -ne
+        (Get-FileHash "$CoreBuild/melondsds-LICENSE.txt").Hash) {
+        throw 'DS notices do not match the source build'
+    }
+}
 if (Test-Path "$Destination/Cores/skyemu_libretro.dll") { throw 'Obsolete DS core bundled' }
 $manifest = Get-Content "$Destination/PlayerSource/cmake/MelonSources.cmake" -Raw
 $pins = [regex]::Matches($manifest,'melon_source\((\S+) \S+ \S+\s+([0-9a-f]{64})\)')
