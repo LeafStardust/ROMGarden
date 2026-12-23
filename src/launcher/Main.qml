@@ -527,24 +527,15 @@ Rectangle {
                     Sprout {
                         anchors.centerIn: parent; width: root.list ? 33 : 77; height: width
                         tint: card.modelData.platform === "GBA" ? "#c6baff" : card.modelData.platform === "GB" ? "#ccdbf0" : root.mint
-                        visible: cover.status !== Image.Ready && customIcon.status !== Image.Ready
+                        visible: cover.status !== Image.Ready
                     }
                     Label { x: 14; y: 8; text: "✦"; color: "#bac8e0"; visible: !root.list && cover.status !== Image.Ready }
                     Label { x: parent.width-34; y: parent.height-40; text: "✧"; color: "#bac8e0"; visible: !root.list && cover.status !== Image.Ready }
                     Image {
                         id: cover
                         anchors.fill: parent; fillMode: Image.PreserveAspectFit
-                        source: root.list ? "" : card.modelData.cover; asynchronous: true; cache: false
+                        source: card.modelData.cover; asynchronous: true; cache: false
                         sourceSize: Qt.size(512,512)
-                        visible: !root.list
-                    }
-                    Image {
-                        id: customIcon
-                        anchors.centerIn: parent; width: root.list ? 44 : 104; height: width
-                        fillMode: Image.PreserveAspectFit; sourceSize: Qt.size(208,208)
-                        source: root.list ? card.modelData.icon : ""
-                        visible: root.list
-                        asynchronous: true; cache: false
                     }
                 }
                 Label {
