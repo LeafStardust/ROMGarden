@@ -154,6 +154,9 @@ From v1.1.0 the [launcher](LICENSE.txt) keeps its noncommercial terms. The [Play
 | v0.9.0 | Test compatibility, recovery, offline operation and performance on clean Windows systems. |
 | v1.0.0 | Publish a stable portable Windows x64 build. |
 | v1.1.0 | Offline Nintendo DS gameplay with the melonDS DS 1.4.0 Libretro core. |
+| v1.2.0 | Per-game DS layouts, screen swap, simulated microphone, Action Replay and patch support. |
+
+In v1.2.0 the core and screenshots retain the native stacked frame. SDL draws separate source rectangles and maps mouse input back to the lower screen. Controller coordinates stay in native space. Each game's data directory holds screens.json across profiles and managed updates. The Player uses melonDS's built-in blow simulation and submits each Action Replay group as one program. The library raises the ROM patch limit to 512 MiB only for DS.
 
 The Player routes .nds files to melonDS DS and leaves GB, GBC and GBA on mGBA. It converts stacked DS frames to RGB565. The lower half accepts pointer input. Separate DS settings preserve existing custom controls. Profiles use cartridge-specific save sizes and states carry the core name and version. Earlier SkyEmu states cannot be loaded. DS patching, cheats, DSi, microphone, networking and alternate layouts are outside this milestone.
 

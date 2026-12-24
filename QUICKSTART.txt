@@ -20,8 +20,11 @@ may be incompatible with another core version.
 Nintendo DS support is experimental. Use an uncompressed .nds file.
 Click or drag on the lower screen, or aim with the right stick and hold
 L2 to touch. X and Y default to C and V or Triangle and Square.
-DS settings are separate from Game Boy settings. DS patching, cheat codes,
-multiplayer and DSi games are not supported.
+DS settings are separate from Game Boy settings. Change DS layout, screen
+gap and screen order per game in Settings. F2 swaps screens. Hold F3 to
+simulate blowing into the microphone. Custom bindings take priority.
+DS supports Action Replay codes and IPS, BPS and UPS patches. Back up
+your progress first. Multiplayer and DSi games are not supported.
 
 Before updating, close both apps and back up the whole folder, including
 loose games, Library, Data, Config and Removed. Extract the new ZIP over a

@@ -4,21 +4,25 @@ ROMGarden is an offline, single-player Windows x64 app for GB, GBC, GBA and Nint
 
 ## Nintendo DS preview
 
-The v1.1.0 development build adds experimental Nintendo DS support through melonDS DS 1.4.0. For the stable GB, GBC and GBA build, use the [v1.0.0 release](https://github.com/LeafStardust/ROMGarden/releases/tag/v1.0.0).
+The v1.2.0 development build expands Nintendo DS support through melonDS DS 1.4.0. For the last published build, use the [v1.1.0 release](https://github.com/LeafStardust/ROMGarden/releases/tag/v1.1.0).
 
 The standard build includes `Cores/melondsds_libretro.dll`. No preview flag is needed. If you used the earlier SkyEmu prototype, keep that folder intact. Its states are incompatible and native save sizes may differ. Use a separate copy for testing and verify Continue before relying on a new profile.
 
-Import a local uncompressed **.nds** file, place it beside the executables, or open it directly with the Player. Choose **NDS** in the platform filter. Both 256×192 screens appear vertically. Click and drag on the lower screen, or use the right stick to aim and L2 to touch. Leave L2 unassigned to other actions to use the stylus. DS X and Y default to C and V on the keyboard or Triangle and Square on DualSense. Remap them under Keyboard or Gamepad. The DS Player uses **Config/player-nds.json** to keep your existing bindings intact.
+Import a local uncompressed **.nds** file, place it beside the executables, or open it directly with the Player. Choose **NDS** in the platform filter. Both 256×192 screens appear vertically by default. Click and drag on the lower screen, or use the right stick to aim and L2 to touch. Leave L2 unassigned to other actions to use the stylus. DS X and Y default to C and V on the keyboard or Triangle and Square on DualSense. Remap them under Keyboard or Gamepad. The DS Player uses **Config/player-nds.json** to keep your existing bindings intact.
 
-The core uses replacement BIOS code and cartridge-specific save sizes. Save in-game before closing. DS-specific cheats, patching, DSi, microphone input, additional screen layouts and multiplayer are unavailable. Compatibility and fast-forward performance vary by game and computer.
+In Settings, move one tab right from Saves and scroll to **DS layout**. Choose Vertical (default), Horizontal, Hybrid 2:1, Hybrid 3:1 or Single. Adjust the gap from 0 to 32 pixels in steps of four. **Swap screens** or **F2** exchanges the screens, including which one is visible in Single. The touch area follows the original lower screen and turns off when hidden. Each game remembers these choices across profiles. Screenshots keep both native screens stacked.
 
-## Try the v1.1.0 candidate
+Hold **F3** to simulate blowing into the DS microphone. The Player never opens a real microphone. Existing key bindings take priority over F2 and F3. Under **Saves → Cheat codes**, enter Action Replay lines of 16 hex digits each, separated by newlines or `+`. They run together as one group when enabled for the session. Back up first. Actual code effects and microphone reactions need game-specific testing.
 
-Download **ROMGarden-Windows-x64** from a successful [Windows workflow](https://github.com/LeafStardust/ROMGarden/actions/workflows/windows.yml) on `version/v1.1.0`. Extract the Actions download to find **ROMGarden-v1.1.0-Windows-x64.zip** and its SHA-256 file. Extract that inner ZIP to a writable folder and open **ROMGarden.exe**. Supply your own games.
+The core uses replacement BIOS code and cartridge-specific save sizes. Save in-game before closing. DS games accept IPS, BPS and UPS patches through the library. IPS has a 24-bit offset limit. DSi and multiplayer remain unavailable. Compatibility and fast-forward performance vary by game and computer.
+
+## Try the v1.2.0 candidate
+
+Download **ROMGarden-Windows-x64** from a successful [Windows workflow](https://github.com/LeafStardust/ROMGarden/actions/workflows/windows.yml) on `version/v1.2.0`. Extract the Actions download to find **ROMGarden-v1.2.0-Windows-x64.zip** and its SHA-256 file. Extract that inner ZIP to a writable folder and open **ROMGarden.exe**. Supply your own games.
 
 The launcher requires the [Microsoft Visual C++ v14 x64 Redistributable](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist). If Windows reports a missing MSVCP140 or VCRUNTIME140 DLL, install the [official x64 package](https://aka.ms/vc14/vc_redist.x64.exe) once. ROMGarden itself runs offline. Keep the license and source folders with the download.
 
-To check the download, run `Get-FileHash .\ROMGarden-v1.1.0-Windows-x64.zip -Algorithm SHA256` in PowerShell and compare the hash with the adjacent checksum file. Both executables show the version in Windows Properties under Details.
+To check the download, run `Get-FileHash .\ROMGarden-v1.2.0-Windows-x64.zip -Algorithm SHA256` in PowerShell and compare the hash with the adjacent checksum file. Both executables show the version in Windows Properties under Details.
 
 For an upgrade, close both apps and back up the entire old folder. Extract the candidate over a copy of that folder. Verify your library, profiles and in-game saves before relying on the new copy. Keep the original folder for rollback. See [Quick start](QUICKSTART.txt).
 
