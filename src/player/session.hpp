@@ -38,7 +38,7 @@ struct Session {
             } else if (action == SaveAction::WriteCodes) {
                 std::string codes;
                 if (!menu.codeDraft.empty()) {
-                    for (const auto& line : cheatLines(menu.codeDraft,gbaCodes())) {
+                    for (const auto& line : cheatLines(menu.codeDraft,gbaCodes(),player.ds)) {
                         if (!codes.empty()) codes += '+';
                         codes += line;
                     }
@@ -50,7 +50,15 @@ struct Session {
                 menu.notice = codes.empty() ? "Codes removed." : "Saved. Enable codes to apply them.";
             } else if (action == SaveAction::ToggleCodes) {
                 if (menu.codesEnabled) core->setCheats({});
-                else core->setCheats(cheatLines(menu.codes,gbaCodes()));
+                else {
+                    auto lines = cheatLines(menu.codes,gbaCodes(),player.ds);
+                    if (player.ds) {
+                        // A multi-line Action Replay program must share one execution context.
+                        for (size_t i=1; i<lines.size(); ++i) lines.front() += "+" + lines[i];
+                        lines.resize(1);
+                    }
+                    core->setCheats(lines);
+                }
                 menu.codesEnabled = !menu.codesEnabled;
                 menu.notice = menu.codesEnabled ? "Sent to core. Check the effect in-game." : "Codes disabled.";
             } else if (action == SaveAction::Shortcut) {

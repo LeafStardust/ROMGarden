@@ -146,6 +146,44 @@ void exercise(const fs::path& file) {
     EXPECT(p.penDown && p.penX > 32000 && p.penY > 32000);
     p.touch(256,383,true);
     EXPECT(!p.penDown);
+    Menu displayMenu;
+    displayMenu.open(nds);
+    displayMenu.handle(key(SDL_SCANCODE_TAB));
+    for (int i=0;i<12;++i) displayMenu.handle(key(SDL_SCANCODE_DOWN));
+    displayMenu.handle(key(SDL_SCANCODE_RIGHT));
+    EXPECT(displayMenu.draft.screens.layout == 1);
+    p.ds = true;
+    std::vector<Uint16> pixels(256*384,0xf800);
+    std::fill(pixels.begin()+256*192,pixels.end(),0x001f);
+    for (int layout=0; layout<5; ++layout) for (bool swap : {false,true}) {
+        p.settings.screens = {layout,12,swap};
+        auto s = p.screens();
+        check(p.presentation());
+        p.video(pixels.data(),256,384,512);
+        int w,h;
+        SDL_RendererLogicalPresentation mode;
+        check(SDL_GetRenderLogicalPresentation(p.renderer,&w,&h,&mode));
+        EXPECT(!p.failed && w == s.w && h == s.h);
+        auto b = s.bottom;
+        p.touchScreen(b.x+b.w/2,b.y+b.h/2);
+        EXPECT(p.penDown == (layout != 4 || swap));
+        if (p.penDown) EXPECT(p.penX >= 0 && p.penX < 256 && p.penY > 16000 && p.penY < 17000);
+        p.touchScreen(-1,0);
+        EXPECT(!p.penDown);
+        if (s.top.w) {
+            p.touchScreen(s.top.x+1,s.top.y+1);
+            EXPECT(!p.penDown);
+        }
+        auto screenFile = file.parent_path()/"screens.json";
+        p.settings.screens.save(screenFile);
+        EXPECT(DsDisplay::load(screenFile) == p.settings.screens);
+    }
+    p.ds = false;
+    p.settings.screens = {};
+    EXPECT(cheatLines("01234567 12345678+ABCDEF00 12345678",false,true).size() == 2);
+    bool badCode = false;
+    try { cheatLines("12345678",false,true); } catch (const std::runtime_error&) { badCode = true; }
+    EXPECT(badCode);
     p.handleExitButton(false,0);
     p.handleExitButton(true,10);
     p.handleExitButton(false,110);
