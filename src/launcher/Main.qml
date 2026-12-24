@@ -33,7 +33,7 @@ Rectangle {
         importing ? [["Import ROM","import"],["Apply patch to a base ROM","patched"],["Scan folder","folder"]] :
         managed ? [["Play","play"],["Show active ROM","show"],["Update ROM","update"],["Apply patch","patch"],["Roll back","rollback"],
                    ["Rename","rename"],["Artwork","art"],["Toggle favourite","star"],["Remove from library","askRemove"]]
-                   .filter(item => game.platform !== "NDS" || item[1] !== "patch") :
+                   :
                   [["Play","play"],["Import a managed copy","import"],["Show ROM","show"],["Toggle favourite","star"],["Remove from library","askRemove"]]
     function perform(action, url) {
         if (action === "cancel") { dismiss(); return }

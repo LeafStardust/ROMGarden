@@ -235,9 +235,17 @@ void dsLibrary() {
     put(source,bytes);
     auto rom = inspect(source);
     CHECK(rom.platform == "NDS" && rom.capacity == 0); // Homebrew has no save chip.
+    auto ips = dir.filePath("test.ips");
+    put(ips,"PATCH"+QByteArray::fromHex("000000000154")+"EOF");
+    auto patched = inspect(source,ips);
+    CHECK(patched.data[0] == 'T' && patched.sha != rom.sha && get(source) == bytes);
+    QByteArray large(patch::limit + 1,0);
+    fails([&]{ patch::apply(large,get(ips)); });
+    CHECK(patch::apply(large,get(ips),true).size() == large.size());
     auto entry = importRom(root,rom,"Test DS",{},false);
     CHECK(get(entry.romPath()) == bytes);
     const QByteArray save(1024*1024,'d');
+    put(entry.dataPath()+"/screens.json","{}");
     put(entry.dataPath()+"/Profiles/default/Saves/game.sav",save);
     bytes[0] = 'T';
     put(source,bytes);
@@ -246,6 +254,7 @@ void dsLibrary() {
     CHECK(get(entry.dataPath()+"/Profiles/default/Saves/game.sav") == save);
     next.capacity = save.size(); // Model a compatible cartridge for the migration test.
     auto updated = update(entry,next);
+    CHECK(get(updated.dataPath()+"/screens.json") == "{}");
     CHECK(get(updated.dataPath()+"/Profiles/default/Saves/game.sav") == save);
 }
 

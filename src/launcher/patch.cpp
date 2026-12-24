@@ -41,7 +41,7 @@ struct Reader {
         for (qint64 step = 1; step <= (1LL << 28); step *= 128) {
             int b = byte();
             value += (b & 127)*step;
-            require(value <= 4LL*limit);
+            require(value <= 0x7fffffff);
             if (b & 128) return int(value);
             value += step*128;
         }
@@ -90,7 +90,7 @@ QByteArray bps(const QByteArray& source, int size, Reader r) {
             at += (delta & 1) ? -(delta >> 1) : delta >> 1;
             require(at >= 0);
             if (mode == 2) {
-                require(at+length <= source.size());
+                require(qint64(at)+length <= source.size());
                 out.append(source.constData()+at, length);
                 at += length;
             } else {
@@ -105,8 +105,9 @@ QByteArray bps(const QByteArray& source, int size, Reader r) {
 }
 }
 
-QByteArray apply(const QByteArray& source, const QByteArray& file) {
-    require(source.size() <= limit && file.size() <= 2*limit);
+QByteArray apply(const QByteArray& source, const QByteArray& file, bool ds) {
+    const int maxRom = ds ? dsLimit : limit;
+    require(source.size() <= maxRom && file.size() <= (ds ? dsLimit : 2*limit));
     QByteArrayView bytes(file);
     if (file.startsWith("PATCH")) return ips(source,{bytes,5});
     bool ups = file.startsWith("UPS1");
@@ -118,7 +119,7 @@ QByteArray apply(const QByteArray& source, const QByteArray& file) {
         throw std::runtime_error("Patch checksum failed.");
     Reader r{bytes.first(file.size()-12),4};
     int input = r.number(), size = r.number();
-    require(input <= limit && size <= limit);
+    require(input <= maxRom && size <= maxRom);
     auto from = checksum(12), to = checksum(8), actual = crc(source);
     if (ups && (actual != from || input != source.size())) {
         std::swap(input,size);
@@ -130,7 +131,7 @@ QByteArray apply(const QByteArray& source, const QByteArray& file) {
     if (ups) {
         out = source;
         out.resize(std::max(input,size), 0);
-        int at = 0;
+        qsizetype at = 0;
         while (r.pos < r.bytes.size()) {
             at += r.number();
             require(at < out.size());
