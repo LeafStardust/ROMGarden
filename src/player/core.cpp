@@ -16,7 +16,8 @@ void configureMelon(const retro_core_options_v2* definitions) {
     for (auto option = definitions->definitions; option->key; ++option)
         if (option->default_value) options.emplace(option->key, option->default_value);
     options["melonds_network_mode"] = "disabled";
-    options["melonds_mic_input"] = "silence";
+    options["melonds_mic_input"] = "blow";
+    options["melonds_mic_input_active"] = "hold";
     options["melonds_homebrew_sdcard"] = "disabled";
     options["melonds_dsi_sdcard"] = "disabled";
     options["melonds_console_mode"] = "ds";
@@ -98,6 +99,7 @@ int16_t input(unsigned port, unsigned device, unsigned index, unsigned id) {
     case RETRO_DEVICE_ID_JOYPAD_RIGHT: return output->pressed[Right];
     case RETRO_DEVICE_ID_JOYPAD_L: return output->pressed[L];
     case RETRO_DEVICE_ID_JOYPAD_R: return output->pressed[R];
+    case RETRO_DEVICE_ID_JOYPAD_L3: return output->ds && output->microphone;
     default: return 0;
     }
 }

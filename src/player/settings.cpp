@@ -23,6 +23,20 @@ int number(const Json& j, const char* name, int min, int max) {
 }
 }
 
+DsDisplay DsDisplay::load(const fs::path& path) {
+    std::ifstream in(path);
+    if (!in) return {};
+    try {
+        auto j = Json::parse(in);
+        return {number(j,"layout",0,4),number(j,"gap",0,32),j.at("swap").get<bool>()};
+    } catch (const std::exception&) { return {}; }
+}
+
+static void writeSettings(const fs::path& file, const Json& j);
+void DsDisplay::save(const fs::path& file) const {
+    writeSettings(file,{{"layout",layout},{"gap",gap},{"swap",swap}});
+}
+
 Settings Settings::load(const fs::path& file, bool ds) {
     Settings s(ds);
     if (!fs::exists(file)) return s;
@@ -113,6 +127,9 @@ void Settings::save(const fs::path& file) const {
     j["speedAudio"] = speedAudio;
     j["keepPitch"] = keepPitch;
     j["speedIndicator"] = speedIndicator;
+    writeSettings(file,j);
+}
+static void writeSettings(const fs::path& file, const Json& j) {
     fs::create_directories(file.parent_path());
     auto temp = file;
     temp += L"." + std::to_wstring(GetCurrentProcessId()) + L".tmp";
@@ -120,5 +137,5 @@ void Settings::save(const fs::path& file) const {
     out << j.dump(2) << '\n';
     out.close();
     if (!out || !MoveFileExW(temp.c_str(), file.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
-        throw std::runtime_error("Could not save Config/player.json. Check folder permissions.");
+        throw std::runtime_error("Could not save settings. Check folder permissions.");
 }

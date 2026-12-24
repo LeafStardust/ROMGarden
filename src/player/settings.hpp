@@ -3,7 +3,16 @@
 #include <SDL3/SDL.h>
 #include <array>
 
+struct DsDisplay {
+    int layout = 0, gap = 0;
+    bool swap = false;
+    bool operator==(const DsDisplay&) const = default;
+    static DsDisplay load(const std::filesystem::path&);
+    void save(const std::filesystem::path&) const;
+};
+
 struct Settings {
+    DsDisplay screens;
     static constexpr int leftTrigger = -2, rightTrigger = -3;
     SDL_Scancode exitKey = SDL_SCANCODE_ESCAPE;
     int exitPad = SDL_GAMEPAD_BUTTON_TOUCHPAD;

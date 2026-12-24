@@ -12,7 +12,9 @@ constexpr const char* saveRows[] = {"Save state", "Load state",
 constexpr const char* options[] = {
     "Fast-forward", "Volume", "Mute", "Display", "Integer scaling", "Pause unfocused",
     "Mute unfocused", "Pause minimized", "Pause on disconnect", "Left stick", "Stick deadzone",
-    "Show startup hints"};
+    "Show startup hints","DS layout","Screen gap","Swap screens"};
+constexpr const char* layouts[] = {"Vertical","Horizontal","Hybrid 2:1","Hybrid 3:1","Single"};
+int optionCount(const Settings& s) { return int(std::size(options)) - (s.isDS() ? 0 : 3); }
 constexpr const char* speedRows[] = {"Speed", "Activation", "Audio", "Show indicator",
     "Keyboard", "Gamepad", "Back"};
 constexpr const char* actions[] = {"B", "Select", "Start", "Up", "Down", "Left", "Right", "A", "L", "R", "X", "Y"};
@@ -39,6 +41,9 @@ void change(Settings& s, int row, int direction) {
     case 9: s.stick = !s.stick; break;
     case 10: s.deadzone = std::clamp(s.deadzone + direction * 5, 5, 95); break;
     case 11: s.startupHints = !s.startupHints; break;
+    case 12: s.screens.layout = (s.screens.layout + direction + 5) % 5; break;
+    case 13: s.screens.gap = std::clamp(s.screens.gap + direction * 4,0,32); break;
+    case 14: s.screens.swap = !s.screens.swap; break;
     }
 }
 
@@ -56,6 +61,9 @@ std::string option(const Settings& s, int row) {
     case 9: return flag(s.stick);
     case 10: return std::to_string(s.deadzone) + "%";
     case 11: return flag(s.startupHints);
+    case 12: return layouts[s.screens.layout];
+    case 13: return s.screens.layout == 4 ? "Hidden" : std::to_string(s.screens.gap) + " px";
+    case 14: return flag(s.screens.swap);
     default: return s.speedLabel() + "  >";
     }
 }
@@ -168,8 +176,7 @@ bool Menu::handleSaves(bool select, bool up, bool down) {
     case 6: action = SaveAction::OpenScreenshots; break;
     case 7: confirmShortcut = true; break;
     case 8:
-        if (draft.isDS()) notice = "Cheat codes are unavailable for Nintendo DS.";
-        else action = SaveAction::ReadCodes;
+        action = SaveAction::ReadCodes;
         break;
     case 9: confirmRestart = true; break;
     case 10: confirmExit = true; break;
@@ -338,7 +345,7 @@ void Menu::handleSpeed(SDL_Scancode key, SDL_GamepadButton pad, bool select, boo
 }
 
 bool Menu::handle(const SDL_Event& e) {
-    const int rows = page ? int(draft.keys.size()) : int(std::size(options));
+    const int rows = page ? int(draft.keys.size()) : optionCount(draft);
     const int resetRow = rows + (page ? 2 : 1);
     auto key = e.type == SDL_EVENT_KEY_DOWN ? e.key.scancode : SDL_SCANCODE_UNKNOWN;
     auto pad = e.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN ?
@@ -672,7 +679,7 @@ bool Menu::draw(SDL_Renderer* r, SDL_Gamepad* pad, SDL_Texture** cache) const {
 
 void Menu::paint(ui::Canvas& r, SDL_Gamepad* pad) const {
     auto type = pad ? SDL_GetGamepadType(pad) : SDL_GAMEPAD_TYPE_PS5;
-    const int rows = page ? int(draft.keys.size()) : int(std::size(options));
+    const int rows = page ? int(draft.keys.size()) : optionCount(draft);
     const int resetRow = rows + (page ? 2 : 1);
     auto text = [&r](int x, int y, std::string line, bool mint = false) {
         if (mint) r.color(133, 224, 178);
@@ -688,7 +695,8 @@ void Menu::paint(ui::Canvas& r, SDL_Gamepad* pad) const {
         if (tail.empty()) tail = "No saved codes";
         for (int i=0; i*48<int(tail.size()); ++i) text(24,54+i*17,tail.substr(i*48,48));
         if (editingCodes) {
-            text(24,154,"Type or paste codes. Use + between lines.");
+            text(24,154,draft.isDS() ? "DS Action Replay: 16 hex digits per line." :
+                "Type or paste codes. Use + between lines.");
             text(24,180,"Save an empty field to remove all codes.");
             text(24,205,"Editing switches active codes off.");
             if (gamepad) {
@@ -779,12 +787,12 @@ void Menu::paint(ui::Canvas& r, SDL_Gamepad* pad) const {
                 r.fill(bar);
                 text(24, y, ">", true);
             }
-            text(42, y, i == 8 && draft.isDS() ? "Cheat codes (unavailable)" : saveRows[i], row == i);
+            text(42, y, saveRows[i], row == i);
             if (i == 0 || i == 1 || i == 3 || i == 4 || i == 8) text(434, y, ">", row == i);
         }
     }
     for (int i = 0; page != 3 && i < resetRow + 2; ++i) {
-        int y = 64 + i * (page ? (draft.isDS() ? 13 : 15) : 14);
+        int y = 64 + i * (page ? (draft.isDS() ? 13 : 15) : draft.isDS() ? 12 : 14);
         if (row == i) {
             SDL_FRect bar{18.f, float(y - 4), 444.f, 16.f};
             r.color(35, 52, 65);
@@ -975,13 +983,15 @@ void Menu::paint(ui::Canvas& r, SDL_Gamepad* pad) const {
             "Edit or enable codes for this profile.",
             "Reboot with the current in-game save.", "Close the Player.",
             "Return to gameplay."};
-        text(24,282,draft.isDS() && row == 8 ? "DS cheat codes are not supported." : help[row],true);
+        text(24,282,draft.isDS() && row == 8 ? "Edit DS Action Replay codes for this profile." : help[row],true);
     }
+    else if (!page && draft.isDS() && row >= 12 && row <= 14)
+        text(24,282,"This game only. F2 swaps screens during play.",true);
     else if (page && row == rows + 1) text(24,282,"Capture the game image without pausing.",true);
     else if (page && row == rows) text(24,282,page == 2 ? "Hold for 1 second to open the exit prompt." :
         "Press during gameplay to open the exit prompt.",true);
     else if (page && draft.isDS()) text(24,282,page == 2 ?
-        "Stylus: Right stick + unassigned L2." : "Stylus: Click or drag on the lower screen.",true);
+        "Stylus: Right stick + unassigned L2." : "F2: Swap screens    F3: Hold to blow into mic",true);
     else if (page) text(24, 282, "Assigning a used button swaps the two bindings.", true);
     if (capturing) {
         badge(r, 24, 317, gamepad && draft.leftStickFree() ? "L3" : "Esc");

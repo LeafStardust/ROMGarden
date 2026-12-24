@@ -223,7 +223,8 @@ bool Actions::manage(const QString& action, const QString& id) {
         auto input = QFileDialog::getOpenFileName(nullptr,patch ? "Patch current ROM" : "Choose replacement ROM",
                                                   {},patch ? patches : roms);
         if (input.isEmpty()) return false;
-        auto rom = patch ? library::inspect(file,input) : library::inspect(input);
+        auto rom = importStep(patch ? "Checking patch..." : "Checking replacement...",
+            [patch,file,input] { return patch ? library::inspect(file,input) : library::inspect(input); });
         if (rom.platform != QFileInfo(file).suffix().toUpper())
             throw std::runtime_error("Choose the same platform as the current game.");
         if (rom.sha == game.meta["sha256"].toString())
@@ -233,9 +234,9 @@ bool Actions::manage(const QString& action, const QString& id) {
             " bytes   /   SHA-256 "+game.meta["sha256"].toString().left(12)+"...\nNew: "+summary(rom)+
             "\n"+QFileInfo(input).fileName()+"\n\n"+warning+
             "Only proceed if this is the same game. A matching save size cannot prove compatibility. "
-            "The current ROM, profiles and states will be backed up. Only native saves and profile names carry forward.\n\nUpdate this game?"))
+            "The current ROM, profiles and states will be backed up. Native saves, profile names and screen settings carry forward.\n\nUpdate this game?"))
             return false;
-        library::update(game,rom);
+        importStep("Backing up and updating game...", [game,rom] { library::update(game,rom); });
     } else return false;
     catalog.rebuild();
     return true;

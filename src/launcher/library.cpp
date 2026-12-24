@@ -148,6 +148,7 @@ void migrate(const Entry& from, const Entry& to, const QDir& stage, int capacity
     QDir target(stage.filePath("Data/"+to.meta["sha256"].toString()));
     check(QDir().mkpath(target.absolutePath()));
     if (old.exists("active.json")) verified(target.filePath("active.json"), read(old.filePath("active.json")));
+    if (old.exists("screens.json")) verified(target.filePath("screens.json"),read(old.filePath("screens.json"),16384));
     if (!old.exists("Profiles")) return;
     QDir profiles(old.filePath("Profiles"));
     plain(profiles.absolutePath());
@@ -396,9 +397,8 @@ Rom inspect(const QString& path, const QString& patchPath) {
     auto type = info.suffix().toUpper();
     const bool ds = type == "NDS";
     check(ds || type == "GB" || type == "GBC" || type == "GBA", "Choose a GB, GBC, GBA or NDS ROM.");
-    check(!ds || patchPath.isEmpty(), "DS patching is not supported. Import a complete .nds file.");
-    auto bytes = read(path,ds ? 512*1024*1024 : patch::limit);
-    if (!patchPath.isEmpty()) bytes = patch::apply(bytes,read(patchPath,2*patch::limit));
+    auto bytes = read(path,ds ? patch::dsLimit : patch::limit);
+    if (!patchPath.isEmpty()) bytes = patch::apply(bytes,read(patchPath,ds ? patch::dsLimit : 2*patch::limit),ds);
     check(bytes.size() >= 0x150, "ROM too small.");
     // mGBA can autodetect a game despite an incorrect extension.
     bool gba = static_cast<unsigned char>(bytes[0xb2]) == 0x96;

@@ -65,6 +65,7 @@ void play(const fs::path& inputPath, bool test, int profile, bool inspect) {
     if (managed) game = storagePath(game);
     else fs::create_directories(game);
     GameLock progress(managed ? fs::path{} : game, false);
+    if (ds) player.screenConfig = game / "screens.json";
     if (managed) {
         std::ifstream manifest(storagePath(entry / "game.json"));
         auto meta = nlohmann::json::parse(manifest);

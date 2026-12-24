@@ -11,6 +11,7 @@
 - Every version, including a patch, has its own `version/vX.Y.Z` branch. Use the existing local or remote branch for work in progress. For a new version, branch from the latest accepted main. Never develop directly on main or reuse a previous version branch.
 - Keep commits focused. Use the existing version pull request when one exists. Record checks, manual playtest instructions and outstanding limitations in the PR.
 - Produce a runnable portable Windows x64 artifact for each milestone through GitHub Actions. Merge after review and acceptance. Tag the accepted commit for release. Keep draft work separate from releases.
+- Put local playable copies in the ignored `Builds/` folder. Use the next three-digit number and version, for example `004 - v1.2.0 Preview`. Keep compiler output in `build/`. Never reuse a number or overwrite an existing library. Keep release asset names unchanged.
 
 ## Product priorities
 
