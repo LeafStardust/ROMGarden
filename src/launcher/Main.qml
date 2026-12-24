@@ -19,7 +19,7 @@ Rectangle {
     property bool details: false
     property bool artwork: false
     function back() {
-        if (artwork) { artwork = false; choice = 6 }
+        if (artwork) { artwork = false; choice = Math.max(0,commands.findIndex(item => item[1] === "art")) }
         else dismiss()
     }
     property bool importing: false
@@ -32,7 +32,8 @@ Rectangle {
     property var commands: removing ? [["Cancel","cancel"],["Move to Removed","remove"]] :
         importing ? [["Import ROM","import"],["Apply patch to a base ROM","patched"],["Scan folder","folder"]] :
         managed ? [["Play","play"],["Show active ROM","show"],["Update ROM","update"],["Apply patch","patch"],["Roll back","rollback"],
-                   ["Rename","rename"],["Artwork","art"],["Toggle favourite","star"],["Remove from library","askRemove"]] :
+                   ["Rename","rename"],["Artwork","art"],["Toggle favourite","star"],["Remove from library","askRemove"]]
+                   .filter(item => game.platform !== "NDS" || item[1] !== "patch") :
                   [["Play","play"],["Import a managed copy","import"],["Show ROM","show"],["Toggle favourite","star"],["Remove from library","askRemove"]]
     function perform(action, url) {
         if (action === "cancel") { dismiss(); return }
@@ -54,7 +55,7 @@ Rectangle {
     onDetailsChanged: { choice = 0; if (!details) { removalId = ""; artwork = false } }
     onGameChanged: if (removing && (!game || game.id !== removalId)) dismiss()
     onImportingChanged: choice = 0
-    property var systems: ["All platforms", "GB", "GBC", "GBA"]
+    property var systems: ["All platforms", "GB", "GBC", "GBA", "NDS"]
     property var game: grid.currentItem ? grid.currentItem.modelData : null
     function selectId(id) {
         let i = catalog.games.findIndex(row => row.id === id)
@@ -526,24 +527,15 @@ Rectangle {
                     Sprout {
                         anchors.centerIn: parent; width: root.list ? 33 : 77; height: width
                         tint: card.modelData.platform === "GBA" ? "#c6baff" : card.modelData.platform === "GB" ? "#ccdbf0" : root.mint
-                        visible: cover.status !== Image.Ready && customIcon.status !== Image.Ready
+                        visible: cover.status !== Image.Ready
                     }
                     Label { x: 14; y: 8; text: "✦"; color: "#bac8e0"; visible: !root.list && cover.status !== Image.Ready }
                     Label { x: parent.width-34; y: parent.height-40; text: "✧"; color: "#bac8e0"; visible: !root.list && cover.status !== Image.Ready }
                     Image {
                         id: cover
                         anchors.fill: parent; fillMode: Image.PreserveAspectFit
-                        source: root.list ? "" : card.modelData.cover; asynchronous: true; cache: false
+                        source: card.modelData.cover; asynchronous: true; cache: false
                         sourceSize: Qt.size(512,512)
-                        visible: !root.list
-                    }
-                    Image {
-                        id: customIcon
-                        anchors.centerIn: parent; width: root.list ? 44 : 104; height: width
-                        fillMode: Image.PreserveAspectFit; sourceSize: Qt.size(208,208)
-                        source: root.list ? card.modelData.icon : ""
-                        visible: root.list
-                        asynchronous: true; cache: false
                     }
                 }
                 Label {

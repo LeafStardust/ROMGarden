@@ -9,6 +9,22 @@
 #include <memory>
 #include <utility>
 #include <vector>
+#include <cstring>
+
+// Validate both CPU images before the core copies them into emulated memory.
+static void validateDS(std::span<const char> rom) {
+    auto word = [&](size_t offset) {
+        uint32_t value;
+        std::memcpy(&value, rom.data()+offset, sizeof value);
+        return value;
+    };
+    for (size_t base : {0x20,0x30}) {
+        auto start = word(base), size = word(base+12);
+        if (start < 0x160 || start >= rom.size() || size < 4 || size > rom.size()-start ||
+            size > 4*1024*1024 || !word(base+4) || !word(base+8))
+            throw std::runtime_error("Invalid or truncated Nintendo DS executable.");
+    }
+}
 
 void play(const fs::path& inputPath, bool test, int profile, bool inspect) {
     auto path = fs::weakly_canonical(inputPath);
@@ -22,20 +38,22 @@ void play(const fs::path& inputPath, bool test, int profile, bool inspect) {
     GameLock lock(managed ? entry : fs::path{}, false);
     auto ext = path.extension().wstring();
     std::transform(ext.begin(), ext.end(), ext.begin(), towlower);
-    if (ext != L".gb" && ext != L".gbc" && ext != L".gba")
-        throw std::runtime_error("Choose a .gb, .gbc or .gba file");
+    const bool ds = ext == L".nds";
+    if (!ds && ext != L".gb" && ext != L".gbc" && ext != L".gba")
+        throw std::runtime_error("Choose a .gb, .gbc, .gba or .nds file");
     std::ifstream input(storagePath(path), std::ios::binary | std::ios::ate);
     auto size = input.tellg();
-    if (size < 0x150 || size > 32 * 1024 * 1024)
+    if (size < (ds ? 1024 : 0x150) || size > (ds ? 512 : 32) * 1024 * 1024)
         throw std::runtime_error("ROM missing, unreadable or outside supported size range");
     std::vector<char> rom(static_cast<size_t>(size));
     if (!input.seekg(0).read(rom.data(), size)) throw std::runtime_error("ROM read failed");
+    if (ds) validateDS(rom);
 
     if (!inspect) check(SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMEPAD));
     fs::path root = fs::u8path(SDL_GetBasePath());
     Player player;
-    player.config = root / "Config/player.json";
-    const auto dll = root / "Cores/mgba_libretro.dll";
+    player.config = root / (ds ? "Config/player-nds.json" : "Config/player.json");
+    const auto dll = root / (ds ? "Cores/melondsds_libretro.dll" : "Cores/mgba_libretro.dll");
     auto core = std::make_unique<Core>(dll, player);
     auto timing = core->load(rom);
     const size_t capacity = core->saveRam().size();

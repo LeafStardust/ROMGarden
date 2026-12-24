@@ -3,6 +3,7 @@
 #include <QObject>
 #include <QSqlDatabase>
 #include <QVariantList>
+namespace library { struct Entry; }
 
 class Catalog final : public QObject {
     Q_OBJECT
@@ -15,6 +16,7 @@ public:
     QString status() const { return message; }
     Q_INVOKABLE void filter(QString text, QString platform, int section);
     Q_INVOKABLE bool rebuild();
+    bool addImported(const library::Entry& entry);
     void removeGame(const QString& id);
     Q_INVOKABLE void favourite(const QString& id);
     QString path(const QString& id) const { return paths.value(id); }

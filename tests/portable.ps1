@@ -7,7 +7,7 @@ foreach ($folder in 'Data','Library','Config','Removed') {
     }
 }
 if (Get-ChildItem -LiteralPath $root -File -Recurse |
-    Where-Object { $_.Extension -in '.gb','.gbc','.gba','.sav','.state','.backup' }) {
+    Where-Object { $_.Extension -in '.gb','.gbc','.gba','.nds','.sav','.state','.backup' }) {
     throw 'Package contains game or progress files.'
 }
 

@@ -15,7 +15,7 @@
 namespace {
 QString platform(const QFileInfo& file) {
     auto ext = file.suffix().toUpper();
-    return ext == "GB" || ext == "GBC" || ext == "GBA" ? ext : QString{};
+    return ext == "GB" || ext == "GBC" || ext == "GBA" || ext == "NDS" ? ext : QString{};
 }
 
 QJsonDocument read(const QString& path) {
@@ -136,8 +136,10 @@ bool Catalog::scan() {
         files.insert("game:"+id,file);
         if (!file.isEmpty()) {
             QFile src(file);
-            if (src.size() <= 32*1024*1024 && src.open(QIODevice::ReadOnly))
-                keys.insert("game:"+id,library::digest(src.readAll()));
+            QCryptographicHash hash(QCryptographicHash::Sha256);
+            if (src.size() <= (platform(QFileInfo(file)) == "NDS" ? 512 : 32)*1024*1024 &&
+                src.open(QIODevice::ReadOnly) && hash.addData(&src))
+                keys.insert("game:"+id,QString::fromLatin1(hash.result().toHex()));
         }
         if (!add("game:" + id, game["title"].toString().trimmed(),
                  platform(QFileInfo(rom)), art.isEmpty() ? QString{} : root.relativeFilePath(art),
@@ -150,7 +152,7 @@ bool Catalog::scan() {
         if (type.isEmpty()) continue;
         QFile rom(file.absoluteFilePath());
         QCryptographicHash hash(QCryptographicHash::Sha256);
-        if (file.size() > 32*1024*1024 || !rom.open(QIODevice::ReadOnly) || !hash.addData(&rom)) {
+        if (file.size() > (type == "NDS" ? 512 : 32)*1024*1024 || !rom.open(QIODevice::ReadOnly) || !hash.addData(&rom)) {
             ++skipped;
             continue;
         }
@@ -184,6 +186,31 @@ bool Catalog::scan() {
 void Catalog::removeGame(const QString& id) {
     library::moveRemoved(root,id,paths.value(id),hashes.value(id));
     rebuild();
+}
+
+// importRom has already verified the new copy. Leave unrelated ROMs alone
+// until a full refresh, including during multi-file folder imports.
+bool Catalog::addImported(const library::Entry& entry) {
+    const auto id = "game:" + entry.meta["id"].toString();
+    const auto title = entry.meta["title"].toString();
+    const auto file = entry.romPath();
+    const auto cover = localFile(entry.dir,entry.meta["cover"].toString());
+    const QFileInfo active(entry.dataPath()+"/active.json");
+    QSqlQuery q(db);
+    q.prepare("INSERT INTO games VALUES(?,?,?,?,?,?,0,'Managed',1)");
+    q.addBindValue(id);
+    q.addBindValue(title);
+    q.addBindValue(folded(title));
+    q.addBindValue(platform(QFileInfo(file)));
+    q.addBindValue(cover.isEmpty() ? QString{} : root.relativeFilePath(cover));
+    q.addBindValue(active.exists() ? active.lastModified().toMSecsSinceEpoch() : 0);
+    if (!q.exec()) return false;
+    paths.insert(id,file);
+    hashes.insert(id,entry.meta["sha256"].toString());
+    icons.insert(id,localFile(entry.dir,entry.meta["icon"].toString()));
+    message = QString("%1 indexed").arg(paths.size());
+    refresh();
+    return true;
 }
 
 bool Catalog::rebuild() {

@@ -1,4 +1,5 @@
 #include "catalog.hpp"
+#include "ds_fixture.hpp"
 #include "library.hpp"
 #include "patch.hpp"
 #include "../src/shared/game_lock.hpp"
@@ -221,9 +222,36 @@ void versions() {
     CHECK(get(root.filePath("Removed/keep.txt")) == "untouched");
 }
 
+void dsLibrary() {
+    using namespace library;
+    QTemporaryDir dir;
+    CHECK(dir.isValid());
+    QDir root(dir.path());
+    auto source = dir.filePath("Fixture.NDS");
+    auto fixture = dsFixture();
+    QByteArray bytes(fixture.data(),fixture.size());
+    put(source,bytes.left(1024));
+    fails([&]{ inspect(source); });
+    put(source,bytes);
+    auto rom = inspect(source);
+    CHECK(rom.platform == "NDS" && rom.capacity == 0); // Homebrew has no save chip.
+    auto entry = importRom(root,rom,"Test DS",{},false);
+    CHECK(get(entry.romPath()) == bytes);
+    const QByteArray save(1024*1024,'d');
+    put(entry.dataPath()+"/Profiles/default/Saves/game.sav",save);
+    bytes[0] = 'T';
+    put(source,bytes);
+    auto next = inspect(source);
+    fails([&]{ update(entry,next); });
+    CHECK(get(entry.dataPath()+"/Profiles/default/Saves/game.sav") == save);
+    next.capacity = save.size(); // Model a compatible cartridge for the migration test.
+    auto updated = update(entry,next);
+    CHECK(get(updated.dataPath()+"/Profiles/default/Saves/game.sav") == save);
+}
+
 int main(int argc,char** argv) {
     QCoreApplication app(argc,argv);
-    try { patches(); versions(); }
+    try { patches(); versions(); dsLibrary(); }
     catch (const std::exception& error) { std::cerr << error.what() << '\n'; return 1; }
     return 0;
 }

@@ -1,4 +1,5 @@
 #include "core.hpp"
+#include "ds_fixture.hpp"
 #include "save.hpp"
 #include <algorithm>
 #include <fstream>
@@ -132,6 +133,21 @@ int wmain(int argc, wchar_t** argv) {
         std::ranges::copy(arm,gba.begin()+192);
         gba[0xb2] = char(0x96);
         exercise(argv[1], root, gba);
+        auto ds = dsFixture();
+        auto folder = Save::gameFolder(root,ds);
+        for (int pass = 0; pass < 2; ++pass) {
+            Sink sink;
+            Core core(fs::path(argv[1]).parent_path() / "melondsds_libretro.dll", sink);
+            core.load(ds);
+            EXPECT(sink.ds && core.saveRam().empty());
+            Save save(folder,1,core.version());
+            core.run();
+            if (!pass) save.writeState(0,core.snapshot());
+            EXPECT(core.loadState(save.readState(0)));
+            core.run();
+        }
+        Save mismatch(folder,1,"different DS core");
+        rejects([&]{ mismatch.readState(0); });
     } catch (const std::exception& e) {
         std::cerr << e.what() << '\n';
         result = 1;

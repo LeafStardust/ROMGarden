@@ -1,9 +1,14 @@
 ROMGarden for Windows x64
 
+The launcher needs the Microsoft Visual C++ v14 x64 runtime. If Windows
+reports a missing MSVCP140 or VCRUNTIME140 DLL, install the official x64
+Redistributable from https://aka.ms/vc14/vc_redist.x64.exe before playing.
+The runtime installer and its DLLs are not bundled.
+
 Extract the entire ZIP into a writable folder. Keep both applications, the
 DLLs, Cores and Licenses together. No account or internet connection is needed.
 
-Open ROMGarden.exe and choose Import to copy a GB, GBC or GBA game you own.
+Open ROMGarden.exe and choose Import to copy a GB, GBC, GBA or DS game you own.
 You can also place a game beside the applications and refresh with F5.
 Select a game and choose Play. No games or firmware are included.
 
@@ -12,11 +17,18 @@ Press Esc or hold the touchpad for one second to request exit.
 Save in the game before closing. Save states are separate snapshots and
 may be incompatible with another core version.
 
+Nintendo DS support is experimental. Use an uncompressed .nds file.
+Click or drag on the lower screen, or aim with the right stick and hold
+L2 to touch. X and Y default to C and V or Triangle and Square.
+DS settings are separate from Game Boy settings. DS patching, cheat codes,
+multiplayer and DSi games are not supported.
+
 Before updating, close both apps and back up the whole folder, including
 loose games, Library, Data, Config and Removed. Extract the new ZIP over a
 copy of the old folder and keep your backup until you verify your saves.
 Moving a folder can break desktop shortcuts. Recreate them if needed.
 
-ROMGarden is free for noncommercial use. Commercial use and independent
-redistribution require written permission. See LICENSE.txt for the terms.
+The launcher is free for noncommercial use under LICENSE.txt.
+The independent Player is GPLv3-only and may be redistributed commercially
+under that license. See Licenses/PLAYER-LICENSE.txt and PlayerSource/.
 Third-party notices and source links are in Licenses/THIRD_PARTY.md.

@@ -5,6 +5,10 @@
 #include <QDesktopServices>
 #include <QFileDialog>
 #include <QInputDialog>
+#include <QLabel>
+#include <QProgressBar>
+#include <QThread>
+#include <QVBoxLayout>
 #include <QJsonArray>
 #include <QMessageBox>
 #include <QScopedValueRollback>
@@ -12,6 +16,8 @@
 #include <QLocale>
 #include <algorithm>
 #include <filesystem>
+#include <future>
+#include <memory>
 
 QVariantMap Actions::recycleBin() {
     QVariantList rows;
@@ -55,7 +61,36 @@ QString Actions::changeBin(QString action, QString slot) {
 }
 
 namespace {
-const QString roms = "Game Boy ROMs (*.gb *.gbc *.gba)";
+// Keep the import modal like the surrounding prompts. Only the worker may
+// finish it, so Escape cannot abandon a partially published library entry.
+class ImportProgress final : public QDialog {
+public:
+    void reject() override {}
+};
+
+template<class Work>
+auto importStep(const QString& message, Work work) {
+    ImportProgress dialog;
+    dialog.setWindowTitle("ROMGarden");
+    dialog.setWindowFlag(Qt::WindowCloseButtonHint, false);
+    dialog.setMinimumWidth(320);
+    auto layout = new QVBoxLayout(&dialog);
+    layout->addWidget(new QLabel(message, &dialog));
+    auto bar = new QProgressBar(&dialog);
+    bar->setRange(0, 0);
+    layout->addWidget(bar);
+
+    std::packaged_task<std::invoke_result_t<Work>()> task(std::move(work));
+    auto result = task.get_future();
+    std::unique_ptr<QThread> worker(QThread::create(std::move(task)));
+    QObject::connect(worker.get(), &QThread::finished, &dialog, &QDialog::accept, Qt::QueuedConnection);
+    worker->start();
+    dialog.exec();
+    worker->wait();
+    return result.get();
+}
+
+const QString roms = "Game Boy and Nintendo DS ROMs (*.gb *.gbc *.gba *.nds)";
 const QString patches = "Local patches (*.ips *.bps *.ups)";
 
 bool confirm(QString title, QString message) {
@@ -89,7 +124,9 @@ QString summary(const library::Rom& rom) {
 
 bool Actions::importOne(const QString& source, const QString& patch) {
     if (source.isEmpty()) return false;
-    auto rom = library::inspect(source,patch);
+    auto rom = importStep("Checking game...", [source,patch] {
+        return library::inspect(source,patch);
+    });
     auto title = titleFor(QFileInfo(patch.isEmpty() ? source : patch).completeBaseName());
     if (title.isEmpty()) return false;
     const auto artworkSource = patch.isEmpty() ? source : patch;
@@ -112,8 +149,12 @@ bool Actions::importOne(const QString& source, const QString& patch) {
         if (answer == QMessageBox::Cancel) return false;
         copy = answer == QMessageBox::Yes;
     }
-    library::importRom(root,rom,title,cover,copy,icon);
-    catalog.rebuild();
+    auto entry = importStep(copy ? "Copying game and progress..." : "Copying game...",
+        [folder = root,rom,title,cover,copy,icon] {
+            return library::importRom(folder,rom,title,cover,copy,icon);
+        });
+    if (!catalog.addImported(entry))
+        throw std::runtime_error("Game imported. Refresh the library to update the index.");
     return true;
 }
 
@@ -210,8 +251,8 @@ bool Actions::run(QString action, QString id, QUrl dropped) {
         if (action == "folder" || QFileInfo(input).isDir()) {
             if (input.isEmpty()) input = QFileDialog::getExistingDirectory(nullptr,"Scan ROM folder");
             if (input.isEmpty()) return false;
-            auto files = QDir(input).entryInfoList({"*.gb","*.gbc","*.gba"},QDir::Files | QDir::NoSymLinks);
-            if (files.isEmpty()) throw std::runtime_error("No GB, GBC or GBA files in this folder.");
+            auto files = QDir(input).entryInfoList({"*.gb","*.gbc","*.gba","*.nds"},QDir::Files | QDir::NoSymLinks);
+            if (files.isEmpty()) throw std::runtime_error("No GB, GBC, GBA or DS files in this folder.");
             if (!confirm("Scan folder",QString("Review %1 games individually? Cancel any import to stop.").arg(files.size())))
                 return false;
             bool changed = false;

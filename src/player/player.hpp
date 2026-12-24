@@ -1,6 +1,7 @@
 #pragma once
 #include "core.hpp"
 #include "menu.hpp"
+#include "tempo.hpp"
 #include <SDL3/SDL.h>
 #include <algorithm>
 #include <stdexcept>
@@ -25,6 +26,8 @@ struct Player : Host {
     Settings settings;
     FastForward speed;
     float audioRate = 1.f;
+    Tempo tempo;
+    bool correctingPitch{};
     Uint64 lastVideo{};
     void pace(Uint64& next, Uint64 interval) const {
         auto period = speed.period(interval, settings.speedSteps);
@@ -135,12 +138,15 @@ struct Player : Host {
 
     void open(const char* title, Timing timing, bool test) {
         testing = test;
-        settings = Settings::load(config);
-        check(SDL_CreateWindowAndRenderer(title, 960, 640,
+        settings = Settings::load(config, ds);
+        SDL_Rect usable{};
+        int scale = ds && SDL_GetDisplayUsableBounds(SDL_GetPrimaryDisplay(),&usable) && usable.h >= 840 ? 2 : 1;
+        check(SDL_CreateWindowAndRenderer(title, ds ? (scale == 2 ? 512 : 384) : 960, ds ? (scale == 2 ? 768 : 576) : 640,
             test ? SDL_WINDOW_HIDDEN : SDL_WINDOW_RESIZABLE, &window, &renderer));
         display();
         SDL_AudioSpec spec{SDL_AUDIO_S16, 2, static_cast<int>(timing.sampleRate)};
         recent.resize((spec.freq / 2) * 2);
+        tempo.configure(spec.freq);
         stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, nullptr, nullptr);
         if (stream) check(SDL_ResumeAudioStreamDevice(stream));
         else SDL_Log("Playing without audio: %s", SDL_GetError());
@@ -187,6 +193,15 @@ struct Player : Host {
             SDL_RenderDebugText(renderer, bar.x + 6, bar.y + 4, notification.c_str());
             SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
         }
+        if (ds && pad && showPen) {
+            SDL_FRect cursor{stylusX-3,stylusY-3,7,7};
+            SDL_SetRenderDrawColor(renderer,0,0,0,255);
+            SDL_RenderRect(renderer,&cursor);
+            SDL_SetRenderDrawColor(renderer,penDown ? 133 : 255,255,penDown ? 178 : 255,255);
+            SDL_RenderLine(renderer,stylusX-2,stylusY,stylusX+2,stylusY);
+            SDL_RenderLine(renderer,stylusX,stylusY-2,stylusX,stylusY+2);
+            SDL_SetRenderDrawColor(renderer,0,0,0,255);
+        }
         if (exitHeld) drawExitHold(SDL_GetTicks());
         if (!SDL_RenderPresent(renderer)) failed = true;
     }
@@ -215,6 +230,12 @@ struct Player : Host {
             if (cursor == recent.size()) cursor = 0;
         }
         // Bound latency if playback stalls.
+        if (correctingPitch) {
+            const auto& clip = tempo.push(data, frames, settings.speedSteps);
+            if (clip.empty()) return;
+            data = clip.data();
+            frames = clip.size() / 2;
+        }
         if (SDL_GetAudioStreamQueued(stream) > 32768) return;
         if (SDL_PutAudioStreamData(stream, data, static_cast<int>(frames * 4))) heard = true;
         else failed = true;
@@ -363,9 +384,54 @@ struct Player : Host {
             SDL_GAMEPAD_AXIS_LEFT_TRIGGER : SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) > 16000;
     }
 
+    float stylusX = 128, stylusY = 288;
+    Uint64 lastPenTime{};
+    bool showPen{}, penBlocked{};
+    void touch(float x, float y, bool down) {
+        penDown = down && x >= 0 && x < 256 && y >= 192 && y < 384;
+        if (!penDown) return;
+        // Map the lower screen into the stacked Libretro pointer range.
+        penX = static_cast<int16_t>((int(x)*2+1)*128-32768);
+        penY = static_cast<int16_t>(((int(y)-192)*2+1)*32767/384);
+        hint.dismissed = true;
+    }
+    void updateStylus() {
+        float mx, my;
+        bool mouse = (SDL_GetMouseState(&mx,&my) & SDL_BUTTON_LMASK) && SDL_GetMouseFocus() == window;
+        bool trigger = settings.exitPad != Settings::leftTrigger && settings.speedPad != Settings::leftTrigger &&
+            padDown(Settings::leftTrigger);
+        if (penBlocked) {
+            penBlocked = mouse || trigger;
+            if (penBlocked) return;
+        }
+        auto now = SDL_GetTicksNS();
+        float seconds = float(std::min<Uint64>(now-lastPenTime,50000000))/1e9f;
+        lastPenTime = now;
+        if (mouse) {
+            showPen = false;
+            float x,y;
+            if (SDL_RenderCoordinatesFromWindow(renderer,mx,my,&x,&y)) touch(x,y,true);
+            return;
+        }
+        if (!pad) return;
+        auto axis = [&](SDL_GamepadAxis a) {
+            float value = SDL_GetGamepadAxis(pad,a)/32768.f;
+            return std::abs(value) < 0.2f ? 0.f : value*std::abs(value);
+        };
+        float dx = axis(SDL_GAMEPAD_AXIS_RIGHTX), dy = axis(SDL_GAMEPAD_AXIS_RIGHTY);
+        if (dx || dy || trigger) showPen = true;
+        stylusX = std::clamp(stylusX+dx*seconds*240,0.f,255.f);
+        stylusY = std::clamp(stylusY+dy*seconds*240,192.f,383.f);
+        touch(stylusX,stylusY,trigger);
+    }
     bool triggerHeld = false;
     void updateInput(bool focused, bool minimized) {
-        std::fill_n(pressed, Count, false);
+        std::fill_n(pressed, DsCount, false);
+        penDown = false;
+        if (!focused || minimized || menu.active || suppress) {
+            penBlocked = true;
+            showPen = false;
+        }
         bool rt = padDown(Settings::rightTrigger);
         if (rt && !triggerHeld && focused && !minimized && !menu.active && !suppress &&
             settings.exitPad != SDL_GAMEPAD_BUTTON_TOUCHPAD && settings.triggerSettings() &&
@@ -397,9 +463,12 @@ struct Player : Host {
         if (speed.active) hint.dismissed = true;
         float rate = !paused && speed.active && settings.speedAudio && settings.speedSteps ? settings.speedSteps / 2.f : 1.f;
         if (!paused && speed.active && rate == 1.f) state.gain = 0;
-        if (stream && rate != audioRate) {
+        const bool correct = rate > 1.f && settings.keepPitch;
+        if (stream && (rate != audioRate || correct != correctingPitch)) {
             check(SDL_ClearAudioStream(stream));
-            check(SDL_SetAudioStreamFrequencyRatio(stream, rate));
+            tempo.reset();
+            correctingPitch = correct;
+            check(SDL_SetAudioStreamFrequencyRatio(stream, correct ? 1.f : rate));
             audioRate = rate;
         }
         if (previewing) {
@@ -413,7 +482,8 @@ struct Player : Host {
             gain = state.gain;
         }
         if (!focused || paused || testing) return;
-        for (int i = 0; i < Count; ++i)
+        if (ds && !suppress && !minimized) updateStylus();
+        for (size_t i = 0; i < settings.keys.size(); ++i)
             pressed[i] = keys[settings.keys[i]] || (pad && SDL_GetGamepadButton(pad, settings.buttons[i]));
         if (pad && settings.stick) {
             int limit = settings.deadzone * 32767 / 100;
@@ -427,7 +497,7 @@ struct Player : Host {
         // Don't carry a menu selection or a held direction into the game.
         if (suppress) {
             suppress = std::ranges::any_of(pressed, [](bool down) { return down; });
-            std::fill_n(pressed, Count, false);
+            std::fill_n(pressed, DsCount, false);
         }
         if (std::ranges::any_of(pressed, [](bool down) { return down; })) hint.dismissed = true;
     }

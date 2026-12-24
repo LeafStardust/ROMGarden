@@ -1,0 +1,51 @@
+ROMGarden Player
+Copyright (c) ROMGarden contributors
+
+ROMGarden Player is free software. You may use, modify and redistribute it
+under the GNU General Public License, version 3 only (GPL-3.0-only).
+Commercial use and redistribution are permitted under that license.
+This software is distributed WITHOUT ANY WARRANTY, including the implied
+warranties of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+See licenses/GPL-3.0-only.txt for the full terms, or GPL-3.0-only.txt
+alongside this notice in the portable package's Licenses folder.
+
+Covered material
+
+  ROMGarden.Player.exe and src/player/
+  assets/player.rc, assets/player.ico and assets/player_icon.py
+  cmake/MelonDS.cmake, cmake/MelonSources.cmake, cmake/BuildMelon.cmake
+  and cmake/PlayerNotices.cmake
+  tests/player.cpp, tests/shortcut.cpp, tests/storage.cpp,
+  tests/ds_fixture.hpp and tests/smoke.ps1
+
+The copyright holders offer CMakeLists.txt, assets/version.rc.in,
+src/shared/game_lock.hpp and src/shared/save_size.hpp under either
+GPL-3.0-only or the ROMGarden Noncommercial License 1.0, at your choice.
+The Player uses the GPL grant.
+The separate launcher uses the noncommercial grant.
+
+The launcher (ROMGarden.exe), src/launcher/, cmake/Launcher.cmake and
+library artwork are outside this grant. No trademark rights or endorsement
+are granted. Third-party components keep their own licenses. See THIRD_PARTY.md.
+You may reproduce and redistribute the accompanying license notices with
+the material to which they apply.
+
+Building the Player independently
+
+The portable package includes the matching Player source in PlayerSource/.
+Use Windows x64, CMake 3.24 or newer and Visual Studio C++ with a Windows SDK.
+From PlayerSource in PowerShell, run
+
+  cmake -S . -B build -A x64
+  cmake --build build --config Release
+  ctest --test-dir build -C Release --output-on-failure
+  cmake --install build --config Release --prefix player
+
+CMake downloads checksum-pinned dependencies at configuration time and
+w64devkit 2.12.1 during the first build. Git must be on PATH. The
+portable archive also includes upstream melonDS DS source and its dependency
+archives in CoreSource/. See THIRD_PARTY.md for the separate core build.
+The launcher and Qt are unnecessary. From a complete repository checkout add
+-DROMGARDEN_BUILD_LAUNCHER=OFF to the first command for the same build.
+To regenerate the cartridge icon, run python assets/player_icon.py with
+Python 3. Normal builds use the included ICO directly.

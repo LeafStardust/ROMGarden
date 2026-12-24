@@ -2,11 +2,20 @@ ROMGarden Noncommercial License 1.0
 
 Copyright (c) ROMGarden contributors. All rights reserved except as granted below.
 
-Scope
+Scope and separate licenses
 
-This license covers the original ROMGarden source code, executables, artwork
-and documentation distributed with it, collectively called ROMGarden. Each
-copyright holder grants these permissions for the material they own.
+This license covers the ROMGarden launcher (ROMGarden.exe), its source,
+the library artwork and other original project material except where a
+separate license is specified. Each copyright holder grants permissions
+only for the material they own.
+
+ROMGarden.Player.exe and the Player material identified in PLAYER-LICENSE.txt
+are available under GNU GPL version 3 only. In a portable installation, see
+Licenses/PLAYER-LICENSE.txt and Licenses/GPL-3.0-only.txt. None of the
+noncommercial or redistribution restrictions below apply to the GPL grant.
+The shared headers and build files listed in the Player notice are offered
+under either license at your choice. This license does not grant trademark
+rights.
 
 Free use and modification
 
@@ -36,9 +45,9 @@ Third-party rights
 
 Third-party components remain under their own licenses. This license does
 not restrict any rights granted by those licenses or applicable law. In
-particular, you may replace or relink the Qt libraries with compatible
-modified versions, run the resulting application and reverse engineer it
-to debug those library modifications. See the bundled third-party notices.
+particular, you may modify, replace or relink LGPL-covered components with
+compatible versions, run the resulting application and reverse engineer it
+to debug those modifications. See the bundled third-party notices.
 This license grants no rights to games, firmware or user-supplied content.
 
 Warranty and liability

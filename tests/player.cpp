@@ -4,6 +4,7 @@
 #include <fstream>
 #include <iostream>
 #include <process.h>
+#include <atomic>
 
 #define EXPECT(cond) do { if (!(cond)) throw std::runtime_error(#cond); } while (false)
 
@@ -32,11 +33,54 @@ SDL_JoystickID attach() {
     return id;
 }
 
+void pitchTest() {
+    Tempo tempo;
+    tempo.configure(48000);
+    std::vector<int16_t> chunk(2880 * 2, 100);
+    EXPECT(tempo.push(chunk.data(), 2880, 6).empty());
+    EXPECT(tempo.push(chunk.data(), 2880, 6).empty());
+    tempo.reset();
+    std::ranges::fill(chunk, 200);
+    EXPECT(tempo.push(chunk.data(), 2880, 6).empty());
+    EXPECT(tempo.push(chunk.data(), 2880, 6).empty());
+    const auto& first = tempo.push(chunk.data(), 2880, 6);
+    EXPECT(first.size() == 3 * 960 * 2);
+    EXPECT(std::ranges::all_of(first, [](int sample){return sample == 200;}));
+    EXPECT(tempo.push(chunk.data(), 2880, 6).size() == 960 * 2);
+    for (int rate : {32768, 48000}) {
+        tempo.configure(rate);
+        for (int steps : {3, 6, 16}) {
+            tempo.reset();
+            int frames = 0, crossings = 0, last = 0;
+            const int total = rate * steps / 2;
+            int16_t block[514];
+            for (int offset = 0; offset < total; offset += 257) {
+                int count = std::min(257, total - offset);
+                for (int i = 0; i < count; ++i) {
+                    block[2*i] = int16_t(12000 * std::sin(6.28318530718 * 440 * (offset+i) / rate));
+                    block[2*i+1] = -block[2*i];
+                }
+                const auto& out = tempo.push(block, count, steps);
+                for (size_t i = 0; i < out.size(); i += 2) {
+                    EXPECT(out[i] == -out[i+1]);
+                    if (last <= 0 && out[i] > 0) ++crossings;
+                    last = out[i];
+                    ++frames;
+                }
+            }
+            EXPECT(std::abs(frames - rate) < rate / 25);
+            EXPECT(std::abs(double(crossings) * rate / frames - 440) < 3);
+        }
+    }
+}
+
 void exercise(const fs::path& file) {
+    pitchTest();
     Player p;
     p.config = file;
     p.open("ROMGarden test", {60, 48000}, true);
     EXPECT(p.settings.startupHints);
+    EXPECT(p.settings.toggleSpeed && p.settings.speedLabel() == "3x");
     p.hint.started = 100;
     EXPECT(p.hint.opacity(3500) == 1.f);
     EXPECT(p.hint.opacity(3800) == 0.5f);
@@ -44,11 +88,11 @@ void exercise(const fs::path& file) {
     p.hint.started = 0;
     p.testing = false;
     p.updateInput(true, false);
-    EXPECT(!p.paused && p.stream && SDL_GetAudioStreamGain(p.stream) == 0.7f);
+    EXPECT(!p.paused && p.stream && SDL_GetAudioStreamGain(p.stream) == 0.5f);
     p.updateInput(false, true);
     EXPECT(p.paused && SDL_GetAudioStreamGain(p.stream) == 0);
     p.updateInput(false, false);
-    EXPECT(!p.paused && p.gain == 0.7f);
+    EXPECT(!p.paused && p.gain == 0.5f);
 
     auto& menu = p.menu;
     FastForward fast;
@@ -68,7 +112,15 @@ void exercise(const fs::path& file) {
     speed.handle(key(SDL_SCANCODE_RETURN));
     EXPECT(speed.speedMenu);
     speed.handle(key(SDL_SCANCODE_RIGHT));
-    EXPECT(speed.draft.speedLabel() == "2.5x");
+    EXPECT(speed.draft.speedLabel() == "3.5x");
+    speed.speedRow = 2;
+    EXPECT(speed.draft.keepPitch);
+    speed.handle(key(SDL_SCANCODE_RIGHT));
+    EXPECT(speed.draft.speedAudio && !speed.draft.keepPitch);
+    speed.handle(key(SDL_SCANCODE_RIGHT));
+    EXPECT(!speed.draft.speedAudio);
+    speed.handle(key(SDL_SCANCODE_RIGHT));
+    EXPECT(speed.draft.speedAudio && speed.draft.keepPitch);
     speed.speedRow = 4;
     speed.handle(key(SDL_SCANCODE_RETURN));
     speed.handle(key(SDL_SCANCODE_Z));
@@ -80,6 +132,20 @@ void exercise(const fs::path& file) {
     EXPECT(p.settings.effectiveExit(false) == Settings::rightTrigger);
     EXPECT(p.settings.buttons[Start] == SDL_GAMEPAD_BUTTON_START);
     EXPECT(p.settings.buttons[Select] == SDL_GAMEPAD_BUTTON_BACK);
+    Settings nds(true);
+    EXPECT(nds.volume == 50 && nds.toggleSpeed && nds.speedLabel() == "3x");
+    EXPECT(nds.buttons[DsX] == SDL_GAMEPAD_BUTTON_NORTH && nds.buttons[DsY] == SDL_GAMEPAD_BUTTON_WEST);
+    nds.keepPitch = false;
+    nds.save(file);
+    EXPECT(Settings::load(file,true) == nds);
+    p.touch(10,191,true);
+    EXPECT(!p.penDown);
+    p.touch(0,192,true);
+    EXPECT(p.penDown && p.penX < -32000 && p.penY > 0 && p.penY < 200);
+    p.touch(255,383,true);
+    EXPECT(p.penDown && p.penX > 32000 && p.penY > 32000);
+    p.touch(256,383,true);
+    EXPECT(!p.penDown);
     p.handleExitButton(false,0);
     p.handleExitButton(true,10);
     p.handleExitButton(false,110);
@@ -198,14 +264,14 @@ void exercise(const fs::path& file) {
     check(menu.draw(p.renderer, nullptr));
     menu.handle(key(SDL_SCANCODE_DOWN));
     menu.handle(key(SDL_SCANCODE_LEFT));
-    EXPECT(menu.draft.volume == 65);
+    EXPECT(menu.draft.volume == 45);
     menu.row = 11;
     menu.handle(key(SDL_SCANCODE_RETURN));
     EXPECT(!menu.draft.startupHints);
     check(SDL_PauseAudioStreamDevice(p.stream));
     p.previewVolume();
     p.updateInput(true, false);
-    EXPECT(p.paused && p.previewing && SDL_GetAudioStreamGain(p.stream) == 0.65f);
+    EXPECT(p.paused && p.previewing && SDL_GetAudioStreamGain(p.stream) == 0.45f);
     EXPECT(SDL_GetAudioStreamQueued(p.stream) > 0);
     menu.draft.muted = true;
     p.previewVolume();
@@ -288,9 +354,31 @@ void exercise(const fs::path& file) {
         SDL_UpdateJoysticks();
         p.updateInput(true, false);
     };
+    const auto beforeDS = p.settings;
+    p.ds = true;
+    p.settings = nds;
+    trigger(-32768);
+    check(SDL_SetJoystickVirtualButton(joystick,SDL_GAMEPAD_BUTTON_NORTH,true));
+    check(SDL_SetJoystickVirtualButton(joystick,SDL_GAMEPAD_BUTTON_WEST,true));
+    check(SDL_SetJoystickVirtualAxis(joystick,SDL_GAMEPAD_AXIS_RIGHTX,32767));
+    p.lastPenTime = SDL_GetTicksNS()-40000000;
+    trigger(32767);
+    EXPECT(p.pressed[DsX] && p.pressed[DsY] && p.penDown && p.penX > 0);
+    p.updateInput(false,false);
+    EXPECT(!p.penDown && !p.pressed[DsX] && !p.pressed[DsY]);
+    trigger(32767);
+    EXPECT(!p.penDown);
+    check(SDL_SetJoystickVirtualButton(joystick,SDL_GAMEPAD_BUTTON_NORTH,false));
+    check(SDL_SetJoystickVirtualButton(joystick,SDL_GAMEPAD_BUTTON_WEST,false));
+    check(SDL_SetJoystickVirtualAxis(joystick,SDL_GAMEPAD_AXIS_RIGHTX,0));
+    trigger(-32768);
+    p.settings = beforeDS;
+    p.ds = false;
+    p.settings.toggleSpeed = false;
     trigger(-32768);
     trigger(32767);
-    EXPECT(p.speed.active && p.audioRate == 2.f && p.gain > 0);
+    EXPECT(p.speed.active && p.audioRate == 3.f && p.gain > 0);
+    EXPECT(p.correctingPitch && SDL_GetAudioStreamFrequencyRatio(p.stream) == 1.f);
     p.updateInput(false,false);
     EXPECT(!p.speed.active);
     trigger(32767);
@@ -645,6 +733,72 @@ void switchProfiles(const fs::path& root, bool benchmark) {
     }
 }
 
+// Local opt-in only. Never open a user's profile or write beside their ROM.
+void dsPreview(const fs::path& root) {
+    auto dll = _wgetenv(L"ROMGARDEN_TEST_DLL");
+    auto path = _wgetenv(L"ROMGARDEN_TEST_NDS");
+    EXPECT(dll && path);
+    std::ifstream source(path, std::ios::binary | std::ios::ate);
+    EXPECT(source && source.tellg() > 1024 && source.tellg() <= 512*1024*1024);
+    std::vector<char> rom(static_cast<size_t>(source.tellg()));
+    EXPECT(source.seekg(0).read(rom.data(), rom.size()));
+    auto game = Save::gameFolder(root,rom);
+    {
+        std::atomic<int> shortReads{};
+        Player p;
+        Core core(dll,p);
+        auto timing = core.load(rom);
+        Save save(game,1,core.version());
+        save.restore(core.saveRam());
+        // melonDS copies frontend save RAM into its cartridge on the first frame.
+        EXPECT(!core.saveRam().empty());
+        core.saveRam().front() = 10;
+        save.flush(core.saveRam());
+        p.config = root / "preview.json";
+        p.open("DS test",timing,true);
+        p.testing = false;
+        for (int i = 0; i < 180; ++i) core.run();
+        EXPECT(p.texture && p.heard && p.width == 256 && p.height == 384);
+        p.speed.active = true;
+        p.updateInput(true,false);
+        EXPECT(p.correctingPitch && p.audioRate == 3.f);
+        check(SDL_SetAudioStreamGetCallback(p.stream, [](void* data, SDL_AudioStream*, int missing, int) {
+            if (missing > 0) ++*static_cast<std::atomic<int>*>(data);
+        }, &shortReads));
+        auto start = SDL_GetTicksNS(), next = start;
+        for (int i = 0; i < 1080; ++i) {
+            if (i == 36) shortReads = 0; // Ignore the first 200 ms of startup.
+            core.run();
+            p.pace(next, Uint64(1e9 / timing.fps));
+        }
+        check(SDL_SetAudioStreamGetCallback(p.stream, nullptr, nullptr));
+        std::cout << "Audio requests short of samples after warmup: " << shortReads.load() << '\n';
+        std::cout << "3x test, 1080 frames in " << (SDL_GetTicksNS()-start)/1000000 << " ms\n";
+        p.speed.active = false;
+        p.updateInput(true,false);
+        EXPECT(!p.failed && !p.correctingPitch);
+        EXPECT(core.saveRam().front() == 10);
+        save.backup();
+        save.writeState(1,core.snapshot());
+        EXPECT(core.loadState(save.readState(1)));
+        core.run();
+        EXPECT(core.saveRam().front() == 10);
+    }
+    Player second;
+    Core reopened(dll,second);
+    auto timing = reopened.load(rom);
+    Save save(game,1,reopened.version());
+    save.restore(reopened.saveRam());
+    EXPECT(reopened.saveRam().front() == 10);
+    second.config = root / "preview.json";
+    second.open("Reopen",timing,true);
+    reopened.run();
+    EXPECT(reopened.loadState(save.readState(1)));
+    reopened.run();
+    EXPECT(reopened.saveRam().front() == 10);
+    std::cout << "Save and state reopened\n";
+}
+
 int main(int argc, char** argv) {
     SDL_SetMainReady();
     auto dir = fs::temp_directory_path() / ("ROMGarden-test-" + std::to_string(_getpid()));
@@ -654,7 +808,9 @@ int main(int argc, char** argv) {
         // The dummy window cannot receive OS focus. Exercise the Player's own focus gate.
         check(SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1"));
         check(SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMEPAD));
-        if (argc == 2 && std::string_view(argv[1]) == "--preview") {
+        if (argc == 2 && std::string_view(argv[1]) == "--ds-preview") {
+            dsPreview(dir);
+        } else if (argc == 2 && std::string_view(argv[1]) == "--preview") {
             auto surface = SDL_CreateSurface(960, 688, SDL_PIXELFORMAT_RGBA32);
             auto renderer = SDL_CreateSoftwareRenderer(surface);
             Menu preview;
@@ -727,8 +883,10 @@ int main(int argc, char** argv) {
             SDL_DestroyRenderer(renderer);
             SDL_DestroySurface(surface);
         }
-        exercise(dir / "player.json");
-        switchProfiles(dir, argc == 2 && std::string_view(argv[1]) == "--benchmark");
+        if (argc != 2 || std::string_view(argv[1]) != "--ds-preview") {
+            exercise(dir / "player.json");
+            switchProfiles(dir, argc == 2 && std::string_view(argv[1]) == "--benchmark");
+        }
     } catch (const std::exception& e) {
         std::cerr << e.what() << '\n';
         status = 1;

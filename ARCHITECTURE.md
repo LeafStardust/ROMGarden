@@ -1,10 +1,16 @@
 # ROMGarden architecture and product decisions
 
+The standard v1.1.0 build compiles melonDS DS 1.4.0 (f394adb) with engine 16f127d using an isolated w64devkit 2.12.1 toolchain. The portable ZIP includes the same source inputs and generated notices. It uses DS mode, JIT, stacked software video and pointer input with networking, microphone capture and SD cards disabled. A missing core fails explicitly. See [distribution review](DISTRIBUTION.md) for the process boundary and source inventory.
+
+The tester confirmed gameplay, fast-forward audio, touch, saving and state loading on the source-built DS core. Large imports exposed a launcher stall. Import now runs the Player probe and verified copy on worker threads while modal progress windows keep the UI responsive. The launcher thread adds the published entry to SQLite using its verified hash. Explicit refresh still scans all games.
+
+For an opt-in local check, set `ROMGARDEN_TEST_DLL` and `ROMGARDEN_TEST_NDS` to absolute paths to the preview core and a local game. Run `player_tests.exe --ds-preview` with SDL dummy video and audio drivers and the software renderer. The test uses a temporary profile, exercises capped 3× playback and reopens native save memory and a serialized state. It does not verify in-game Continue or perceived audio quality.
+
 ROMGarden is a strictly offline Windows library for single-player ROMs. Its first audience is a player who wants Pokémon ROM hacks to feel like standalone PC fangames. The test is simple. Double-click a game, see its own title screen, choose Continue and play with a controller without touching an emulator menu.
 
 The v0.6.0 draft adds managed ROM imports, patching, verified updates and rollback. The README describes the current build. Launch from library cards and tray behaviour remain future work.
 
-The v0.4.0 overlay opens on Saves with F1, the touchpad or an unassigned L3. F12 and R3 capture a screenshot during gameplay. Esc retains exit confirmation. The Player creates local Windows shell links with an absolute ROM path and profile number until managed imports provide stable game IDs. Game-specific sprout icons are generated locally. Native-resolution screenshots exclude the overlay. Space and R2 default to 2× hold. Fast-forward supports muted or accelerated sound. Pitch preservation is deferred pending audio quality testing.
+The v0.4.0 overlay opens on Saves with F1, the touchpad or an unassigned L3. F12 and R3 capture a screenshot during gameplay. Esc retains exit confirmation. The Player creates local Windows shell links with an absolute ROM path and profile number until managed imports provide stable game IDs. Game-specific sprout icons are generated locally. Native-resolution screenshots exclude the overlay. In v1.1.0 new configurations default to 50% volume and 3× toggle on Space or L3. Saved preferences take precedence. For capped fast-forward, the Player defaults to Keep pitch for audible playback. It aligns overlapping stereo slices before sending the mixed audio to SDL at the native rate. Accelerated uses the SDL frequency ratio directly. Muted and Unlimited skip playback. Keep pitch queues three 20 ms slices on entry for roughly 40 ms of reserve, then emits one slice at a time. The local melonDS preview passed manual 3× gameplay, mouse touch, save, restart and state checks. The tester confirmed that buffering resolved the reported fast-forward crackle.
 
 For v0.2.0, F1, touchpad click and right-stick click open settings. Esc still exits during gameplay until the full overlay is implemented. Start at 70% volume following v0.1.0 playtesting. Store global playback and control preferences in Config/player.json. Each session loads preferences at startup and writes changed settings atomically on resume. Simultaneous edits use the last saved configuration. Per-game overrides and device assignment remain future work.
 
@@ -26,7 +32,7 @@ In v0.3.0 settings opens on the leftmost Saves tab. A profile switch requires a 
 
 The library executable, window and tray share a mint pixel sprout with a gold star. The standalone Player executable uses a cartridge with the same sprout. The checked-in Windows icons can be regenerated with `python assets/icons.py`. Normal builds use the ICO files directly.
 
-In v0.8.0 managed game.json stores optional relative cover and icon filenames. Loose ROMs can use a matching .icon.png and PNG or JPEG cover. Grid view uses the cover. List thumbnails, running games and new shortcuts use the icon. Each falls back independently to a sprout. The Player resolves local files independently with Windows GDI+ and caches shortcut icons by rendered pixels. Changing artwork leaves existing links and previous image copies intact.
+In v0.8.0 managed game.json stores optional relative cover and icon filenames. Loose ROMs can use a matching .icon.png and PNG or JPEG cover. As of v1.1.0, grid and list thumbnails use the cover. Running games and new shortcuts use the icon. Each falls back independently to a sprout. The Player resolves local files independently with Windows GDI+ and caches shortcut icons by rendered pixels. Changing artwork leaves existing links and previous image copies intact.
 
 For v0.4.1, keep the 480 × 344 menu layout in logical units. Rasterize the settings panel to its actual output pixels with Windows GDI+ and composite it over the paused frame without stretching. Keep this independent of gameplay scaling and screenshot capture.
 
@@ -129,7 +135,7 @@ For v1.0.0 the CMake project version supplies both executable version resources 
 
 ## Licensing
 
-ROMGarden uses the [ROMGarden Noncommercial License](LICENSE.txt). The source stays visible for study, personal noncommercial builds and contributions. Commercial use and independent redistribution require written permission. Package the project license beside the executables and keep third-party notices separate. Changes to repository visibility and publication are separate decisions.
+From v1.1.0 the [launcher](LICENSE.txt) keeps its noncommercial terms. The [Player](PLAYER-LICENSE.txt) uses GPL-3.0-only and builds independently of Qt. The two shared headers carry alternative grants for each executable. The launcher starts a separate process with command-line arguments. Keep emulator calls in the Player. Include the matching Player source and build instructions in portable packages. Third-party source and notice obligations are separate.
 
 ## Proposed milestones
 
@@ -147,6 +153,9 @@ ROMGarden uses the [ROMGarden Noncommercial License](LICENSE.txt). The source st
 | v0.8.0 | Refine artwork, controller navigation and visual consistency. |
 | v0.9.0 | Test compatibility, recovery, offline operation and performance on clean Windows systems. |
 | v1.0.0 | Publish a stable portable Windows x64 build. |
+| v1.1.0 | Offline Nintendo DS gameplay with the melonDS DS 1.4.0 Libretro core. |
+
+The Player routes .nds files to melonDS DS and leaves GB, GBC and GBA on mGBA. It converts stacked DS frames to RGB565. The lower half accepts pointer input. Separate DS settings preserve existing custom controls. Profiles use cartridge-specific save sizes and states carry the core name and version. Earlier SkyEmu states cannot be loaded. DS patching, cheats, DSi, microphone, networking and alternate layouts are outside this milestone.
 
 For v0.7.1, confirm permanent deletion and identify affected saves and backups. Limit deletion to verified removed entries. Preserve imported source files and shared loose-game progress. Never overwrite an entry on restore or purge automatically.
 
